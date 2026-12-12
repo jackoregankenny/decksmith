@@ -50,6 +50,8 @@ sealed partial class Editor : Form
     readonly ProfileStore store;
     readonly string directory;
     readonly bool smoke;
+    LightState? simulatedLight;
+    LogitechReading? simulatedMouse;
     public int Result { get; private set; }
 
     public Editor(LaunchMode mode)
@@ -69,6 +71,7 @@ sealed partial class Editor : Form
             Status(reason);
         });
         monitor.Tick += (_, _) => Sample();
+        accessoryWatch.Tick += async (_, _) => await RefreshAccessories();
         devices = new(this, signal => Send(new { type = "input", signal, ticket = live.Issue() }), reason =>
         {
             live.Set(false);
@@ -136,6 +139,7 @@ sealed partial class Editor : Form
             web.ProcessFailed += (_, _) =>
             {
                 live.Set(false);
+                ResetAccessories();
                 primary.Cancel();
                 primary.Error("Editor process");
                 primary.State(devices.DeckConnected, false);
@@ -210,6 +214,7 @@ sealed partial class Editor : Form
                 case "init":
                     primary.Initialize();
                     live.Set(false);
+                    ResetAccessories();
                     Send(new { type = "load", data = store.Read(), smoke });
                     Status();
                     return;
@@ -244,6 +249,16 @@ sealed partial class Editor : Form
                     }
                     Result = 0;
                     Close(); return;
+                case "scan" when smoke:
+                    Send(new { type = "ports", ports = Array.Empty<string>() }); return;
+                case "accessory" when smoke:
+                    if (TextOf("operation") != "connect") throw new InvalidOperationException("Unexpected accessory write in preview.");
+                    if (TextOf("device") == "light" && TextOf("value") == "192.168.1.42")
+                        simulatedLight = new("192.168.1.42", true, 65, 4500);
+                    else if (TextOf("device") == "mouse") simulatedMouse = new(82, 1200, true);
+                    else throw new InvalidOperationException("Unknown simulated accessory.");
+                    Send(new { type = "accessories", device = TextOf("device"), light = simulatedLight,
+                        mouse = simulatedMouse, completed = true }); return;
                 case "compact" when smoke:
                     ClientSize = new Size(940, 620);
                     return;
@@ -253,7 +268,7 @@ sealed partial class Editor : Form
                     if (!Visible) Show();
                     var name = TextOf("name") switch
                     {
-                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" => TextOf("name"),
+                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" or "accessories" => TextOf("name"),
                         _ => "activity"
                     };
                     var folder = Directory.CreateDirectory(".scratch");
@@ -266,6 +281,10 @@ sealed partial class Editor : Form
             if (command is "deck" or "controller" or "midi" or "arm") primary.Cancel();
             switch (command)
             {
+                case "accessory":
+                    var operation = TextOf("operation");
+                    if (operation is not ("connect" or "disconnect" or "apply")) throw new ArgumentException("Unknown device request.");
+                    await AccessoryCommand(TextOf("device"), operation, TextOf("value")); return;
                 case "discover": Send(new { type = "controllers", items = controllers.Scan() }); return;
                 case "controller": ChangeController(TextOf("id")); break;
                 case "listen": WatchControls(msg); return;
@@ -296,7 +315,7 @@ sealed partial class Editor : Form
                         if (step.Kind == "page") Send(new { type = "page", id = step.Value });
                         else if (step.Kind == "local") targets.Open(step.Value);
                         else WindowsActions.Perform(step);
-                    }, targets); return;
+                    }, targets, ApplyAccessory, AccessoryReady); return;
                 default: return;
             }
             Status();
@@ -330,6 +349,10 @@ sealed partial class Editor : Form
     {
         CloseTray();
         live.Dispose();
+        ResetAccessories();
+        accessoryWatch.Dispose();
+        lights.Dispose();
+        mouse.Dispose();
         midiWatch.Dispose();
         monitor.Dispose();
         controllers.Dispose();

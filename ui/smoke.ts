@@ -328,6 +328,47 @@ export async function run() {
       () => find(".connectController").textContent === "Connect in preview",
       "Disconnect failed",
     );
+    await choose('[aria-label="Input source"]', "fixture-mouse");
+    await click(".connectController");
+    await until(
+      () => find(".connectController").textContent === "Disconnect",
+      "Mouse connection failed",
+    );
+    if (document.querySelectorAll(".controlStrip [data-pedal]").length !== 7)
+      throw Error("Mouse controls missing");
+    await click(".addMap");
+    await choose('[aria-label="Gesture"]', "hold");
+    await click(".learnControl");
+    send("testEdge", { down: true });
+    await until(
+      () =>
+        (find('[aria-label="Control"]') as HTMLSelectElement).value ===
+        "wheel-up",
+      "Mouse wheel learn failed",
+    );
+    const gesture = find('[aria-label="Gesture"]') as HTMLSelectElement;
+    if (!gesture.disabled || gesture.value !== "press")
+      throw Error("Wheel gestures must use Press");
+    await click('[aria-label="Follow active page"]');
+    await click('[data-key="2"]');
+    await click(".saveMap");
+    send("testEdge", { down: true });
+    await until(
+      () => find(".entries").textContent.includes("Win+S"),
+      "Mouse action preview failed",
+    );
+    await choose(".pageJump", "media");
+    send("testEdge", { down: true });
+    await until(
+      () => find(".entries").textContent.includes("Volume up"),
+      "Wheel did not follow the active page",
+    );
+    await choose(".pageJump", "everyday");
+    await click(".connectController");
+    await until(
+      () => find(".connectController").textContent === "Connect in preview",
+      "Mouse disconnect failed",
+    );
     await choose('[aria-label="Input source"]', "fixture-pad");
     await click(".connectController");
     await until(
@@ -379,6 +420,48 @@ export async function run() {
     await choose('[aria-label="Live display"]', "mic");
     await click('[data-key="0"]');
     await capture("system");
+    await click(".deviceName");
+    await click(".deviceTabs button:last-child");
+    const address = find('[aria-label="Key Light IP address"]');
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(address, "192.168.1.42");
+    address.dispatchEvent(new Event("input", { bubbles: true }));
+    await pause();
+    await click(".connectLight");
+    await until(
+      () => find("dialog").textContent.includes("4500 K"),
+      "No Key Light readback",
+    );
+    await click(".connectMouse");
+    await until(
+      () => find("dialog").textContent.includes("1200 DPI"),
+      "No mouse readback",
+    );
+    await capture("accessories");
+    await click('[title="Close"]');
+    await click('[data-key="5"]');
+    await choose('[aria-label="Live display"]', "battery");
+    await until(
+      () => find('[data-key="5"]').textContent.includes("82%"),
+      "Mouse battery missing",
+    );
+    await choose('[aria-label="Action 1"]', "dpi");
+    await choose('[aria-label="Mouse sensitivity"]', "1600");
+    await click("footer button");
+    if (!find(".entries").textContent.includes("1600 DPI"))
+      throw Error("DPI preview missing");
+    await choose('[aria-label="Live display"]', "light");
+    await until(
+      () => find('[data-key="5"]').textContent.includes("65%"),
+      "No light readback",
+    );
+    await choose('[aria-label="Action 1"]', "light");
+    await choose('[aria-label="Light command"]', "brightness");
+    await click("footer button");
+    if (!find(".entries").textContent.includes("Set brightness to 50%"))
+      throw Error("Missing light preview");
     await click(".tabs button:first-child");
     await click('[aria-label="Automatic pages"]');
     const appName = find("input[placeholder='Code.exe']") as HTMLInputElement;

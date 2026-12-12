@@ -1,6 +1,6 @@
 # Decksmith user guide
 
-[Run from source](../README.md#get-started-on-windows) · [Connect hardware](#connect-hardware) · [Map a pedal](#map-a-pedal-or-button) · [Set up a dial](#set-up-three-keys-and-a-dial) · [Back up](#share-a-layout-or-back-up-your-setup)
+[Run from source](../README.md#run-on-windows) · [Connect hardware](#connect-hardware) · [Map a pedal](#map-a-pedal-or-button) · [Set up a dial](#set-up-three-keys-and-a-dial) · [Back up](#share-a-layout-or-back-up-your-setup)
 
 ## Start with the simulator
 
@@ -17,7 +17,7 @@ On first launch, open **Everyday**, select **Focus** and choose **Test press**. 
 ## Make a key
 
 - In **Edit**, select a key or move between keys with the arrow keys. Change the label, icon or color. The rainbow swatch opens a custom color picker. On a key with original full-face artwork, choose **Customize** to edit it or **Restore original artwork** to return to the original.
-- Drag one key onto another to swap their mappings. Controller assignments follow the moved keys. Copying a key omits its MIDI trigger.
+- Drag one key onto another to swap their mappings. Controller assignments follow the moved keys except for mouse bindings set to **Follow active page**, which keep their position. Copying a key omits its MIDI trigger.
 - Under **On press**, choose **Add action**. Use **Add step** for a sequence of up to eight actions. Reorder with the arrows and add delays from 1 to 10,000 ms. An invalid step blocks the entire plan. Separate presses can run overlapping sequences.
 - With the deck focused, press **Space** to test the selected key. In **Simulate**, click any key to test it.
 - Pick a thumbnail to switch pages, or choose **New page**. Open **Page settings** beside the page name to rename, duplicate, export or delete it. You can keep up to 20 pages. Deleting a page removes its controller mappings and app rules. Other keys pointing to that page need a new destination.
@@ -43,6 +43,8 @@ Drop up to 15 items together. After the first key, Decksmith fills empty keys in
 | Hotkey | Click the shortcut field to record a combination, or use the modifier buttons and key list. Windows can intercept reserved combinations and block shortcuts to elevated apps. |
 | Media control | Play, pause, skip, stop, mute or adjust volume in steps. |
 | Set volume | Set the default multimedia playback endpoint to 0–100%. A single volume step can follow a MIDI fader. |
+| [Key Light](lights.md) | Toggle a lamp, set power, or adjust brightness and color temperature. |
+| [Mouse DPI](logitech.md) | Pick a sensitivity preset for a compatible G502 X LIGHTSPEED in host mode. |
 | Built-in app | Open Calculator, Notepad, File Explorer, Paint, Task Manager or Settings. Availability depends on Windows. **Lock PC** locks the current session. |
 | App, file or folder | Open a locally selected item. **Test press** shows the destination in Activity. |
 | Open URL | Open an HTTP or HTTPS link in the default browser. |
@@ -68,7 +70,7 @@ Try **Media → Level → MIDI trigger**. Move the simulated slider and select *
 In **Devices**, refresh the MIDI inputs, select one Windows Multimedia port and choose **Connect MIDI**. Select a key, expand **MIDI trigger** and choose **Learn** or enter a channel (1–16) and note or control number (0–127). Each trigger belongs to one key per page.
 
 - A note-on with positive velocity fires once. Note-off and zero velocity are ignored.
-- A control change (CC) on a key with only **Set volume** maps 0–127 to 0–100%. Other CC mappings fire when the value crosses from below 64 to 64 or above.
+- A control change (CC) on a key with a single absolute setting maps 0–127 to volume (0–100%), light brightness (1–100%) or color temperature (2900–7000 K). Other CC mappings fire when the value crosses from below 64 to 64 or above.
 - The starter **Media** page uses channel 1, note 60 for playback and CC 7 for volume. If the selected port name disappears, Decksmith disables live actions. Identically named ports may require a manual reconnect.
 
 ## Map a pedal or button
@@ -97,6 +99,7 @@ Selecting a saved source for offline editing leaves the current device connected
 | Source | What to check |
 | --- | --- |
 | Elgato Stream Deck Pedal | USB `0FD9:0086`, three switches. Quit other deck controllers before connecting. An empty setup offers **Copy virtual pedal mappings**. The copy is independent. Check pedal order before going live. |
+| [Mouse](mouse.md) | Middle, Back, Forward, scroll and wheel tilt. Windows still receives these inputs. Use **Follow active page** to change their actions by app. |
 | USB keyboard pedals and spare keyboards | Windows Raw Input distinguishes devices. **The original keys still reach the active app, even in preview.** Use unused keys such as F13–F24 where possible. Avoid your main typing keyboard. Device IDs are hashed locally. Changing ports can require relearning. |
 | XInput | Buttons and triggers above 30/255 act as switches. Mappings follow the Windows slot. |
 | Other HID gamepads and joysticks | Standard Button usages 1–64. Analog axes, proprietary pedal protocols and mouse-only reports are unsupported. |
@@ -120,6 +123,8 @@ Windows can expose a pad as separate keyboard and media interfaces. Decksmith gr
 ## Show live data and follow apps
 
 Choose the **System** page or **New page → Add System page** on an older setup. Under **Live display**, pick a clock, CPU load, memory usage, playback volume or microphone mute state. The display replaces the icon and keeps the press action.
+
+Connect a [Key Light](lights.md) or [G502 X LIGHTSPEED](logitech.md) under **Devices → Light & mouse** for lamp status, mouse battery or DPI. Readings refresh every 15 seconds and after changes. Connecting or disconnecting pauses live actions. **Apply to light** and **Apply DPI** change the device immediately. Use **Test press** to preview a mapping safely.
 
 Windows readings update about once a second while needed. CPU needs two samples. Missing readings show a dash or N/A. The microphone indicator reads the default multimedia recording endpoint’s Windows mute switch. Individual apps may have separate mute controls. Decksmith does not record sound. The Mac simulator supports the local clock only.
 

@@ -59,6 +59,26 @@ test("press and release use their own tickets and ignore repeats and unmatched r
   ]);
 });
 
+test("wheel steps fire immediately without release events", (t) => {
+  const control = "wheel-up";
+  const { edge, events } = rig(t, bind("press", { control }));
+  edge(true, "first", control);
+  edge(true, "second", control);
+  edge(false, "orphan", control);
+  assert.deepEqual(events, [
+    ["press", "first"],
+    ["press", "second"],
+  ]);
+});
+
+test("wheel steps cannot be held, released or used in chords", () => {
+  const control = "wheel-left";
+  for (const gesture of ["hold", "layer", "release", "tap", "double"] as const)
+    assert.ok(conflict(bind(gesture, { control }), []));
+  assert.ok(conflict(bind("chord", { other: control }), []));
+  assert.ok(conflict(bind("chord", { control, other: "mouse-back" }), []));
+});
+
 test("tap without double fires on release without extra delay, even in simulation", (t) => {
   const { edge, events, tick } = rig(t, bind("tap"), bind("hold"));
   edge(true);

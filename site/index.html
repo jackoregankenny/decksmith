@@ -6,7 +6,7 @@
     <title>Decksmith — Open-source Stream Deck software for Windows</title>
     <meta
       name="description"
-      content="Map your Elgato Stream Deck MK.2, Stream Deck Pedal, MIDI controller or macropad on Windows. Chain shortcuts, switch pages by app and show live data on keys. Try the simulator."
+      content="Decksmith is a free, open-source Windows editor for the Elgato Stream Deck MK.2. Launch apps, control a Key Light and put live readings on your keys. Try it in your browser."
     />
     <meta name="theme-color" content="#f7f6f2" />
     <link rel="icon" href="/icon.svg" />
@@ -35,10 +35,10 @@
       <section class="cover">
         <div class="wrap hero">
           <div class="pitch">
-            <h1>Open-source <br />Stream Deck <br />software<span>.</span></h1>
+            <h1>Give your <br />Stream Deck <br />more to do<span>.</span></h1>
             <p>
-              Drag apps onto your Elgato Stream Deck MK.2, run up to eight steps
-              with one press and show live data on your keys.
+              Turn on your Key Light, set the volume and open your notes with
+              one press. Try <strong>Studio</strong> on the demo deck.
             </p>
             <a class="cta" href="https://github.com/jackoregankenny/decksmith">
               View on GitHub <span aria-hidden="true">↗</span>
@@ -46,7 +46,7 @@
             <a class="setup" href="#install"
               >Build on Windows <span aria-hidden="true">↓</span></a
             >
-            <small>Windows x64 · MIT licensed · No account required</small>
+            <small>Free &amp; open source · MIT license · Windows x64</small>
           </div>
           <div
             id="simulator"
@@ -61,7 +61,7 @@
       </section>
       <section class="wrap tour" id="editor">
         <div>
-          <h2>Map a shortcut</h2>
+          <h2>Build a shortcut</h2>
           <div
             class="views"
             role="group"
@@ -74,8 +74,9 @@
         </div>
         <figure id="keys">
           <figcaption>
-            Drop an app, file or folder onto a key. Combine it with shortcuts
-            and delays, then preview every step before you go live.
+            Drag an app, file or folder onto a key. Add a shortcut or a delay,
+            then use Test press to preview up to eight steps without running
+            them.
           </figcaption>
           <img
             src="/editor.png"
@@ -100,8 +101,8 @@
         </figure>
         <figure id="dial" hidden>
           <figcaption>
-            Turn the dial to change volume and press it to mute. Teach Decksmith
-            each input, then choose a simple list or the three-key device view.
+            Turn the dial to change volume. Press it to mute. Use Learn to teach
+            Decksmith what your dial sends in each direction.
           </figcaption>
           <img
             src="/macropad.png"
@@ -113,23 +114,51 @@
         </figure>
       </section>
       <section class="wrap info" id="devices">
-        <h2>Supported devices</h2>
+        <h2>What works with Decksmith?</h2>
         <dl>
           <dt>Elgato Stream Deck MK.2</dt>
           <dd>
-            Customize all 15 LCD keys across up to 20 pages. Set a page to
-            appear automatically when you switch apps, so your video editor and
-            browser each get their own shortcuts.
+            Give each app its own set of 15 keys. Switch from your browser to
+            your video editor and your bookmarks can turn into editing
+            shortcuts. Save up to 20 pages on your PC.
           </dd>
           <dt>Elgato Stream Deck Pedal</dt>
           <dd>
-            Drag a key onto any of the three pedals to share its actions. Edit
-            the key once and the pedal follows.
+            Drag a key onto a pedal. They now share the same actions, so you
+            only have to edit them in one place.
+          </dd>
+          <dt>Elgato Key Light, Air and Mini</dt>
+          <dd>
+            Turn the light on from your deck or dim it with a MIDI fader. The
+            same key can show brightness and color temperature.
+            <a
+              href="https://github.com/jackoregankenny/decksmith/blob/main/docs/lights.md"
+              >Connect one light over Wi-Fi</a
+            >. Tested in simulation.
+          </dd>
+          <dt>Mouse buttons and wheels</dt>
+          <dd>
+            Assign a shortcut to a thumb button, middle click, scroll or tilt.
+            Have it follow the active page to change shortcuts between apps.
+            Windows still receives the
+            <a
+              href="https://github.com/jackoregankenny/decksmith/blob/main/docs/mouse.md"
+              >original mouse input</a
+            >.
+          </dd>
+          <dt>Logitech G502 X LIGHTSPEED · Experimental</dt>
+          <dd>
+            Check battery level and DPI on the deck. In host mode, switch
+            between four sensitivity presets without editing onboard profiles.
+            <a
+              href="https://github.com/jackoregankenny/decksmith/blob/main/docs/logitech.md"
+              >Check receiver and USB requirements</a
+            >.
           </dd>
           <dt>MIDI controllers</dt>
           <dd>
-            Play a note to trigger a shortcut or move a fader to set Windows
-            volume. Use Learn to assign a control by moving it.
+            Play a note to trigger a shortcut. Move a fader to change Windows
+            volume, light brightness or color temperature.
           </dd>
           <dt>Macropads, keyboards and gamepads</dt>
           <dd>
@@ -146,17 +175,18 @@
       <section class="wrap info" id="status">
         <h2>Live keys</h2>
         <dl>
-          <dt>See the next train. Press for the timetable.</dt>
+          <dt>When’s the next train?</dt>
           <dd>
-            A key can display a reading and still run a shortcut. Try
-            <strong>System</strong> on the demo deck for sample readings. The
-            Windows app includes a clock, CPU and memory meters, volume and
-            microphone mute status.
+            Show the next departure on a key and press it to open the timetable.
+            Choose <strong>System</strong> on the demo deck to see sample data,
+            then press <strong>Key Light</strong> to switch the simulated lamp
+            on or off.
           </dd>
-          <dt>Write a status from any script</dt>
+          <dt>Bring your own data</dt>
           <dd>
-            Write a value to a local JSON file. Add a progress bar or an expiry
-            time so you can spot an old reading. Try the
+            The clock, CPU, memory, volume and microphone indicators work out of
+            the box. For anything else, have a script write a local JSON file.
+            Add a progress bar or set an expiry time. Try the
             <a
               href="https://github.com/jackoregankenny/decksmith/blob/main/docs/status.md"
               >disk usage and subway examples</a
@@ -168,8 +198,7 @@
         <h2>Build on Windows</h2>
         <ol>
           <li>
-            Decksmith is distributed as source under the MIT license. Install
-            Node.js 24, the .NET 10 SDK and the
+            Install Node.js 24, the .NET 10 SDK and the
             <a href="https://developer.microsoft.com/microsoft-edge/webview2/"
               >WebView2 Runtime</a
             >. From a local copy of the
@@ -177,10 +206,10 @@
             run <code>npm ci</code> and then <code>npm start</code>.
           </li>
           <li>
-            Start in the simulator. Select <strong>Focus</strong> and choose
-            <strong>Test press</strong> to see the shortcut, delay and app
-            launch in Activity. You can build and test a layout without
-            hardware. Your pages stay on your PC.
+            Select <strong>Focus</strong> in the simulator and choose
+            <strong>Test press</strong>. Activity shows the shortcut, delay and
+            app launch. You can edit and test your whole layout without
+            hardware.
           </li>
           <li>
             Quit other deck software before connecting in
@@ -190,14 +219,10 @@
         </ol>
       </section>
       <section class="wrap info" id="ideas">
-        <h2>Device ideas</h2>
+        <h2>Missing a device?</h2>
         <div>
           <p>
-            What would you control next? We’re considering a dial for Elgato Key
-            Light brightness and per-app thumb button mappings for the Logitech
-            G502 X LIGHTSPEED. Neither is supported yet.
-          </p>
-          <p>
+            Tell us the model and what you’d like a button, pedal or dial to do.
             <a
               href="https://github.com/jackoregankenny/decksmith/issues/new?title=Device%20request%3A%20"
               >Suggest a device</a

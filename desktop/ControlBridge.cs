@@ -14,6 +14,7 @@ sealed partial class Editor
     ControllerInfo? ActiveController => smoke ? simulated : controllers.Connected;
     static readonly ControllerInfo Fixture = new("fixture", "USB foot switch", "keyboard", "Simulated device");
     static readonly ControllerInfo PadFixture = new("fixture-pad", "ZMK Demo", "keyboard", "Keyboard + media · Simulated device");
+    static readonly ControllerInfo MouseFixture = new("fixture-mouse", "Demo mouse", "mouse", "Simulated mouse");
 
     // Exercise the real message filter and editor with deterministic, non-OS events.
     bool SmokeController(string? command, JsonElement msg)
@@ -21,16 +22,24 @@ sealed partial class Editor
         switch (command)
         {
             case "discover":
-                Send(new { type = "controllers", items = new[] { Fixture, PadFixture } });
+                Send(new { type = "controllers", items = new[] { Fixture, PadFixture, MouseFixture } });
                 return true;
             case "controller":
-                simulated = msg.GetProperty("id").GetString() switch { "fixture" => Fixture, "fixture-pad" => PadFixture, _ => null };
+                simulated = msg.GetProperty("id").GetString() switch
+                {
+                    "fixture" => Fixture, "fixture-pad" => PadFixture, "fixture-mouse" => MouseFixture, _ => null
+                };
                 mapped.Clear();
                 learnUntil = 0;
                 Status();
                 return true;
             case "listen": WatchControls(msg); return true;
             case "testEdge":
+                if (simulated == MouseFixture)
+                {
+                    new MouseReports().Update(new MouseReport { Buttons = 0x400, Delta = 120 }, new ControllerEdges(Edge));
+                    return true;
+                }
                 int n = msg.TryGetProperty("slot", out var slot) ? slot.GetInt32() : 0;
                 Edge($"sc-{100 + n:x4}", $"F{13 + n}", msg.GetProperty("down").GetBoolean());
                 return true;

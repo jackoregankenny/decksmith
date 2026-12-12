@@ -8,7 +8,7 @@ import { animate, initTour } from "./motion";
 import "./motion.css";
 
 // Use the editor's LCD renderer and action descriptions without its host bridge.
-const [everyday, media, work, system] = starter().pages;
+const [everyday, media, , system] = starter().pages;
 const home = { ...everyday, name: "Home" };
 const [
   capture,
@@ -24,10 +24,40 @@ const [
   copy,
   paste,
   undo,
-  github,
 ] = everyday.keys;
 const [, quieter, louder, level, music, , , , stop] = media.keys;
 const [clock, cpu, memory, , microphone] = system.keys;
+const studio: Face = {
+  label: "Studio",
+  icon: "Video",
+  color: "#ffae61",
+  steps: [
+    { kind: "light", value: "on" },
+    { kind: "volume", value: "35" },
+    { kind: "app", value: "Notepad" },
+  ],
+};
+const light: Face = {
+  label: "Key Light",
+  icon: "Lightbulb",
+  color: "#ffca70",
+  widget: "light",
+  steps: [{ kind: "light", value: "toggle" }],
+};
+const battery: Face = {
+  label: "G502 X",
+  icon: "None",
+  color: "#75e3ad",
+  widget: "battery",
+  steps: [],
+};
+const sensitivity: Face = {
+  label: "DPI",
+  icon: "None",
+  color: "#80c7ff",
+  widget: "dpi",
+  steps: [{ kind: "dpi", value: "1600" }],
+};
 const subway: Face = {
   label: "Subway",
   widget: "status",
@@ -67,7 +97,7 @@ function layout(page: Page, top: Row, bottom: Row): Page {
   };
 }
 const pages = [
-  layout(home, [capture, files, search, notes], [copy, paste, undo, focus]),
+  layout(home, [capture, files, search, notes], [copy, paste, focus, studio]),
   layout(
     media,
     [music, quieter, louder, { ...level, widget: "volume" }],
@@ -76,7 +106,7 @@ const pages = [
   layout(
     system,
     [clock, cpu, memory, subway],
-    [system.keys[11], work.keys[2], github, microphone],
+    [light, battery, sensitivity, microphone],
   ),
 ];
 const isMenu = (face: Face) => face.steps[0]?.kind === "page";
@@ -87,6 +117,8 @@ const sample: Snapshot = {
   muted: false,
   micMuted: false,
   app: null,
+  light: { address: "", on: false, brightness: 65, kelvin: 4500 },
+  mouse: { battery: 82, dpi: 800, canSetDpi: true },
   statuses: { subway: { text: "4 min", gauge: 70 } },
 };
 
@@ -189,6 +221,23 @@ function Demo() {
         face.widget === "clock"
           ? "Your local time"
           : face.label + " · Sample reading";
+    } else if (face === studio) {
+      setSnapshot({
+        ...snapshot,
+        light: { ...snapshot.light!, on: true },
+        volume: 35,
+        muted: false,
+      });
+      text = "Key Light on → Volume 35% → Open Notepad";
+    } else if (face === light) {
+      const on = !snapshot.light!.on;
+      setSnapshot({ ...snapshot, light: { ...snapshot.light!, on } });
+      text = on ? "Key Light on · 65% · 4500 K" : "Key Light off";
+    } else if (face === sensitivity) {
+      setSnapshot({
+        ...snapshot,
+        mouse: { ...snapshot.mouse!, dpi: Number(step.value) },
+      });
     } else if (step.kind === "page") {
       setActive(step.value);
       text =

@@ -13,9 +13,9 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-**Decksmith is open-source Windows software for the Elgato Stream Deck MK.2 and Stream Deck Pedal.** Drag apps onto keys, chain up to eight steps per press and switch pages automatically as you change apps. A key can show live data from a script and still run a shortcut.
+**Decksmith is a free, open-source Windows editor for the Elgato Stream Deck MK.2 and Stream Deck Pedal.** Drag an app onto a key, add a volume setting and turn on your Key Light. One press runs the whole sequence.
 
-Use the same actions with a MIDI fader, keyboard pedal or three-key macropad. [Try the 15-key deck in your browser](https://decksmith.jackoregankenny.com/) or build the MIT-licensed editor and test a layout without hardware.
+Give each app its own page of shortcuts. Trigger them from a mouse, pedal or macropad, or use a MIDI fader to dim the light. Your layout stays on your PC. [Try **Studio** on the demo deck](https://decksmith.jackoregankenny.com/) or build the editor to test your own layout without hardware.
 
 ## Run on Windows
 
@@ -70,15 +70,18 @@ Decksmith reads local JSON. Your script runs separately, and the key shows **Sta
 
 ## Supported devices
 
-| Input | Windows support |
+| Device | Windows support |
 | --- | --- |
 | [Stream Deck MK.2](docs/guide.md#stream-deck-mk2) | 15 LCD keys at 72 × 72 pixels each · USB `0FD9:0080` |
-| [MIDI](docs/guide.md#midi-notes-and-faders) | Notes and control changes, including absolute volume from a fader |
+| [MIDI](docs/guide.md#midi-notes-and-faders) | Notes and control changes, including volume, brightness and color temperature from a fader |
+| [Elgato Key Light, Air and Mini](docs/lights.md) | Power, brightness, color temperature and live readings over the local network |
+| [Mouse controls](docs/mouse.md) | Side buttons, middle click, scroll and wheel tilt with optional per-app mappings. Windows still receives the input. |
+| [Logitech G502 X LIGHTSPEED](docs/logitech.md) | Experimental battery and DPI readings, plus four DPI presets in host mode |
 | [Foot pedals](docs/guide.md#map-a-pedal-or-button) | Elgato Stream Deck Pedal `0FD9:0086` and keyboard-style USB pedals |
 | [Keyboards and macropads](docs/guide.md#set-up-three-keys-and-a-dial) | Separate keyboards, media buttons and encoders that send distinct key events |
 | [Game controllers](docs/guide.md#learn-a-physical-control) | XInput buttons and triggers, plus standard HID joystick and gamepad buttons |
 
-Connect one MK.2, one MIDI input and one additional controller together. Other Stream Deck models, analog sticks and proprietary pedal protocols aren't supported. Automated tests use simulated devices.
+Connect one MK.2, one MIDI input and one additional controller together. Under **Devices → Light & mouse** you can also connect one lamp and one G502 X. The new mouse and lighting features have only been tested in simulation. Other Stream Deck models, analog sticks and proprietary pedal protocols aren't supported.
 
 > [!IMPORTANT]
 > Normal startup leaves hardware disconnected. Quit other deck controllers before [connecting in preview](docs/guide.md#connect-hardware). Preview updates the LCDs immediately and cannot recover another app’s images. A keyboard or pedal can still send its own keystrokes to Windows. Check your mappings before enabling live actions.

@@ -36,6 +36,8 @@ export const types = {
   hotkey: "Hotkey",
   media: "Media control",
   volume: "Set volume",
+  light: "Key Light",
+  dpi: "Mouse DPI",
   app: "Built-in app",
   local: "App, file or folder",
   url: "Open URL",
@@ -71,7 +73,19 @@ const faceSchema = z.object({
     .optional(),
   steps: z.array(stepSchema).max(8),
   midi: midiSchema.optional(),
-  widget: z.enum(["clock", "cpu", "ram", "volume", "mic", "status"]).optional(),
+  widget: z
+    .enum([
+      "clock",
+      "cpu",
+      "ram",
+      "volume",
+      "mic",
+      "status",
+      "light",
+      "battery",
+      "dpi",
+    ])
+    .optional(),
   channel: z
     .string()
     .regex(/^[a-z0-9_-]{0,40}$/)
@@ -147,6 +161,7 @@ export const configSchema = z
             "layer",
           ]),
           page: z.string().max(40),
+          followPage: z.boolean().optional(),
           index: z.int().min(0).max(14),
         }),
       )
@@ -344,7 +359,11 @@ export function moveKey(
     ...config,
     pages: config.pages.map((p) => (p.id === page.id ? swap(p, a, b) : p)),
     bindings: config.bindings?.map((binding) => {
-      if (binding.page !== page.id || binding.gesture === "layer")
+      if (
+        binding.followPage ||
+        binding.page !== page.id ||
+        binding.gesture === "layer"
+      )
         return binding;
       if (binding.index === a) return { ...binding, index: b };
       if (binding.index === b) return { ...binding, index: a };
@@ -360,9 +379,9 @@ export function route(page: Page, input: Input, levels: Map<string, number>) {
   levels.set(id, input.value);
   const index = page.keys.findIndex((k) => k.midi && midiId(k.midi) === id);
   if (input.type === "note") return input.value > 0 ? index : -1;
-  // A single volume step tracks the fader. All other CCs act like switches.
+  // Only a single absolute adjustment follows the fader.
   const steps = page.keys[index]?.steps;
-  if (steps?.length === 1 && steps[0].kind === "volume") return index;
+  if (steps?.length === 1 && fader(steps[0])) return index;
   return last < 64 && input.value >= 64 ? index : -1;
 }
 export const modifiers = ["Ctrl", "Alt", "Shift", "Win"];
@@ -395,6 +414,37 @@ export function validHotkey(value: string) {
     new Set(parts).size === parts.length
   );
 }
+export const dpiPresets = ["800", "1200", "1600", "2400"];
+export const lightCommands = {
+  toggle: "Toggle power",
+  on: "Turn on",
+  off: "Turn off",
+  brighter: "Brighter (+5%)",
+  dimmer: "Dimmer (−5%)",
+  warmer: "Warmer (−200 K)",
+  cooler: "Cooler (+200 K)",
+};
+export function fader(step: Step) {
+  if (step.kind === "volume")
+    return { label: "volume", prefix: "", min: 0, max: 100, unit: "%" };
+  if (step.kind !== "light" || !validStep(step, [])) return;
+  if (step.value.startsWith("brightness:"))
+    return {
+      label: "brightness",
+      prefix: "brightness:",
+      min: 1,
+      max: 100,
+      unit: "%",
+    };
+  if (step.value.startsWith("temperature:"))
+    return {
+      label: "temperature",
+      prefix: "temperature:",
+      min: 2900,
+      max: 7000,
+      unit: " K",
+    };
+}
 export function validStep(s: Step, pages: Page[], targets: TargetMap = {}) {
   const v = s.value;
   switch (s.kind) {
@@ -404,6 +454,16 @@ export function validStep(s: Step, pages: Page[], targets: TargetMap = {}) {
       return (media as readonly string[]).includes(v);
     case "volume":
       return /^\d{1,3}$/.test(v) && +v <= 100;
+    case "dpi":
+      return dpiPresets.includes(v);
+    case "light":
+      return (
+        Object.hasOwn(lightCommands, v) ||
+        /^brightness:([1-9]\d?|100)$/.test(v) ||
+        (/^temperature:\d{4}$/.test(v) &&
+          +v.slice(12) >= 2900 &&
+          +v.slice(12) <= 7000)
+      );
     case "wait":
       return /^\d{1,5}$/.test(v) && +v <= 10000 && +v >= 1;
     case "page":
@@ -433,11 +493,16 @@ export function plan(
   pages: Page[],
   targets: TargetMap = {},
 ) {
-  const steps = key.steps.map((s) =>
-    s.kind === "volume" && input.type === "cc" && key.steps.length === 1
-      ? { ...s, value: String(Math.round((input.value * 100) / 127)) }
-      : s,
-  );
+  const steps = key.steps.map((s) => {
+    if (input.type !== "cc" || key.steps.length !== 1) return s;
+    const range = fader(s);
+    if (!range) return s;
+    const { min, max, prefix } = range;
+    return {
+      ...s,
+      value: prefix + Math.round(min + (input.value * (max - min)) / 127),
+    };
+  });
   const error = steps.findIndex((s) => !validStep(s, pages, targets));
   const summary = steps
     .map(({ kind, value }) => {
@@ -449,6 +514,22 @@ export function plan(
           );
         case "volume":
           return "Set volume to " + value + "%";
+        case "dpi":
+          return "Set mouse to " + value + " DPI";
+        case "light": {
+          const range = fader({ kind, value });
+          if (range)
+            return (
+              "Set " +
+              range.label +
+              " to " +
+              value.slice(range.prefix.length) +
+              range.unit
+            );
+          return (
+            "Key Light · " + lightCommands[value as keyof typeof lightCommands]
+          );
+        }
         case "local":
           if (targets[value]?.toggle)
             return "Show, minimize or launch " + targets[value].name;

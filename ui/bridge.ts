@@ -1,4 +1,4 @@
-import type { Snapshot } from "./Widgets";
+import type { Accessories, Snapshot } from "./Widgets";
 import type { Input, LocalTarget } from "./model";
 export type ShelfItem = {
   id: string;
@@ -20,6 +20,12 @@ export type Status = {
   error?: string;
 };
 export type Message =
+  | ({
+      type: "accessories";
+      device: keyof Accessories;
+      error?: string;
+      completed: boolean;
+    } & Accessories)
   | { type: "devicesChanged" }
   | { type: "snapshot"; data: Snapshot }
   | { type: "controllers"; items: ControllerInfo[] }

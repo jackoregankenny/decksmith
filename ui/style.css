@@ -349,6 +349,10 @@ nav button[title="Page settings"] {
   width: 14px;
   height: 14px;
 }
+.deviceTabs button {
+  flex: 1;
+  padding-inline: 5px;
+}
 .mode [aria-pressed="true"] {
   background: #fff;
   box-shadow:

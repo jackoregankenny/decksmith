@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen, mac, send, type Status, type ControllerInfo } from "./bridge";
-import { Gestures, type Binding } from "./gestures";
+import { Gestures, isWheel, type Binding } from "./gestures";
 import type { Config } from "./model";
 import type { Snapshot } from "./Widgets";
 import { appPage } from "./Profiles";
@@ -21,6 +21,30 @@ export const pedals: Control[] = [
   { control: "center", name: "Center" },
   { control: "right", name: "Right" },
 ];
+const mouseControls: Control[] = [
+  { control: "mouse-back", name: "Back" },
+  { control: "mouse-forward", name: "Forward" },
+  { control: "mouse-middle", name: "Middle click" },
+  { control: "wheel-up", name: "Scroll up" },
+  { control: "wheel-down", name: "Scroll down" },
+  { control: "wheel-left", name: "Tilt left" },
+  { control: "wheel-right", name: "Tilt right" },
+];
+export function pickControl(
+  field: "control" | "other",
+  control: string,
+  name: string,
+): Partial<Mapping> {
+  if (field === "other") return { other: control, otherName: name };
+  if (!isWheel(control)) return { control, name };
+  return {
+    control,
+    name,
+    gesture: "press",
+    other: undefined,
+    otherName: undefined,
+  };
+}
 export type Controls = ReturnType<typeof useControls>;
 export function useControls(
   config: Config,
@@ -183,17 +207,17 @@ export function useControls(
         ) {
           edit({
             ...draft,
-            [learning]: m.control,
-            [learning === "control" ? "name" : "otherName"]: m.name,
+            ...pickControl(learning, m.control, m.name),
           });
           learn(null);
         }
         return;
       }
       const control = logicalControl(m.control, mappedPad);
-      press((old) =>
-        m.down ? [...old, control] : old.filter((id) => id !== control),
-      );
+      if (!isWheel(control))
+        press((old) =>
+          m.down ? [...old, control] : old.filter((id) => id !== control),
+        );
       real.edge(m.device, control, m.down, bindings, m.ticket);
     }),
   );
@@ -236,10 +260,16 @@ export function useControls(
   const info = connected
     ? status.controller
     : items?.find((i) => i.id === source);
+  const mouse =
+    info?.kind === "mouse" ||
+    (!info &&
+      rows.some((b) => mouseControls.some((m) => m.control === b.control)));
   const controls = new Map<string, string>();
   if (pad) for (const slot of layout) controls.set(slot.id, slot.name);
   else if (virtual || info?.kind === "pedal")
     for (const p of pedals) controls.set(p.control, p.name);
+  else if (mouse)
+    for (const m of mouseControls) controls.set(m.control, m.name);
   if (!pad)
     for (const b of draft ? [...rows, draft] : rows) {
       if (b.control) controls.set(b.control, b.name);
@@ -269,6 +299,7 @@ export function useControls(
     native,
     locked,
     virtual,
+    mouse,
     info,
     edge,
     rows,

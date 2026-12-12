@@ -1,4 +1,5 @@
 import { WidgetPicker } from "./Widgets";
+import { LightAction, DpiAction } from "./Accessories";
 import { useState, type KeyboardEvent } from "react";
 import {
   ArrowDown,
@@ -12,6 +13,8 @@ import {
   ExternalLink,
   Globe,
   Keyboard,
+  Lightbulb,
+  Mouse,
   Layers,
   Music,
   Piano,
@@ -23,6 +26,7 @@ import {
 } from "lucide-react";
 import {
   apps,
+  fader,
   ink,
   keys,
   media,
@@ -46,6 +50,8 @@ const symbols = {
   media: Music,
   page: Layers,
   volume: SlidersHorizontal,
+  light: Lightbulb,
+  dpi: Mouse,
   url: Globe,
   wait: Clock3,
 };
@@ -60,6 +66,8 @@ function defaults(kind: Kind, pages: Page[]): Step {
       page: pages[0].id,
       url: "https://",
       volume: "50",
+      light: "toggle",
+      dpi: "800",
       wait: "500",
     }[kind],
   };
@@ -184,6 +192,10 @@ function StepValue({
     }
     case "hotkey":
       return <Hotkey value={value} set={set} />;
+    case "light":
+      return <LightAction value={value} set={set} />;
+    case "dpi":
+      return <DpiAction value={value} set={set} />;
     case "volume":
       return (
         <div className="row">
@@ -328,6 +340,11 @@ function Steps({
               pages={pages}
               set={(value) => update(i, { ...step, value })}
             />
+            {(step.kind === "light" || step.kind === "dpi") && (
+              <small>
+                Connect in Devices → Light &amp; mouse before going live.
+              </small>
+            )}
             {step.kind !== "local" && !validStep(step, pages, targets) && (
               <small className="error">
                 {step.kind === "url"
@@ -395,6 +412,7 @@ export function Inspector(p: Props) {
     m = f.midi;
   const [expanded, expand] = useState(!!m);
   const [cc, level] = useState(96);
+  const range = f.steps.length === 1 && fader(f.steps[0]);
   const { summary } = plan(f, { type: "key", index }, p.pages, p.targets);
   const nativeIcon = f.useArtwork
     ? f.artwork
@@ -600,8 +618,8 @@ export function Inspector(p: Props) {
                   {m.type === "cc" && (
                     <>
                       <small>
-                        {f.steps.length === 1 && f.steps[0].kind === "volume"
-                          ? "Tracks volume from 0 to 100%."
+                        {range
+                          ? `Tracks ${range.label} from ${range.min} to ${range.max}${range.unit}.`
                           : "Fires when the value rises to 64 or higher."}
                       </small>
                       <div className="row">

@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { DeviceTabs, useAccessories } from "./Accessories";
 import {
   useEffect,
   useLayoutEffect,
@@ -155,9 +156,10 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         { type: "key", index: binding.index },
         binding.name + " · " + binding.gesture,
         ticket,
-        from,
+        binding.followPage ? undefined : from,
       );
   });
+  const accessories = useAccessories(c.snapshot);
   const page = c.page,
     active = page.id;
   function controls(on: boolean) {
@@ -556,7 +558,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                     (c.visible
                       ? !!c.draft &&
                         c.draft.gesture !== "layer" &&
-                        c.draft.page === active &&
+                        (c.draft.followPage || c.draft.page === active) &&
                         c.draft.index === i
                       : i === index)
                   }
@@ -627,7 +629,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                 >
                   <Display
                     face={k}
-                    snapshot={c.snapshot}
+                    snapshot={accessories.data}
                     image={k.targetId ? targets[k.targetId]?.icon : null}
                     onFrame={
                       status.deck || smoke
@@ -963,7 +965,11 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                     ...config,
                     pages: rest,
                     active: rest[0].id,
-                    bindings: config.bindings?.filter((b) => b.page !== active),
+                    bindings: config.bindings
+                      ?.filter((b) => b.followPage || b.page !== active)
+                      .map((b) =>
+                        b.page === active ? { ...b, page: rest[0].id } : b,
+                      ),
                     profiles: config.profiles?.filter((r) => r.page !== active),
                   });
                   close();
@@ -1012,7 +1018,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
             </p>
           )}
           {modal === "devices" && !mac && (
-            <>
+            <DeviceTabs state={accessories}>
               <div className="deviceBlock">
                 <div className="row">
                   <Keyboard />
@@ -1088,8 +1094,8 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                 </button>
               </div>
               <p>
-                Connected inputs start in preview. Only live physical presses
-                can control Windows.
+                Inputs start in preview. Enable live actions to let them control
+                Windows and connected accessories.
               </p>
               <button
                 className={status.armed ? "danger" : "primary"}
@@ -1101,14 +1107,14 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                 <Zap />
                 {status.armed ? "Disable live actions" : "Enable live actions"}
               </button>
-            </>
+            </DeviceTabs>
           )}
           {modal === "arm" && (
             <>
               <p>
-                Connected devices can now send shortcuts to the active window,
-                change volume, and open apps or websites. Check all your
-                mappings first.
+                Physical inputs can send shortcuts, open apps and websites,
+                change volume, adjust your Key Light and switch mouse DPI. Check
+                your mappings first.
               </p>
               <button
                 className="primary"

@@ -9,6 +9,7 @@ import {
   RotateCw,
   ChevronRight,
   Footprints,
+  Mouse,
   Layers,
   Plus,
   Radio,
@@ -17,9 +18,9 @@ import {
   X,
 } from "lucide-react";
 import { send } from "./bridge";
-import { conflict, type Gesture } from "./gestures";
+import { conflict, isWheel, type Gesture } from "./gestures";
 import type { Config, Page } from "./model";
-import { type Controls, type Mapping } from "./useControls";
+import { pickControl, type Controls, type Mapping } from "./useControls";
 import "./controls.css";
 import { macroDevice, layout, isTurn, sourceControl } from "./pad";
 import { PadSetup } from "./PadSetup";
@@ -34,8 +35,8 @@ const names: Record<Gesture, string> = {
   release: "Release",
   chord: "Two buttons",
 };
-function target(b: Mapping, pages: Page[]) {
-  const p = pages.find((p) => p.id === b.page);
+function target(b: Mapping, pages: Page[], active: Page) {
+  const p = b.followPage ? active : pages.find((p) => p.id === b.page);
   return !p
     ? "Missing page"
     : b.gesture === "layer"
@@ -86,7 +87,8 @@ export function Pedals({ c, pages }: { c: Controls; pages: Page[] }) {
           {Array.from(c.controls).map(([id, name]) => {
             const b = c.rows.find((b) => b.control === id || b.other === id);
             const label = b
-              ? (b.gesture === "layer" ? "Hold · " : "") + target(b, pages)
+              ? (b.gesture === "layer" ? "Hold · " : "") +
+                target(b, pages, c.page)
               : c.illustrated
                 ? name
                 : "Unassigned";
@@ -159,7 +161,7 @@ export function Pedals({ c, pages }: { c: Controls; pages: Page[] }) {
                   <ControlLabel
                     name={name}
                     action={over === id ? "Link key" : label}
-                    mapping={b}
+                    mapping={b?.followPage ? { ...b, page: c.page.id } : b}
                     pages={pages}
                   />
                 ) : (
@@ -242,6 +244,7 @@ export function ControlPanel({
     });
   }
   const current = rows.some((r) => r.id === b?.id);
+  const wheel = isWheel(b?.control);
   const problem = b
     ? (conflict(b, bindings) ??
       ((isTurn(b.control) || isTurn(b.other ?? "")) && b.gesture !== "press"
@@ -252,7 +255,9 @@ export function ControlPanel({
           ? "Learn this control in pad setup first."
           : null))
     : null;
-  const destination = pages.find((p) => p.id === b?.page);
+  const destination = b?.followPage
+    ? c.page
+    : pages.find((p) => p.id === b?.page);
   function picker(field: "control" | "other") {
     const selected = b?.[field] ?? "";
     return (
@@ -262,17 +267,22 @@ export function ControlPanel({
           value={selected}
           onChange={(e) => {
             c.learn(null);
-            patch({
-              [field]: e.target.value,
-              [field === "control" ? "name" : "otherName"]: c.controls.get(
+            patch(
+              pickControl(
+                field,
                 e.target.value,
+                c.controls.get(e.target.value) ?? e.target.value,
               ),
-            });
+            );
           }}
         >
           {!selected && <option value="">Select a button</option>}
           {Array.from(c.controls).map(([id, label]) => (
-            <option key={id} value={id}>
+            <option
+              key={id}
+              value={id}
+              disabled={field === "other" && isWheel(id)}
+            >
               {label}
             </option>
           ))}
@@ -294,7 +304,13 @@ export function ControlPanel({
     <>
       <div className="inspectHeader row controlHead">
         <div className="mini">
-          {c.pad ? <CircleDot size={24} /> : <Footprints size={24} />}
+          {c.mouse ? (
+            <Mouse size={24} />
+          ) : c.pad ? (
+            <CircleDot size={24} />
+          ) : (
+            <Footprints size={24} />
+          )}
         </div>
         <div className="title">
           <small>CONTROLLERS</small>
@@ -303,9 +319,11 @@ export function ControlPanel({
               ? current
                 ? "Edit mapping"
                 : "New mapping"
-              : c.pad
-                ? "Keys & dial"
-                : "Pedals & buttons"}
+              : c.mouse
+                ? "Mouse controls"
+                : c.pad
+                  ? "Keys & dial"
+                  : "Pedals & buttons"}
           </h2>
         </div>
         <div className="spacer" />
@@ -381,6 +399,12 @@ export function ControlPanel({
               ) : (
                 <>
                   <p>{info?.detail ?? "Scan for this device to reconnect."}</p>
+                  {c.mouse && (
+                    <p>
+                      Apps still receive clicks and scrolling. Decksmith ignores
+                      pointer movement and both main buttons.
+                    </p>
+                  )}
                   {(info?.kind === "keyboard" || info?.kind === "consumer") && (
                     <p>
                       Use a dedicated pad, pedal or spare keyboard. Windows
@@ -475,11 +499,13 @@ export function ControlPanel({
                 )}
               {!rows.length && (
                 <p>
-                  {c.pad
-                    ? "Drag a deck key onto the pad to link an action."
-                    : c.connected
-                      ? "Add a mapping, choose Learn, then press a button."
-                      : "Connect to learn a button or select Virtual pedals."}
+                  {c.mouse
+                    ? "Drag a key onto a mouse control, then click the control to preview it."
+                    : c.pad
+                      ? "Drag a deck key onto the pad to link an action."
+                      : c.connected
+                        ? "Add a mapping, choose Learn, then press a button."
+                        : "Connect to learn a button or select Virtual pedals."}
                 </p>
               )}
               {rows.map((r) => (
@@ -521,9 +547,11 @@ export function ControlPanel({
                       !sourceControl(r.control, c.savedPad)
                         ? "Input missing · "
                         : ""}
-                      {r.gesture !== "layer" &&
-                        pages.find((p) => p.id === r.page)?.name + " / "}
-                      {target(r, pages)}
+                      {r.followPage
+                        ? "Active page · Key " + (r.index + 1) + " / "
+                        : r.gesture !== "layer" &&
+                          pages.find((p) => p.id === r.page)?.name + " / "}
+                      {target(r, pages, c.page)}
                     </small>
                   </div>
                   <ChevronRight />
@@ -534,17 +562,22 @@ export function ControlPanel({
         ) : (
           <>
             <section>
-              <div className="label">Button</div>
+              <div className="label">
+                {c.mouse ? "Mouse control" : "Button"}
+              </div>
               {picker("control")}
               <label>
                 Gesture
                 <select
                   aria-label="Gesture"
                   value={b.gesture}
+                  disabled={wheel}
                   onChange={(e) => {
                     c.learn(null);
                     patch({
                       gesture: e.target.value as Gesture,
+                      followPage:
+                        e.target.value === "layer" ? undefined : b.followPage,
                       other: undefined,
                       otherName: undefined,
                     });
@@ -557,10 +590,15 @@ export function ControlPanel({
                   ))}
                 </select>
               </label>
+              {wheel && (
+                <p>Each wheel step runs this key once. Apps still scroll.</p>
+              )}
               {b.gesture === "chord" && picker("other")}
               {c.learning && (
                 <p className="learning">
-                  Press one button on this device within 10 seconds.
+                  {c.mouse && c.learning === "control"
+                    ? "Press a side button, middle-click, scroll or tilt within 10 seconds."
+                    : "Press one button on this device within 10 seconds."}
                 </p>
               )}
               {problem &&
@@ -573,11 +611,24 @@ export function ControlPanel({
             </section>
             <section>
               <h3>{b.gesture === "layer" ? "While held" : "Run this key"}</h3>
+              {c.mouse && b.gesture !== "layer" && (
+                <label className="profilesToggle">
+                  Follow active page
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Follow active page"
+                    checked={b.followPage ?? false}
+                    onChange={(e) => patch({ followPage: e.target.checked })}
+                  />
+                </label>
+              )}
               <label>
                 Page
                 <select
                   aria-label="Target page"
-                  value={b.page}
+                  value={destination?.id ?? b.page}
+                  disabled={b.followPage}
                   onChange={(e) => patch({ page: e.target.value })}
                 >
                   {pages.map((p) => (
@@ -610,8 +661,9 @@ export function ControlPanel({
                     </select>
                   </label>
                   <p>
-                    Or click any key on the deck. Its actions stay linked when
-                    you edit it.
+                    {b.followPage
+                      ? "This key position follows page changes, including pages selected by app rules."
+                      : "Or click any key on the deck. Its actions stay linked when you edit it."}
                   </p>
                 </>
               )}

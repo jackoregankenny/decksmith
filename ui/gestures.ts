@@ -17,6 +17,10 @@ function immediate(gesture: Gesture) {
   return gesture === "press" || gesture === "release";
 }
 
+export function isWheel(id?: string) {
+  return id?.startsWith("wheel-") ?? false;
+}
+
 // Don't make a simple press wait for a potential chord or long hold. Pick
 // either immediate edges or timed gestures for a control, never both.
 export function conflict(
@@ -25,6 +29,8 @@ export function conflict(
 ): string | null {
   const { device, control, gesture, other } = candidate;
   if (!device || !control) return "Choose a controller and a control.";
+  if (isWheel(other) || (isWheel(control) && gesture !== "press"))
+    return "Wheel steps only support Press. Choose a button for other gestures.";
   if (gesture === "chord" && (!other || other === control))
     return "Choose two different controls for a chord.";
 
@@ -108,6 +114,8 @@ export class Gestures {
       (b) => b.device === device && uses(b, control),
     );
     if (!matches.length || matches.some((b) => conflict(b, bindings))) return;
+    // Windows reports one pulse per wheel step. There is no release to wait for.
+    if (isWheel(control)) return this.fire(matches[0], ticket);
     const state: Down = {
       bindings: matches,
       at: performance.now(),

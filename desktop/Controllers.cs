@@ -76,6 +76,9 @@ internal sealed class ControllerEdges(Action<string, string, bool> edge)
         // Discard key repeat and releases without a corresponding press.
         if (down ? held.Add(id) : held.Remove(id)) edge(id, name, down);
     }
+
+    // Wheel notches are instantaneous. Never hold them or issue a second live ticket.
+    public void Pulse(string id, string name) => edge(id, name, true);
 }
 
 // One opt-in controller alongside the independent Deck and MIDI connections.
@@ -228,7 +231,7 @@ public sealed class Controllers(Control window, Action<string, string, bool> edg
     {
         if (raw == null) return;
         if (m.Msg == 0xfe && m.WParam == 2 && raw.Owns(m.LParam)) Lost();
-        else if (m.Msg == 0xff) raw.Read(m.LParam, edges.Emit, mask => edges.Update(mask));
+        else if (m.Msg == 0xff) raw.Read(m.LParam, edges);
     }
 
     void Lost()

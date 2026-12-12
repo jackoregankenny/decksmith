@@ -6,15 +6,16 @@ using System.Text.RegularExpressions;
 namespace Decksmith;
 
 // Windows registers an entire top-level collection, not an individual device.
-// Filter WM_INPUT by hDevice before requesting the keyboard or HID payload.
+// Filter WM_INPUT by hDevice before requesting the payload.
 internal sealed class RawController(ControllerInfo info, nint handle, ushort usage, Guid container)
 {
-    const uint Keyboard = 1, Hid = 2;
-    const ushort ConsumerControl = 1, ConsumerPage = 0x0c, KeyboardUsage = 6;
+    const uint Mouse = 0, Keyboard = 1, Hid = 2;
+    const ushort ConsumerControl = 1, ConsumerPage = 0x0c, MouseUsage = 2, KeyboardUsage = 6;
     const uint DeviceName = 0x20000007, DeviceInfo = 0x2000000b, PreparsedData = 0x20000005;
     const uint InputSink = 0x100, Notify = 0x2000, Remove = 1;
     const uint InputHeader = 0x10000005, InputData = 0x10000003;
     static readonly uint HeaderSize = (uint)Marshal.SizeOf<Header>();
+    static readonly uint MouseSize = (uint)Marshal.SizeOf<MousePacket>();
 
     public ControllerInfo Info => companion == null ? info :
         info with { Detail = info.Detail.Replace("Keyboard / pedal", "Keyboard + media") };
@@ -22,6 +23,7 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
     nint Handle => handle;
     RawController? companion;
     readonly ConsumerReports media = new();
+    readonly MouseReports mouse = new();
     byte[]? descriptor;
 
     public bool Owns(nint device) => device == handle || device == companion?.Handle;
@@ -34,6 +36,9 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
 
     [StructLayout(LayoutKind.Sequential)]
     struct Header { public uint Type, Size; public nint Device, Param; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MousePacket { public Header Header; public MouseReport Report; }
 
     [StructLayout(LayoutKind.Sequential, Size = 32)]
     struct Details
@@ -59,6 +64,8 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
     static extern uint GetRawInputDeviceInfoW(nint device, uint command, ref Details data, ref uint size);
     [DllImport("user32.dll")]
     static extern uint GetRawInputData(nint input, uint command, out Header data, ref uint size, uint headerSize);
+    [DllImport("user32.dll")]
+    static extern uint GetRawInputData(nint input, uint command, out MousePacket data, ref uint size, uint headerSize);
     [DllImport("user32.dll")]
     static extern uint GetRawInputData(nint input, uint command, [Out] byte[] data, ref uint size, uint headerSize);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -111,8 +118,8 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
         if (found == uint.MaxValue) yield break; // A device changed mid-scan.
         foreach (var device in devices.Take((int)found))
         {
-            if (device.Type is not (Keyboard or Hid)) continue;
-            ushort usage = KeyboardUsage;
+            if (device.Type is not (Mouse or Keyboard or Hid)) continue;
+            ushort usage = device.Type == Mouse ? MouseUsage : KeyboardUsage;
             if (device.Type == Hid)
             {
                 uint bytes = (uint)Marshal.SizeOf<Details>();
@@ -125,16 +132,24 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
 
             if (PathOf(device.Handle) is not { Length: > 0 } path) continue;
             if (usage is 4 or 5 && path.Contains("IG_", StringComparison.OrdinalIgnoreCase)) continue; // XInput
-            string kind = usage switch { KeyboardUsage => "keyboard", ConsumerControl => "consumer", _ => "gamepad" };
+            string kind = usage switch
+            {
+                MouseUsage => "mouse", KeyboardUsage => "keyboard", ConsumerControl => "consumer", _ => "gamepad"
+            };
             string id = ControllerReports.Id(kind, path);
             var usb = Regex.Match(path, @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", RegexOptions.IgnoreCase);
             string model = usb.Success ? $"{usb.Groups[1].Value}:{usb.Groups[2].Value}" : "Raw Input";
             string type = usage switch
             {
-                4 => "Joystick", 5 => "HID gamepad", ConsumerControl => "Media controls", _ => "Keyboard / pedal"
+                MouseUsage => "Mouse", 4 => "Joystick", 5 => "HID gamepad",
+                ConsumerControl => "Media controls", _ => "Keyboard / pedal"
             };
             var metadata = ControllerName.Lookup(path);
-            yield return new(new(id, $"{metadata.Name ?? type} · {id[..6]}", kind, $"{type} · {model}"),
+            var name = metadata.Name ?? type;
+            // One wireless receiver can share its name across keyboard, media and mouse entries.
+            if (usage == MouseUsage && !name.Contains("mouse", StringComparison.OrdinalIgnoreCase))
+                name = $"Mouse · {name}";
+            yield return new(new(id, $"{name} · {id[..6]}", kind, $"{type} · {model}"),
                 device.Handle, usage, metadata.Container);
         }
     }
@@ -151,16 +166,16 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
     }
 
     ushort UsagePage => usage == ConsumerControl ? ConsumerPage : (ushort)1;
-    uint InputType => usage == KeyboardUsage ? Keyboard : Hid;
+    uint InputType => usage switch { MouseUsage => Mouse, KeyboardUsage => Keyboard, _ => Hid };
 
     void RegisterCollection(nint window, bool checkContainer)
     {
         if (PathOf(handle) is not string path || ControllerReports.Id(info.Kind, path) != info.Id ||
             (checkContainer && ControllerName.Lookup(path).Container != container))
             throw new IOException("Controller changed. Scan again.");
-        if (usage != KeyboardUsage)
+        if (InputType == Hid)
             descriptor = GetInfo(handle, PreparsedData) ?? throw new IOException("Cannot read the controller layout.");
-        // No RIDEV_NOLEGACY or suppression. Other programs still receive normal keys.
+        // No RIDEV_NOLEGACY or suppression. Other programs still receive keys, clicks and scrolling.
         var registration = new Registration { Page = UsagePage, Usage = usage, Flags = InputSink | Notify, Target = window };
         if (!RegisterRawInputDevices(ref registration, 1, (uint)Marshal.SizeOf<Registration>()))
             throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -173,9 +188,10 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
         RegisterRawInputDevices(ref registration, 1, (uint)Marshal.SizeOf<Registration>());
         descriptor = null;
         media.Reset();
+        mouse.Reset();
     }
 
-    public void Read(nint input, Action<string, string, bool> key, Action<ulong> buttons)
+    public void Read(nint input, ControllerEdges edges)
     {
         uint size = HeaderSize;
         if (GetRawInputData(input, InputHeader, out Header header, ref size, HeaderSize) != HeaderSize ||
@@ -184,6 +200,13 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
         if (header.Type != source.InputType) return;
 
         size = header.Size;
+        if (header.Type == Mouse)
+        {
+            // Keep high-rate pointer reports off the managed heap.
+            if (size == MouseSize && GetRawInputData(input, InputData, out MousePacket packet, ref size, HeaderSize) == MouseSize)
+                mouse.Update(packet.Report, edges);
+            return;
+        }
         byte[] data = new byte[size];
         if (GetRawInputData(input, InputData, data, ref size, HeaderSize) != header.Size) return;
         var payload = data.AsSpan((int)HeaderSize);
@@ -196,16 +219,16 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
             int param = k.Scan << 16 | ((k.Flags & 2) << 23);
             string label = k.Scan != 0 && GetKeyNameTextW(param, name, name.Capacity) > 0
                 ? name.ToString() : ((Keys)k.Virtual).ToString();
-            key(id, label, (k.Flags & 1) == 0);
+            edges.Emit(id, label, (k.Flags & 1) == 0);
             return;
         }
 
-        source.ReadHid(payload, key, buttons);
+        source.ReadHid(payload, edges);
     }
 
     // A RAWHID packet can contain several reports, including a press and
     // release in a single message. Let Windows parse the actual descriptor.
-    void ReadHid(ReadOnlySpan<byte> payload, Action<string, string, bool> key, Action<ulong> buttons)
+    void ReadHid(ReadOnlySpan<byte> payload, ControllerEdges edges)
     {
         if (descriptor == null) return;
         int length = BitConverter.ToInt32(payload), count = BitConverter.ToInt32(payload[4..]);
@@ -220,9 +243,54 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
             if (HidP_GetUsages(0, page, 0, usages, ref total, descriptor, report, (uint)length) != 0x00110000)
                 continue; // An invalid or unrelated report must not release held controls.
             var pressed = usages.AsSpan(0, (int)total);
-            if (usage == ConsumerControl) media.Update(report[0], pressed, key);
-            else buttons(ControllerReports.Joystick(pressed));
+            if (usage == ConsumerControl) media.Update(report[0], pressed, edges.Emit);
+            else edges.Update(ControllerReports.Joystick(pressed));
         }
+    }
+}
+
+// RAWMOUSE aligns the button union at byte 4. Leave pointer coordinates
+// and device-specific data opaque so they never become controller events.
+[StructLayout(LayoutKind.Explicit, Size = 24)]
+internal struct MouseReport
+{
+    [FieldOffset(4)] public ushort Buttons;
+    [FieldOffset(6)] public short Delta;
+}
+
+internal sealed class MouseReports
+{
+    int vertical, horizontal;
+
+    public void Reset() => vertical = horizontal = 0;
+
+    public void Update(MouseReport report, ControllerEdges edges)
+    {
+        var flags = report.Buttons;
+        if ((flags & 0xff0) == 0) return; // Motion and primary/secondary clicks.
+        if ((flags & 0x010) != 0) edges.Emit("mouse-middle", "Middle click", true);
+        if ((flags & 0x020) != 0) edges.Emit("mouse-middle", "Middle click", false);
+        if ((flags & 0x040) != 0) edges.Emit("mouse-back", "Back", true);
+        if ((flags & 0x080) != 0) edges.Emit("mouse-back", "Back", false);
+        if ((flags & 0x100) != 0) edges.Emit("mouse-forward", "Forward", true);
+        if ((flags & 0x200) != 0) edges.Emit("mouse-forward", "Forward", false);
+        if ((flags & 0x400) != 0) Scroll(ref vertical, report.Delta, false, edges);
+        if ((flags & 0x800) != 0) Scroll(ref horizontal, report.Delta, true, edges);
+    }
+
+    static void Scroll(ref int remainder, int delta, bool sideways, ControllerEdges edges)
+    {
+        const int wheelDelta = 120;
+        int total = remainder + delta;
+        remainder = total % wheelDelta;
+        int steps = total / wheelDelta;
+        if (steps == 0) return;
+        var (id, label) = sideways
+            ? steps > 0 ? ("wheel-right", "Tilt right") : ("wheel-left", "Tilt left")
+            : steps > 0 ? ("wheel-up", "Scroll up") : ("wheel-down", "Scroll down");
+        // Bound action bursts from unusual drivers.
+        for (int i = 0; i < Math.Min(8, Math.Abs(steps)); i++)
+            edges.Pulse(id, label);
     }
 }
 

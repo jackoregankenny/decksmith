@@ -2,7 +2,20 @@ import { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import type { Face } from "./model";
 
-export type Snapshot = {
+export type Accessories = {
+  light?: {
+    address: string;
+    on: boolean;
+    brightness: number;
+    kelvin: number;
+  } | null;
+  mouse?: {
+    battery: number | null;
+    dpi: number | null;
+    canSetDpi: boolean;
+  } | null;
+};
+export type Snapshot = Accessories & {
   cpu: number | null;
   ram: number | null;
   volume: number | null;
@@ -21,6 +34,9 @@ const widgets = {
   ram: "Memory usage",
   volume: "Volume",
   mic: "Microphone mute",
+  light: "Key Light",
+  battery: "Mouse battery",
+  dpi: "Mouse DPI",
   status: "Status file",
 } as const;
 type Widget = keyof typeof widgets;
@@ -97,11 +113,13 @@ export function WidgetPicker({
       ) : (
         face.widget && (
           <small>
-            {face.widget === "mic"
-              ? "Shows the default microphone’s Windows mute switch. No sound is recorded."
-              : face.widget === "volume"
-                ? "Shows the default Windows playback level and mute state."
-                : "Replaces the icon while keeping the key’s actions."}
+            {["light", "battery", "dpi"].includes(face.widget)
+              ? "Connect in Devices → Light & mouse to see live readings."
+              : face.widget === "mic"
+                ? "Shows the default microphone’s Windows mute switch. No sound is recorded."
+                : face.widget === "volume"
+                  ? "Shows the default Windows playback level and mute state."
+                  : "Replaces the icon while keeping the key’s actions."}
           </small>
         )
       )}
@@ -155,6 +173,27 @@ export function readout(
       value: muted == null ? "N/A" : muted ? "Muted" : "Unmuted",
       muted: muted ?? undefined,
     };
+  }
+  if (kind === "light") {
+    const light = snapshot?.light;
+    if (!light) return { caption: "KEY LIGHT", value: "Offline" };
+    return light.on
+      ? {
+          caption: "KEY LIGHT",
+          value: light.brightness + "%",
+          detail: light.kelvin + " K",
+        }
+      : { caption: "KEY LIGHT", value: "Off" };
+  }
+  if (kind === "battery" || kind === "dpi") {
+    const caption = kind === "battery" ? "MOUSE" : "DPI";
+    const mouse = snapshot?.mouse;
+    if (!mouse) return { caption, value: "Offline" };
+    const value = mouse[kind];
+    if (value == null) return { caption, value: "N/A" };
+    return kind === "battery"
+      ? { caption, value: value + "%", gauge: value }
+      : { caption, value: String(value) };
   }
   const percent = snapshot?.[kind];
   const muted = kind === "volume" && !!snapshot?.muted;
