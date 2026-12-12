@@ -5,8 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "site": "vite site --config vite.config.ts",
-    "site:build": "tsc && vite build site --config vite.config.ts",
+    "site": "vite site",
+    "site:build": "tsc && vite build site",
     "ui": "tsc && vite build",
     "start": "npm run ui && dotnet run --project desktop",
     "build": "npm run ui && dotnet publish desktop -c Release -r win-x64 --self-contained true -o out/Decksmith",

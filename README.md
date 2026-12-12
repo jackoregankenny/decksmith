@@ -6,14 +6,16 @@
 </p>
 
 <p align="center">
-  <strong><a href="#run-on-windows">Start</a></strong> ·
+  <strong><a href="#run-on-windows">Setup</a></strong> ·
   <a href="docs/guide.md">Guide</a> ·
   <a href="#supported-devices">Devices</a> ·
   <a href="docs/status.md">Status</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-**Decksmith** maps your Stream Deck, pedals, MIDI controllers and macropads to Windows actions. Drag a folder onto a key, turn a dial to adjust volume or hold a pedal to switch pages. Try all three in the simulator without plugging anything in.
+**Decksmith is open-source Windows software for the Elgato Stream Deck MK.2 and Stream Deck Pedal.** Drag apps onto keys, chain up to eight steps per press and switch pages automatically as you change apps. A key can show live data from a script and still run a shortcut.
+
+Use the same actions with a MIDI fader, keyboard pedal or three-key macropad. [Try the 15-key deck in your browser](https://decksmith.jackoregankenny.com/) or build the MIT-licensed editor and test a layout without hardware.
 
 ## Run on Windows
 

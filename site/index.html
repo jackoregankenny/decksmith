@@ -3,28 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Decksmith — Open-source controls for Windows</title>
+    <title>Decksmith — Open-source Stream Deck software for Windows</title>
     <meta
       name="description"
-      content="Turn a Stream Deck, foot pedal, MIDI controller or tiny keyboard into shortcuts for Windows. Try the 15-key simulator in your browser."
+      content="Map your Elgato Stream Deck MK.2, Stream Deck Pedal, MIDI controller or macropad on Windows. Chain shortcuts, switch pages by app and show live data on keys. Try the simulator."
     />
     <meta name="theme-color" content="#f7f6f2" />
-    <link rel="icon" href="../assets/icon.svg" />
+    <link rel="icon" href="/icon.svg" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <header>
       <nav class="wrap">
         <a class="brand" href="./"
-          ><img
-            src="../assets/icon.svg"
-            alt=""
-            width="32"
-            height="32"
-          />Decksmith</a
+          ><img src="/icon.svg" alt="" width="32" height="32" />Decksmith</a
         >
         <a class="wide" href="#editor">Editor</a>
         <a href="#devices">Devices</a>
+        <a class="wide" href="#status">Live keys</a>
         <a
           class="wide"
           href="https://github.com/jackoregankenny/decksmith/blob/main/docs/guide.md"
@@ -39,18 +35,18 @@
       <section class="cover">
         <div class="wrap hero">
           <div class="pitch">
-            <h1>Put your desk<br />on speed dial<span>.</span></h1>
+            <h1>Open-source <br />Stream Deck <br />software<span>.</span></h1>
             <p>
-              Launch apps, switch tools and control audio from a Stream Deck,
-              MIDI controller or foot pedal.
+              Drag apps onto your Elgato Stream Deck MK.2, run up to eight steps
+              with one press and show live data on your keys.
             </p>
             <a class="cta" href="https://github.com/jackoregankenny/decksmith">
-              Get the source <span aria-hidden="true">↗</span>
+              View on GitHub <span aria-hidden="true">↗</span>
             </a>
             <a class="setup" href="#install"
               >Build on Windows <span aria-hidden="true">↓</span></a
             >
-            <small>Open source · MIT license · Runs locally</small>
+            <small>Windows x64 · MIT licensed · No account required</small>
           </div>
           <div
             id="simulator"
@@ -58,16 +54,14 @@
             role="group"
           >
             <noscript
-              ><img
-                src="../assets/editor.png"
-                alt="The 15-key Decksmith editor"
+              ><img src="/editor.png" alt="The 15-key Decksmith editor"
             /></noscript>
           </div>
         </div>
       </section>
       <section class="wrap tour" id="editor">
         <div>
-          <h2>Inside the editor</h2>
+          <h2>Map a shortcut</h2>
           <div
             class="views"
             role="group"
@@ -80,11 +74,11 @@
         </div>
         <figure id="keys">
           <figcaption>
-            Drag an app, file or folder onto a key. Add a shortcut or a whole
-            sequence, then test it without sending a single keystroke.
+            Drop an app, file or folder onto a key. Combine it with shortcuts
+            and delays, then preview every step before you go live.
           </figcaption>
           <img
-            src="../assets/editor.png"
+            src="/editor.png"
             width="1280"
             height="820"
             loading="lazy"
@@ -93,11 +87,11 @@
         </figure>
         <figure id="pedals" hidden>
           <figcaption>
-            Keep both hands on your work. Hold the middle pedal to switch to
-            media controls, then lift your foot to go back.
+            Tap the left pedal to pause music or double-tap it to skip a track.
+            Hold the middle pedal for media controls and release it to go back.
           </figcaption>
           <img
-            src="../assets/pedals.png"
+            src="/pedals.png"
             width="1280"
             height="820"
             loading="lazy"
@@ -106,11 +100,11 @@
         </figure>
         <figure id="dial" hidden>
           <figcaption>
-            Teach Decksmith what each key and dial sends. Keep a simple list of
-            inputs or turn on the pictured device view.
+            Turn the dial to change volume and press it to mute. Teach Decksmith
+            each input, then choose a simple list or the three-key device view.
           </figcaption>
           <img
-            src="../assets/macropad.png"
+            src="/macropad.png"
             width="1280"
             height="820"
             loading="lazy"
@@ -119,41 +113,63 @@
         </figure>
       </section>
       <section class="wrap info" id="devices">
-        <h2>What works?</h2>
+        <h2>Supported devices</h2>
         <dl>
-          <dt>Stream Deck MK.2</dt>
+          <dt>Elgato Stream Deck MK.2</dt>
           <dd>
-            All 15 buttons and their LCDs. Put the time, CPU load or
+            Customize all 15 LCD keys across up to 20 pages. Set a page to
+            appear automatically when you switch apps, so your video editor and
+            browser each get their own shortcuts.
+          </dd>
+          <dt>Elgato Stream Deck Pedal</dt>
+          <dd>
+            Drag a key onto any of the three pedals to share its actions. Edit
+            the key once and the pedal follows.
+          </dd>
+          <dt>MIDI controllers</dt>
+          <dd>
+            Play a note to trigger a shortcut or move a fader to set Windows
+            volume. Use Learn to assign a control by moving it.
+          </dd>
+          <dt>Macropads, keyboards and gamepads</dt>
+          <dd>
+            Assign shortcuts to gamepad buttons, USB keyboard pedals and ZMK or
+            QMK boards that send keyboard or media keys. Windows still receives
+            the original keystrokes.
+            <a
+              href="https://github.com/jackoregankenny/decksmith/blob/main/docs/guide.md#learn-a-physical-control"
+              >Check device limits</a
+            >.
+          </dd>
+        </dl>
+      </section>
+      <section class="wrap info" id="status">
+        <h2>Live keys</h2>
+        <dl>
+          <dt>See the next train. Press for the timetable.</dt>
+          <dd>
+            A key can display a reading and still run a shortcut. Try
+            <strong>System</strong> on the demo deck for sample readings. The
+            Windows app includes a clock, CPU and memory meters, volume and
+            microphone mute status.
+          </dd>
+          <dt>Write a status from any script</dt>
+          <dd>
+            Write a value to a local JSON file. Add a progress bar or an expiry
+            time so you can spot an old reading. Try the
             <a
               href="https://github.com/jackoregankenny/decksmith/blob/main/docs/status.md"
-              >a live status from your script</a
-            >
-            on a key. The simulator works without a deck.
-          </dd>
-          <dt>Pedals and gamepads</dt>
-          <dd>
-            Use the Elgato Stream Deck Pedal, keyboard-style USB pedals or an
-            XInput controller. Assign separate actions for a tap, double tap or
-            hold.
-          </dd>
-          <dt>MIDI</dt>
-          <dd>
-            Play a note to trigger a key. Map a continuous controller to volume
-            and move a real fader to turn it up or down.
-          </dd>
-          <dt>Keyboards and macropads</dt>
-          <dd>
-            Learn keyboard and supported media keys from devices including ZMK
-            and QMK boards. A dial needs to send distinguishable input events.
-            Windows still receives the original keystrokes.
+              >disk usage and subway examples</a
+            >.
           </dd>
         </dl>
       </section>
       <section class="wrap info" id="install">
-        <h2>First run</h2>
+        <h2>Build on Windows</h2>
         <ol>
           <li>
-            On Windows x64, install Node.js 24, the .NET 10 SDK and the
+            Decksmith is distributed as source under the MIT license. Install
+            Node.js 24, the .NET 10 SDK and the
             <a href="https://developer.microsoft.com/microsoft-edge/webview2/"
               >WebView2 Runtime</a
             >. From a local copy of the
@@ -161,25 +177,43 @@
             run <code>npm ci</code> and then <code>npm start</code>.
           </li>
           <li>
-            Select a key and choose <strong>Test press</strong>. Check Activity
-            to see the steps it would run. Your pages stay on your PC.
+            Start in the simulator. Select <strong>Focus</strong> and choose
+            <strong>Test press</strong> to see the shortcut, delay and app
+            launch in Activity. You can build and test a layout without
+            hardware. Your pages stay on your PC.
           </li>
           <li>
-            When you’re ready, close any other app using the deck. Connect in
-            <strong>Devices</strong> and check the preview before enabling live
-            actions.
+            Quit other deck software before connecting in
+            <strong>Devices</strong>. Preview updates the LCDs immediately.
+            Check the keys before enabling live actions.
           </li>
         </ol>
+      </section>
+      <section class="wrap info" id="ideas">
+        <h2>Device ideas</h2>
+        <div>
+          <p>
+            What would you control next? We’re considering a dial for Elgato Key
+            Light brightness and per-app thumb button mappings for the Logitech
+            G502 X LIGHTSPEED. Neither is supported yet.
+          </p>
+          <p>
+            <a
+              href="https://github.com/jackoregankenny/decksmith/issues/new?title=Device%20request%3A%20"
+              >Suggest a device</a
+            >
+            or
+            <a
+              href="https://github.com/jackoregankenny/decksmith/blob/main/CONTRIBUTING.md#add-an-input-or-action"
+              >build an integration</a
+            >.
+          </p>
+        </div>
       </section>
     </main>
     <footer class="wrap">
       <a class="brand" href="#"
-        ><img
-          src="../assets/icon.svg"
-          alt=""
-          width="24"
-          height="24"
-        />Decksmith</a
+        ><img src="/icon.svg" alt="" width="24" height="24" />Decksmith</a
       >
       <a href="https://github.com/jackoregankenny/decksmith/blob/main/LICENSE"
         >MIT License</a

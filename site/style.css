@@ -133,7 +133,7 @@ footer {
   grid-template-columns: 47fr 53fr;
   gap: 4%;
   align-items: center;
-  padding: clamp(100px, 10.4vw, 160px) 0 clamp(110px, 11vw, 160px);
+  padding: clamp(78px, 8vw, 126px) 0 clamp(94px, 9vw, 135px);
 }
 h1,
 h2 {
@@ -142,12 +142,13 @@ h2 {
   line-height: 1.01;
 }
 h1 {
-  font-size: clamp(52px, 5.85vw, 86px);
+  font-size: clamp(51px, 5.55vw, 82px);
 }
 h1 span {
   color: var(--orange);
 }
 .pitch p,
+#ideas p,
 figcaption,
 dd,
 li {
@@ -306,17 +307,32 @@ figure img {
   display: grid;
   grid-template-columns: 43fr 57fr;
 }
+.info h2 {
+  text-wrap: balance;
+  max-width: 8em;
+}
+#status h2::after {
+  content: "";
+  display: block;
+  margin-top: 26px;
+  margin-left: -1.6%;
+  width: min(88%, 425px);
+  aspect-ratio: 1264 / 333;
+  background: url("../docs/images/status-keys.png") center / contain no-repeat;
+}
 dt {
   font-size: 21px;
   font-weight: 620;
   letter-spacing: -0.04em;
   margin-bottom: 6px;
 }
+#ideas p,
 dd,
 li {
   font-size: 18px;
   max-width: 37em;
 }
+#ideas p + p,
 dd + dt,
 li + li {
   margin-top: 28px;
@@ -439,6 +455,7 @@ footer a {
     padding-inline: 13px;
   }
   .pitch p,
+  #ideas p,
   figcaption,
   dd,
   li {
