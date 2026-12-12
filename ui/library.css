@@ -1,0 +1,320 @@
+.panelTabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 18px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.panelTabs button {
+  flex: 1;
+  border-radius: 0;
+  padding: 0;
+  color: #737477;
+  height: 52px;
+  position: relative;
+  font-weight: 570;
+}
+.panelTabs button[aria-pressed="true"] {
+  color: #202124;
+}
+.panelTabs button[aria-pressed="true"]:after {
+  content: "";
+  position: absolute;
+  inset: auto 8px -1px;
+  height: 2px;
+  background: var(--accent);
+}
+.panelTabs button svg {
+  width: 16px;
+  height: 16px;
+}
+aside .inspectHeader {
+  height: 75px;
+}
+aside .fields section:not(.midi) {
+  padding-block: 18px;
+}
+aside .mini {
+  background: #16171a;
+  border: 2px solid #313236;
+  box-shadow: 0 1px 3px #0003;
+}
+.mini img {
+  width: 31px;
+  height: 31px;
+}
+.pick img {
+  width: 21px;
+  height: 21px;
+}
+
+.library {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sourceIntro,
+.sourceSearch {
+  padding: 22px 22px 20px;
+}
+.sourceIntro {
+  border-bottom: 1px solid var(--line);
+}
+.sourceIntro h2 {
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+.sourceIntro p,
+.libraryHint {
+  font-size: 12.5px;
+  color: #656669;
+  line-height: 1.55;
+}
+.sourceIntro b {
+  color: #292a2b;
+  font-weight: 570;
+}
+.sourceButtons {
+  display: flex;
+  gap: 9px;
+  margin-top: 17px;
+}
+.sourceButtons .soft {
+  flex: 1;
+  height: 41px;
+  padding: 0 9px;
+  font-weight: 550;
+}
+.sourceButtons .soft:first-child {
+  flex: 1.2;
+}
+.sourceSearch {
+  padding-top: 13px;
+  padding-bottom: 10px;
+}
+.sourceSearch .row {
+  margin: 0 -7px 9px 0;
+}
+.sourceSearch h3 {
+  margin: 0;
+}
+.filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.filter > svg,
+.filter button {
+  position: absolute;
+  color: var(--muted);
+}
+.filter > svg {
+  left: 12px;
+}
+.filter button {
+  right: 6px;
+}
+.filter input {
+  padding: 0 38px;
+}
+.filter input::-webkit-search-cancel-button {
+  display: none;
+}
+.appList {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 14px 12px;
+}
+.appList p {
+  padding: 8px;
+}
+.appGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 4px;
+}
+.appItem {
+  padding: 12px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+  cursor: grab;
+  height: 105px;
+  font-size: 12px;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.appItem:active {
+  cursor: grabbing;
+}
+.appItem .appIcon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: #6b737e;
+  transition: transform 0.14s;
+  filter: drop-shadow(0 2px 2px #0002);
+}
+.appItem:hover .appIcon {
+  transform: translateY(-2px);
+}
+.appItem span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.appItem img {
+  width: 42px;
+  height: 42px;
+}
+.libraryHint {
+  border-top: 1px solid var(--line);
+  padding: 16px 22px;
+}
+.undoDrop {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #424344;
+  font-size: 13px;
+  min-width: 0;
+}
+.undoDrop span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.undoDrop button {
+  color: #ad380b;
+  background: #f5e8df;
+  height: 28px;
+  min-height: 28px;
+  flex: none;
+}
+.replacement {
+  display: grid;
+  gap: 12px;
+}
+.replacement p {
+  overflow-wrap: anywhere;
+}
+.step .targetRow {
+  background: #fff;
+  min-height: 54px;
+  white-space: normal;
+  text-align: left;
+  padding: 9px 10px;
+  box-shadow:
+    0 1px 2px #0001,
+    inset 0 0 0 1px #0001;
+  justify-content: flex-start;
+}
+.targetRow img {
+  width: 29px;
+  height: 29px;
+}
+.targetRow span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.targetRow small {
+  display: block;
+  max-height: 74px;
+  overflow: auto;
+  user-select: text;
+}
+.targetRow strong {
+  font-weight: 580;
+}
+.key .screen {
+  flex: none;
+}
+.key .badge {
+  pointer-events: none;
+}
+.activity .entries {
+  min-width: 0;
+}
+@media (max-height: 750px) {
+  .panelTabs button {
+    height: 44px;
+  }
+  .sourceIntro {
+    padding-block: 14px;
+  }
+  .sourceSearch {
+    padding-top: 8px;
+  }
+  .appItem {
+    height: 90px;
+    padding: 7px;
+  }
+  .libraryHint {
+    padding-block: 10px;
+  }
+}
+
+.dragPreview {
+  position: absolute;
+  inset: 3%;
+  display: grid;
+  place-items: center;
+}
+.key .dragPreview .screen {
+  width: 100%;
+  height: 100%;
+}
+.dropHint {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(10px, 10cqw, 12px);
+  background: #ffdfc7;
+  color: #5d230c;
+  font-weight: 620;
+  border-radius: 7px;
+  padding: 3px 8px;
+  box-shadow: 0 1px 5px #0005;
+  z-index: 1;
+}
+.entry time {
+  flex: none;
+  white-space: nowrap;
+}
+.activity:not(.expanded) .entry span,
+.activity:not(.expanded) .entry b {
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.activity:not(.expanded) .entry {
+  align-items: center;
+}
+.activity .row > button {
+  flex: none;
+}
+.activity .row .undoDrop button {
+  color: #a23b0d;
+}
+html,
+body {
+  overflow: hidden;
+}
+.toast {
+  max-height: 25vh;
+  overflow: auto;
+}
+@media (max-height: 760px) {
+  aside .fields section:not(.midi) {
+    padding-block: 14px;
+  }
+}

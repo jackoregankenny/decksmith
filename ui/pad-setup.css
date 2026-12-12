@@ -1,0 +1,55 @@
+.controls .padSetup {
+  gap: 12px;
+}
+.padInput {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 49px;
+}
+.padInput > div {
+  min-width: 0;
+  flex: 1;
+}
+.padInput strong,
+.padInput small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.padInput strong {
+  font-size: 13px;
+  font-weight: 560;
+}
+.padInput .pedalMark {
+  width: 36px;
+  flex: none;
+}
+.padInput[data-waiting="true"] .pedalMark {
+  color: #be431b;
+  background: #ffdbcb;
+}
+.padInput button.soft {
+  padding: 0 11px;
+  min-width: 72px;
+}
+.copyPad {
+  flex-direction: row;
+  align-items: center;
+  color: inherit;
+}
+.copyPad input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  box-shadow: none;
+}
+@media (max-height: 760px) {
+  .controls .padSetup {
+    gap: 8px;
+  }
+  .padInput {
+    min-height: 40px;
+  }
+}

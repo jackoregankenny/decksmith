@@ -1,0 +1,32 @@
+{
+  "name": "decksmith",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "site": "vite site --config vite.config.ts",
+    "site:build": "tsc && vite build site --config vite.config.ts",
+    "ui": "tsc && vite build",
+    "start": "npm run ui && dotnet run --project desktop",
+    "build": "npm run ui && dotnet publish desktop -c Release -r win-x64 --self-contained true -o out/Decksmith",
+    "test": "tsc && tsx --test ui/*.test.ts && dotnet test tests",
+    "smoke": "npm run ui && dotnet run --project desktop -- --smoke"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

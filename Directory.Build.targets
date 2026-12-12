@@ -1,0 +1,8 @@
+<Project>
+  <!-- WebView2 also adds a WPF assembly, which conflicts with WindowsBase in a WinForms host. -->
+  <Target Name="RemoveUnusedWpfBinding" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>

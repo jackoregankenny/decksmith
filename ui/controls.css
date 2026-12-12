@@ -1,0 +1,315 @@
+header .controllerToggle[aria-pressed="true"],
+header .controllerToggle[aria-pressed="true"]:hover {
+  background: #25262a;
+  color: #fff;
+}
+header .controllerToggle[aria-pressed="true"] svg,
+.controlHead .mini {
+  color: #ff7d4c;
+}
+.controlHead .mini {
+  background: #242528;
+}
+.viewChoice {
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #68696b;
+}
+.viewChoice .mode {
+  padding: 3px;
+}
+.viewChoice .mode button {
+  min-height: 27px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.controls .viewChoice .mode button[aria-pressed="true"] {
+  color: #222325;
+}
+.controlStrip {
+  display: flex;
+  width: 100%;
+  justify-content: safe center;
+  padding: 5px;
+  max-width: 100%;
+  gap: 7px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.controlStrip button {
+  display: flex;
+  flex: 1 1 112px;
+  min-width: 84px;
+  max-width: 112px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  height: clamp(76px, 10vh, 92px);
+  padding: 6px 7px;
+  background: #ffffffc9;
+  border: 1px solid #d9d9d5;
+  border-radius: 11px;
+  touch-action: none;
+}
+.controlStrip button > * {
+  pointer-events: none;
+}
+.controlStrip button small,
+.controlStrip button strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  letter-spacing: -0.015em;
+}
+.controlStrip button small {
+  font-size: 11px;
+  font-weight: 510;
+  line-height: 1.25;
+}
+.controlStrip button strong {
+  font-size: 12px;
+  font-weight: 590;
+}
+.controlStrip button:hover:not(:disabled) {
+  background: white;
+  border-color: #aaa9a7;
+}
+.controlStrip
+  button:is([aria-pressed="true"], .linking, .linkTarget):not(:disabled) {
+  color: #a13611;
+  background: #fff1e9;
+  border-color: var(--accent);
+}
+.controlStrip button[aria-pressed="true"] small {
+  color: inherit;
+}
+@media (max-width: 1110px) {
+  .controlStrip {
+    gap: 5px;
+  }
+  .controlStrip button {
+    padding: 5px 3px;
+  }
+  .controlStrip button strong {
+    font-size: 11px;
+  }
+}
+header button.following,
+.controls .learning,
+.controls button[aria-pressed="true"] {
+  color: #bc461c;
+}
+.controls section {
+  display: grid;
+  gap: 14px;
+}
+.controls section h3 {
+  margin: 0;
+}
+.controls section .label {
+  margin-bottom: -7px;
+}
+.controls section .row {
+  min-width: 0;
+}
+.controls .scanControls {
+  justify-self: start;
+  padding: 0;
+  color: #414348;
+}
+.controls .scanControls:hover {
+  color: #b7431a;
+  background: none;
+}
+.controls .mapHeading span,
+.layerTag {
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: #e8e8e6;
+  color: #505153;
+}
+.layerTag {
+  background: #ffdbcb;
+  color: #983a18;
+}
+.mapRow {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  padding: 7px 0;
+  text-align: left;
+  color: #232426;
+}
+.mapRow small,
+.mapRow strong {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.mapRow strong {
+  font-size: 13px;
+  font-weight: 560;
+  margin-bottom: 3px;
+}
+.mapRow > svg {
+  color: #9c9d9f;
+}
+.pedalMark {
+  background: #ededea;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border: 1px solid #0001;
+  border-radius: 10px;
+  box-shadow:
+    0 1px 1px #0001,
+    inset 0 1px white;
+  font-weight: 650;
+}
+.pedalMark.down {
+  background: #ffdbcb;
+  color: #983a18;
+}
+.pageJump {
+  width: 29px;
+  min-width: 29px;
+  height: 29px;
+  cursor: pointer;
+  color: transparent;
+  box-shadow: 0 0 0 1px #0002;
+  border-radius: 50%;
+  appearance: none;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23555' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M3 6L8 11L13 6'/%3E%3C/svg%3E")
+    center no-repeat;
+}
+.pedalShelf {
+  padding-bottom: 5px;
+}
+.pedalBase,
+.switchBase {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr;
+  gap: 6px;
+  width: min(73%, 485px);
+  height: 73%;
+  padding: 8px 9px 12px;
+  border: 1px solid #151619;
+  border-radius: 17px;
+  background: linear-gradient(#434449, #16171a 14%, #101113 84%, #33343a);
+  box-shadow:
+    inset 0 1px 1px #ffffff52,
+    0 3px 0 #16171a,
+    0 6px 7px #0003,
+    0 13px 20px #0002;
+}
+.pedalBase button,
+.switchBase button {
+  --light: #656669;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  padding: 3px 7px;
+  background: linear-gradient(176deg, #46474c, #2f3035 72%, #38393d);
+  color: #e2e2e4;
+  border-radius: 9px;
+  justify-content: center;
+  box-shadow:
+    inset 0 1px 1px #ffffff63,
+    inset 0 -1px 1px #0008,
+    0 2px 0 #242529,
+    0 5px 0 #18191c,
+    0 5px 3px 2px #0009;
+  touch-action: none;
+  min-height: 0;
+  transition: transform 0.09s;
+}
+.pedalBase button:after {
+  content: "";
+  height: clamp(8px, 1.6vh, 17px);
+  width: 81%;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    #191a1d 0 1px,
+    #ffffff12 2px,
+    #ffffff04 3px 4px
+  );
+  opacity: 0.87;
+}
+.pedalBase button i,
+.switchBase button i {
+  height: 3px;
+  width: 16px;
+  border-radius: 3px;
+  background: var(--light);
+  box-shadow:
+    inset 0 0.7px 1px #0005,
+    0 1px 0 #ffffff1c;
+}
+.pedalBase button span,
+.switchBase button span {
+  font-size: 12px;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-shadow: 0 1px 2px #0008;
+}
+.pedalBase button:hover:not(:disabled),
+.switchBase button:hover:not(:disabled) {
+  color: white;
+  filter: brightness(1.12);
+}
+.pedalBase button[aria-pressed="true"],
+.switchBase button[aria-pressed="true"] {
+  --light: #ff6a30;
+  transform: translateY(4px);
+  scale: 1;
+  box-shadow:
+    inset 0 1px 1px #ffffff40,
+    0 1px 0 #111;
+  color: #ffae8b;
+}
+.pedalBase button[aria-pressed="true"] i,
+.switchBase button[aria-pressed="true"] i {
+  box-shadow: 0 0 9px 1px #ff6528;
+}
+.switchBase {
+  display: flex;
+  overflow-x: auto;
+  width: max-content;
+  max-width: 92%;
+}
+.switchBase button {
+  width: 110px;
+  flex: none;
+}
+@media (max-height: 760px) {
+  .pedalBase button {
+    gap: 4px;
+  }
+  .pedalBase {
+    padding: 6px 7px 10px;
+  }
+  .controls section {
+    gap: 10px;
+  }
+}
+@media (max-width: 1140px) {
+  header .saved {
+    display: none;
+  }
+}
+
+.pedalShelf button.linkTarget {
+  outline: 2px solid var(--accent);
+  color: #ffad89;
+  outline-offset: 1px;
+}
+.pedalShelf button > * {
+  pointer-events: none;
+}

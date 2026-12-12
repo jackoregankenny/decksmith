@@ -1,0 +1,42 @@
+.widgetPicker {
+  margin-top: 18px;
+}
+.widgetPicker label {
+  flex-direction: row;
+  align-items: center;
+  font-weight: 540;
+  color: inherit;
+}
+.widgetPicker svg {
+  color: var(--muted);
+}
+.widgetPicker select {
+  flex: 1;
+  margin-left: 4px;
+  height: 34px;
+}
+.widgetPicker small {
+  display: block;
+  margin-top: 8px;
+}
+.statusChannel {
+  margin-top: 10px;
+}
+.statusChannel input {
+  flex: 1;
+  height: 34px;
+}
+.statusChannel code {
+  display: block;
+  padding: 6px 8px;
+  margin: 6px 0;
+  background: var(--field);
+  color: #34363a;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font:
+    11px/1.45 Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

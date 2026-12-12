@@ -1,0 +1,1163 @@
+import { createRoot } from "react-dom/client";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Activity,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CircleAlert,
+  Grid2X2,
+  Copy,
+  Download,
+  Ellipsis,
+  Keyboard,
+  PenLine,
+  Footprints,
+  AppWindow,
+  Piano,
+  Play,
+  Plug,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
+  X,
+  Zap,
+} from "lucide-react";
+import {
+  configSchema,
+  empty,
+  importLayout,
+  midiId,
+  newPage,
+  plan,
+  route,
+  starter,
+  moveKey,
+  blank,
+  type Config,
+  type Input,
+  type Face,
+  type Page,
+  type Midi,
+} from "./model";
+import { mac, host, listen, send, type Status, type Message } from "./bridge";
+import { IconPicker } from "./icons";
+import { Display } from "./Display";
+import { useLibrary, canDrop } from "./useLibrary";
+import { localFace, KEY_TYPE } from "./assignment";
+import { Inspector } from "./Inspector";
+import "@fontsource-variable/inter/index.css";
+import "./style.css";
+import "./library.css";
+import { Profiles } from "./Profiles";
+import "./profiles.css";
+import { useControls } from "./useControls";
+import { Pedals, ControlPanel } from "./Controls";
+import { MacroPad } from "./MacroPad";
+import { withVirtualPad } from "./pad";
+
+function Dialog({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="dialogBody">
+        <div className="row">
+          <h2>{title}</h2>
+          <div className="spacer" />
+          <button title="Close" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+type Entry = { source: string; summary: string; time: string; live: boolean };
+type Modal =
+  | "profiles"
+  | "devices"
+  | "icons"
+  | "new"
+  | "manage"
+  | "delete"
+  | "clear"
+  | "paste"
+  | "arm"
+  | null;
+const labels = {
+  profiles: "Automatic pages",
+  devices: "Devices",
+  icons: "Choose icon",
+  new: "New page",
+  manage: "Page settings",
+  delete: "Delete page?",
+  clear: "Clear this key?",
+  paste: "Replace this key?",
+  arm: "Enable live actions?",
+};
+
+function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
+  const [config, setConfig] = useState(initial);
+  const [saved, save] = useState("Saved locally");
+  const [index, select] = useState(0);
+  const [clipboard, copy] = useState<Face>();
+  const [modal, open] = useState<Modal>(null);
+  const [name, rename] = useState("");
+  const [sim, simulate] = useState(false);
+  const [pressed, press] = useState(-1);
+  const [over, hover] = useState(-1);
+  const [swapping, swapFrom] = useState(-1);
+  const [log, logEvents] = useState<Entry[]>([]);
+  const [detailed, detail] = useState(false);
+  const [status, setStatus] = useState<Status>({
+    deck: false,
+    midi: null,
+    armed: false,
+  });
+  const [ports, setPorts] = useState<string[]>([]);
+  const [port, choose] = useState(0);
+  const [learn, learning] = useState(false);
+  const [notice, notify] = useState("");
+  const levels = useRef(new Map<string, number>());
+  const blink = useRef(0);
+  const frames = useRef(new Set<number>());
+  const { pages } = config;
+  const c = useControls(config, status, (binding, ticket) => {
+    const from = pages.find((p) => p.id === binding.page);
+    if (from)
+      trigger(
+        { type: "key", index: binding.index },
+        binding.name + " · " + binding.gesture,
+        ticket,
+        from,
+      );
+  });
+  const page = c.page,
+    active = page.id;
+  function controls(on: boolean) {
+    simulate(false);
+    learning(false);
+    lib.panel(false);
+    c.toggle(on);
+  }
+  const face = page.keys[index];
+  const lib = useLibrary({
+    config,
+    page,
+    index,
+    select,
+    replace,
+    notify,
+    blocked: !!modal,
+    armed: status.armed,
+    showEditor: () => {
+      c.toggle(false);
+      simulate(false);
+      learning(false);
+    },
+  });
+  const { targets } = lib;
+  function frame(i: number, data: string) {
+    if (smoke) {
+      if (data.length === 27648) frames.current.add(i);
+      document.body.dataset.frames = String(frames.current.size);
+    } else send("image", { index: i, pixels: data });
+  }
+  function change(next: Config) {
+    setConfig(next);
+    save("Saving…");
+    send("save", { config: next });
+  }
+  function replace(next: Page) {
+    change({
+      ...config,
+      pages: pages.map((p) => (p.id === next.id ? next : p)),
+    });
+  }
+  function edit(patch: Partial<Face>) {
+    if (
+      face.useArtwork &&
+      !("useArtwork" in patch) &&
+      ["icon", "label", "color", "targetId"].some((k) => k in patch)
+    )
+      patch = { ...patch, useArtwork: false };
+    replace({
+      ...page,
+      keys: page.keys.map((k, i) => (i === index ? { ...k, ...patch } : k)),
+    });
+  }
+  function selectPage(id: string) {
+    if (!pages.some((p) => p.id === id)) return;
+    select(0);
+    press(-1);
+    change({ ...config, active: id });
+  }
+  function add(p: Page) {
+    const original = p.name;
+    let suffix = 2;
+    while (
+      pages.some((other) => other.name.toLowerCase() === p.name.toLowerCase())
+    ) {
+      p = { ...p, name: original.slice(0, 20) + " " + suffix++ };
+    }
+    select(0);
+    change({ ...config, active: p.id, pages: [...pages, p] });
+    open(null);
+  }
+  function bind(m?: Midi) {
+    const other = page.keys.findIndex(
+      (k, i) => i !== index && m && k.midi && midiId(m) === midiId(k.midi),
+    );
+    if (other >= 0) {
+      notify("Already assigned to key " + (other + 1));
+      return;
+    }
+    edit({ midi: m });
+  }
+  function logEvent(source: string, summary: string, live = false) {
+    const time = new Date().toLocaleTimeString("en-GB");
+    logEvents((old) => [{ source, summary, time, live }, ...old.slice(0, 49)]);
+  }
+  function trigger(
+    signal: Input,
+    source: string,
+    ticket?: string | null,
+    from: Page = page,
+  ) {
+    lib.dismiss();
+    const target = route(
+      from,
+      signal,
+      source === "Test" ? new Map() : levels.current,
+    );
+    if (target < 0 || target >= 15) {
+      if (source === "Test") logEvent(source, "Below CC threshold · no action");
+      return;
+    }
+    const key = from.keys[target],
+      result = plan(key, signal, pages, targets);
+    const live = !!ticket && status.armed && result.valid;
+    if (from.id === active) press(target);
+    window.clearTimeout(blink.current);
+    blink.current = window.setTimeout(() => press(-1), 240);
+    logEvent(
+      source + " · " + (key.label || "Key " + (target + 1)),
+      result.summary,
+      live,
+    );
+    if (!result.valid) return;
+    if (live) send("execute", { ticket, steps: result.steps });
+    else {
+      const dest = result.steps.findLast((s) => s.kind === "page");
+      if (dest) selectPage(dest.value);
+    }
+  }
+  function test(i: number) {
+    trigger({ type: "key", index: i }, "Test");
+  }
+  function message(m: Message) {
+    switch (m.type) {
+      case "input":
+        if (learn && m.signal.type !== "key") {
+          const { type, number, channel } = m.signal;
+          bind({ type, number, channel });
+          learning(false);
+          return;
+        }
+        trigger(
+          m.signal,
+          m.signal.type === "key"
+            ? "MK.2"
+            : m.signal.type.toUpperCase() + " " + m.signal.number,
+          m.ticket,
+        );
+        break;
+      case "page":
+        selectPage(m.id);
+        break;
+      case "ports":
+        setPorts(m.ports);
+        choose(0);
+        break;
+      case "status":
+        setStatus(m);
+        if (!m.midi) learning(false);
+        if (m.error) {
+          notify(m.error);
+          logEvent("Device", m.error);
+        }
+        break;
+      case "storageError":
+        save("Save failed");
+        notify(m.error);
+        break;
+      case "saved":
+        save("Saved locally");
+        break;
+    }
+  }
+  useLayoutEffect(() => listen(message));
+  useEffect(() => {
+    if (!smoke) send("ready");
+  }, [smoke]);
+  useEffect(() => {
+    learning(false);
+  }, [index, active, status.midi]);
+  // A temporary page change must never retarget a pending edit or deletion.
+  useLayoutEffect(() => {
+    open((current) =>
+      current &&
+      ["clear", "paste", "icons", "manage", "delete"].includes(current)
+        ? null
+        : current,
+    );
+  }, [active, index]);
+  useEffect(() => {
+    levels.current.clear();
+  }, [status.midi]);
+  useEffect(() => {
+    document
+      .querySelector(".tabs [aria-pressed=true]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
+  useEffect(() => {
+    if (notice) {
+      const t = setTimeout(() => notify(""), 5000);
+      return () => clearTimeout(t);
+    }
+  }, [notice]);
+  useEffect(() => {
+    const prevent = (event: DragEvent) => {
+      event.preventDefault();
+      if (event.type === "drop") hover(-1);
+    };
+    window.addEventListener("dragover", prevent);
+    window.addEventListener("drop", prevent);
+    return () => {
+      window.removeEventListener("dragover", prevent);
+      window.removeEventListener("drop", prevent);
+    };
+  }, []);
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (
+        modal ||
+        lib.dialog ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLButtonElement &&
+          !e.target.hasAttribute("data-key"))
+      )
+        return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) test(index);
+      }
+      if (!sim && e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        const next =
+          index +
+          ({ ArrowDown: 5, ArrowUp: -5, ArrowLeft: -1, ArrowRight: 1 }[e.key] ??
+            0);
+        if (next >= 0 && next < 15) {
+          select(next);
+          document
+            .querySelector<HTMLButtonElement>('[data-key="' + next + '"]')
+            ?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
+  const connected = status.deck || status.midi || status.controller;
+  const state = status.armed ? "Live" : connected ? "Preview" : "Simulator";
+  function devices() {
+    notify("");
+    c.learn(null);
+    open("devices");
+    if (!mac) send("scan");
+  }
+  function paste() {
+    if (clipboard)
+      edit({
+        widget: undefined,
+        channel: undefined,
+        artwork: undefined,
+        useArtwork: undefined,
+        targetId: undefined,
+        ...clipboard,
+        midi: undefined,
+      });
+    open(null);
+  }
+  const duplicate = pages.some(
+    (p) =>
+      p.name.toLowerCase() === name.trim().toLowerCase() &&
+      (modal === "new" || p.id !== active),
+  );
+  const canAdd = pages.length < 20;
+  const close = () => {
+    open(null);
+    notify("");
+  };
+  return (
+    <>
+      <header className="row">
+        <div className="brand">
+          <svg
+            width="31"
+            height="30"
+            viewBox="0 0 32 30"
+            fill="currentColor"
+            aria-hidden
+          >
+            <path d="M0 10 9 1H32L23 10ZM0 20 8 12H31L23 20ZM0 30 8 22H31L23 30Z" />
+          </svg>
+          Decksmith
+        </div>
+        <span className="divider" aria-hidden />
+        <button className="deviceName" onClick={devices} title="Manage devices">
+          {status.deck || !connected ? "Stream Deck MK.2" : "Inputs"}
+          <span className={"status " + (status.armed ? "live" : "")}>
+            <i />
+            {state}
+          </span>
+          <ChevronDown size={14} />
+        </button>
+        <div className="spacer" />
+        <span className={"saved " + (saved === "Save failed" ? "error" : "")}>
+          {saved === "Save failed" ? <CircleAlert /> : <Check />}
+          {saved}
+        </span>
+        {!mac && (
+          <button
+            title="Automatic pages"
+            aria-label="Automatic pages"
+            className={config.followApps ? "following" : ""}
+            onClick={() => open("profiles")}
+          >
+            <AppWindow />
+            <span className="autoLabel">Auto pages</span>
+          </button>
+        )}
+        <button
+          className="soft controllerToggle"
+          aria-pressed={c.visible}
+          onClick={() => controls(!c.visible)}
+        >
+          <Grid2X2 />
+          Controllers
+        </button>
+        <button className="soft" onClick={devices}>
+          <Plug />
+          Devices
+        </button>
+      </header>
+      <main>
+        <div className="workspace">
+          <nav className="row">
+            <h1>{page.name}</h1>
+            {(c.overlay || c.auto) && (
+              <span className="layerTag">{c.overlay ? "Held" : "Auto"}</span>
+            )}
+            {c.visible ? (
+              <select
+                className="pageJump"
+                aria-label="Show page"
+                disabled={!!c.overlay}
+                value={active}
+                onChange={(e) => selectPage(e.target.value)}
+              >
+                {pages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <>
+                <button
+                  title="Page settings"
+                  onClick={() => {
+                    rename(page.name);
+                    open("manage");
+                  }}
+                >
+                  <Ellipsis />
+                </button>
+              </>
+            )}
+            <div className="spacer" />
+            <div className="mode row">
+              <button aria-pressed={!sim} onClick={() => simulate(false)}>
+                <PenLine />
+                Edit
+              </button>
+              <button
+                aria-pressed={sim}
+                onClick={() => {
+                  lib.panel(false);
+                  simulate(true);
+                }}
+              >
+                <Play />
+                Simulate
+              </button>
+            </div>
+          </nav>
+          <div
+            className="canvas"
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                hover(-1);
+            }}
+          >
+            <div className="deck" aria-label="15 keys">
+              <div className="engraving">
+                <span className="deckmark">DECKSMITH</span>
+                <div className="spacer" />
+                <div className="vents" />
+                <i className={status.armed ? "lit" : ""} />
+              </div>
+              {page.keys.map((k, i) => (
+                <button
+                  data-key={i}
+                  key={i}
+                  aria-label={"Key " + (i + 1) + " " + k.label}
+                  aria-pressed={
+                    !sim &&
+                    (c.visible
+                      ? !!c.draft &&
+                        c.draft.gesture !== "layer" &&
+                        c.draft.page === active &&
+                        c.draft.index === i
+                      : i === index)
+                  }
+                  draggable={
+                    !sim && (!c.visible || (!c.locked && !c.draft && !c.setup))
+                  }
+                  className={
+                    "key " +
+                    (empty(k) ? "empty " : "") +
+                    (pressed === i ? "flash " : "") +
+                    (over === i ? "over" : "")
+                  }
+                  title={
+                    empty(k)
+                      ? "Add an app, file, folder or action"
+                      : plan(k, { type: "key", index: i }, pages, targets)
+                          .summary
+                  }
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(KEY_TYPE, String(i));
+                    e.dataTransfer.effectAllowed = "move";
+                    swapFrom(i);
+                  }}
+                  onDragOver={(e) => {
+                    if (!sim && !c.visible && canDrop(e)) {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = e.dataTransfer.types.includes(
+                        KEY_TYPE,
+                      )
+                        ? "move"
+                        : "copy";
+                      hover(i);
+                    }
+                  }}
+                  onDragLeave={() => hover(-1)}
+                  onDragEnd={() => {
+                    hover(-1);
+                    swapFrom(-1);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    hover(-1);
+                    swapFrom(-1);
+                    if (sim || c.visible) {
+                      notify("Open the key editor to assign items.");
+                      return;
+                    }
+                    const data = e.dataTransfer.getData(KEY_TYPE);
+                    if (!data) {
+                      lib.drop(e, i);
+                      return;
+                    }
+                    if (/^(\d|1[0-4])$/.test(data)) {
+                      change(moveKey(config, page, +data, i));
+                      select(i);
+                    }
+                  }}
+                  onClick={() => {
+                    select(i);
+                    if (sim) test(i);
+                    else if (c.visible) {
+                      if (c.draft && c.draft.gesture !== "layer")
+                        c.edit({ ...c.draft, page: active, index: i });
+                      else test(i);
+                    } else if (empty(k)) lib.panel(true);
+                    else lib.panel(false);
+                  }}
+                >
+                  <Display
+                    face={k}
+                    snapshot={c.snapshot}
+                    image={k.targetId ? targets[k.targetId]?.icon : null}
+                    onFrame={
+                      status.deck || smoke
+                        ? (data) => frame(i, data)
+                        : undefined
+                    }
+                  />
+                  {over === i && swapping !== i && (
+                    <>
+                      {lib.dragged && (
+                        <span className="dragPreview" aria-hidden>
+                          <Display
+                            face={localFace({
+                              ...lib.dragged,
+                              kind: "app",
+                              path: "",
+                            })}
+                            image={lib.dragged.icon}
+                          />
+                        </span>
+                      )}
+                      <span className="dropHint">
+                        {swapping >= 0
+                          ? empty(k)
+                            ? "Move"
+                            : "Swap"
+                          : empty(k)
+                            ? "Add here"
+                            : "Replace…"}
+                      </span>
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+          {c.visible ? (
+            c.pad ? (
+              <MacroPad c={c} pages={pages} />
+            ) : (
+              <Pedals c={c} pages={pages} />
+            )
+          ) : (
+            <div className="shelf">
+              <div
+                className="tabs row"
+                onWheel={(e) => {
+                  e.currentTarget.scrollLeft += e.deltaY;
+                }}
+              >
+                {pages.map((p) => (
+                  <button
+                    key={p.id}
+                    aria-pressed={p.id === active}
+                    onClick={() => selectPage(p.id)}
+                    title={p.name}
+                  >
+                    <div className="thumbnail">
+                      {p.keys.map((key, i) => (
+                        <i
+                          key={i}
+                          style={{
+                            background: empty(key) ? "#adaea9" : key.color,
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <span>{p.name}</span>
+                  </button>
+                ))}
+                <button
+                  className="newPage"
+                  title="New page"
+                  disabled={!canAdd}
+                  onClick={() => {
+                    rename("");
+                    open("new");
+                  }}
+                >
+                  <div>
+                    <Plus />
+                  </div>
+                  <span>New page</span>
+                </button>
+              </div>
+            </div>
+          )}
+          <section className={"activity " + (detailed ? "expanded" : "")}>
+            <div className="row">
+              <button
+                onClick={() => detail(!detailed)}
+                aria-expanded={detailed}
+              >
+                <Activity />
+                Activity{detailed ? <ChevronDown /> : <ChevronUp />}
+              </button>
+              {lib.undo ||
+                (!log.length ? (
+                  <p>Drag an app, file, folder or link onto a key.</p>
+                ) : null)}
+              <div className="spacer" />
+              {!!log.length && (
+                <button onClick={() => logEvents([])}>Clear</button>
+              )}
+              {status.armed && (
+                <small className="error">Physical inputs live</small>
+              )}
+            </div>
+            <div className="entries" aria-live="polite">
+              {lib.undo && !detailed
+                ? null
+                : !log.length
+                  ? detailed && <p>Test a key to see what it does.</p>
+                  : (detailed ? log : log.slice(0, 1)).map((item, i) => (
+                      <div className="entry" key={i}>
+                        <time>{item.time}</time>
+                        <b>
+                          {item.live ? "Live · " : ""}
+                          {item.source}
+                        </b>
+                        <ArrowRight />
+                        <span title={item.summary}>{item.summary}</span>
+                      </div>
+                    ))}
+            </div>
+          </section>
+        </div>
+        <aside>
+          {c.visible ? (
+            <ControlPanel
+              c={c}
+              config={config}
+              change={change}
+              index={index}
+              close={() => controls(false)}
+            />
+          ) : (
+            <>
+              {lib.tabs}
+              {lib.library || (
+                <Inspector
+                  targets={targets}
+                  pick={(position) => lib.panel(true, position)}
+                  key={active + "/" + index}
+                  index={index}
+                  face={face}
+                  pages={pages}
+                  update={edit}
+                  openIcons={() => open("icons")}
+                  copy={() => {
+                    copy(face);
+                    notify("Key copied without MIDI trigger");
+                  }}
+                  canPaste={!!clipboard}
+                  paste={() => (empty(face) ? paste() : open("paste"))}
+                  clear={() => open("clear")}
+                  test={() => test(index)}
+                  midiConnected={!!status.midi}
+                  learn={learn}
+                  toggleLearn={() => {
+                    if (!learn && status.armed) {
+                      send("arm", { enabled: false });
+                      notify("Live actions disabled for MIDI learn");
+                    }
+                    learning(!learn);
+                  }}
+                  bind={bind}
+                  testMidi={(value) =>
+                    face.midi && trigger({ ...face.midi, value }, "Test")
+                  }
+                />
+              )}
+            </>
+          )}
+        </aside>
+      </main>
+      {lib.dialog && (
+        <Dialog title="Key already assigned" close={lib.cancel}>
+          {lib.dialog}
+        </Dialog>
+      )}
+      {notice && !modal && (
+        <button className="toast" onClick={() => notify("")}>
+          {notice}
+          <X />
+        </button>
+      )}
+      {modal && (
+        <Dialog title={labels[modal]} close={close}>
+          {modal === "profiles" && <Profiles config={config} change={change} />}
+          {modal === "icons" &&
+            face.steps[0]?.kind === "local" &&
+            targets[face.steps[0].value]?.icon && (
+              <button
+                className="soft"
+                onClick={() => {
+                  edit({ targetId: face.steps[0].value });
+                  close();
+                }}
+              >
+                Use system icon
+              </button>
+            )}
+          {modal === "icons" && (
+            <IconPicker
+              face={face}
+              choose={(icon) => {
+                edit({ icon, targetId: undefined });
+                close();
+              }}
+            />
+          )}
+          {(modal === "new" || modal === "manage") && (
+            <>
+              <label>
+                Page name
+                <input
+                  autoFocus
+                  value={name}
+                  maxLength={24}
+                  onChange={(e) => rename(e.target.value)}
+                />
+              </label>
+              {duplicate && (
+                <small className="error">That name is in use.</small>
+              )}
+              <button
+                className="primary"
+                disabled={!name.trim() || duplicate}
+                onClick={() => {
+                  if (modal === "new") add(newPage(name.trim()));
+                  else {
+                    replace({ ...page, name: name.trim() });
+                    close();
+                  }
+                }}
+              >
+                <Check />
+                {modal === "new" ? "Create page" : "Save name"}
+              </button>
+              {modal === "manage" && (
+                <>
+                  <button
+                    className="soft"
+                    disabled={!canAdd}
+                    onClick={() => {
+                      const next = newPage(page.name.slice(0, 16) + " copy");
+                      add({ ...next, keys: page.keys });
+                    }}
+                  >
+                    <Copy />
+                    Duplicate page
+                  </button>
+                  <button
+                    className="soft"
+                    onClick={() => {
+                      const a = document.createElement("a");
+                      a.href = URL.createObjectURL(
+                        new Blob(
+                          [JSON.stringify(importLayout(page), null, 2)],
+                          { type: "application/json" },
+                        ),
+                      );
+                      a.download = "Decksmith-layout.json";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+                    }}
+                  >
+                    <Download />
+                    Export visual layout
+                  </button>
+                  <button
+                    className="danger"
+                    disabled={pages.length === 1}
+                    onClick={() => open("delete")}
+                  >
+                    <Trash2 />
+                    Delete page
+                  </button>
+                </>
+              )}
+              {modal === "new" && (
+                <>
+                  {!pages.some((p) => p.id === "system") && (
+                    <button
+                      className="soft"
+                      onClick={() =>
+                        add(starter().pages.find((p) => p.id === "system")!)
+                      }
+                    >
+                      <Activity />
+                      Add System page
+                    </button>
+                  )}
+                  <label className="soft upload">
+                    <Upload />
+                    Import visual layout
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          if (file.size > 200000) throw Error();
+                          add(importLayout(JSON.parse(await file.text())));
+                        } catch {
+                          notify("Invalid Decksmith layout");
+                        }
+                      }}
+                    />
+                  </label>
+                  <small>
+                    Only labels, icons and colors are imported. You add the
+                    actions.
+                  </small>
+                </>
+              )}
+            </>
+          )}
+          {modal === "delete" && (
+            <>
+              <p>
+                This removes {page.name} and its mappings. Steps targeting this
+                page will stop working.
+              </p>
+              <button
+                className="danger"
+                onClick={() => {
+                  const rest = pages.filter((p) => p !== page);
+                  select(0);
+                  change({
+                    ...config,
+                    pages: rest,
+                    active: rest[0].id,
+                    bindings: config.bindings?.filter((b) => b.page !== active),
+                    profiles: config.profiles?.filter((r) => r.page !== active),
+                  });
+                  close();
+                }}
+              >
+                Delete page
+              </button>
+            </>
+          )}
+          {modal === "clear" && (
+            <>
+              <p>The label, icon, actions and MIDI trigger will be removed.</p>
+              <button
+                className="danger"
+                onClick={() => {
+                  edit({
+                    ...blank(),
+                    widget: undefined,
+                    channel: undefined,
+                    artwork: undefined,
+                    useArtwork: undefined,
+                    targetId: undefined,
+                    midi: undefined,
+                  });
+                  close();
+                }}
+              >
+                Clear key
+              </button>
+            </>
+          )}
+          {modal === "paste" && (
+            <>
+              <p>
+                This overwrites the selected key and removes its MIDI trigger.
+              </p>
+              <button className="primary" onClick={paste}>
+                Replace key
+              </button>
+            </>
+          )}
+          {modal === "devices" && mac && (
+            <p>
+              The Mac editor supports simulation only. Physical devices and live
+              controls are available in the Windows app.
+            </p>
+          )}
+          {modal === "devices" && !mac && (
+            <>
+              <div className="deviceBlock">
+                <div className="row">
+                  <Keyboard />
+                  Stream Deck MK.2
+                  <div className="spacer" />
+                  <small>{status.deck ? "Connected" : "Disconnected"}</small>
+                </div>
+                <p>
+                  Connecting writes key images. Quit OpenDeck and other deck
+                  software first.
+                </p>
+                <button
+                  className="soft"
+                  onClick={() => {
+                    notify("");
+                    send("deck");
+                  }}
+                >
+                  {status.deck ? "Disconnect" : "Connect MK.2"}
+                </button>
+              </div>
+              <div className="deviceBlock">
+                <div className="row">
+                  <Piano />
+                  MIDI input
+                  <div className="spacer" />
+                  <button title="Refresh ports" onClick={() => send("scan")}>
+                    <RefreshCw />
+                  </button>
+                </div>
+                {status.midi ? (
+                  <p>{status.midi}</p>
+                ) : (
+                  <select
+                    aria-label="MIDI device"
+                    value={port}
+                    onChange={(e) => choose(+e.target.value)}
+                  >
+                    {ports.length ? (
+                      ports.map((p, i) => (
+                        <option key={i} value={i}>
+                          {p}
+                        </option>
+                      ))
+                    ) : (
+                      <option>No MIDI inputs found</option>
+                    )}
+                  </select>
+                )}
+                <button
+                  className="soft"
+                  disabled={!status.midi && !ports.length}
+                  onClick={() => {
+                    notify("");
+                    send("midi", { index: port, name: ports[port] });
+                  }}
+                >
+                  {status.midi ? "Disconnect MIDI" : "Connect MIDI"}
+                </button>
+              </div>
+              <div className="row">
+                <Footprints />
+                {status.controller?.name ?? "Pedals & buttons"}
+                <div className="spacer" />
+                <button
+                  className="soft"
+                  onClick={() => {
+                    close();
+                    controls(true);
+                  }}
+                >
+                  Controllers
+                </button>
+              </div>
+              <p>
+                Connected inputs start in preview. Only live physical presses
+                can control Windows.
+              </p>
+              <button
+                className={status.armed ? "danger" : "primary"}
+                disabled={!connected || learn || !!c.learning}
+                onClick={() =>
+                  status.armed ? send("arm", { enabled: false }) : open("arm")
+                }
+              >
+                <Zap />
+                {status.armed ? "Disable live actions" : "Enable live actions"}
+              </button>
+            </>
+          )}
+          {modal === "arm" && (
+            <>
+              <p>
+                Connected devices can now send shortcuts to the active window,
+                change volume, and open apps or websites. Check all your
+                mappings first.
+              </p>
+              <button
+                className="primary"
+                onClick={() => {
+                  send("arm", { enabled: true });
+                  close();
+                }}
+              >
+                Enable for this session
+              </button>
+            </>
+          )}
+          {notice && <div className="error">{notice}</div>}
+        </Dialog>
+      )}
+    </>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+const stop = listen((m) => {
+  if (m.type === "load") {
+    stop();
+    try {
+      const initial =
+        m.data === null ? starter() : configSchema.parse(JSON.parse(m.data));
+      if (
+        !initial.bindings &&
+        initial.pages.some((p) => p.id === "everyday") &&
+        initial.pages.some((p) => p.id === "media")
+      )
+        initial.bindings = starter().bindings;
+      root.render(<App initial={withVirtualPad(initial)} smoke={m.smoke} />);
+      if (m.smoke) import("./smoke").then((s) => s.run());
+    } catch {
+      root.render(
+        <div className="fatal">
+          Cannot read your pages. Your files are untouched. Close Decksmith and
+          check the local pages.json file or its backup.
+        </div>,
+      );
+    }
+  }
+  if (m.type === "storageError")
+    root.render(<div className="fatal">{m.error}</div>);
+});
+if (host) send("init");
+else
+  root.render(
+    <div className="fatal">
+      Open the Decksmith Windows app to use the editor.
+    </div>,
+  );

@@ -1,0 +1,97 @@
+.appProfiles {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+.profilesToggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  margin-bottom: 5px;
+}
+.profilesToggle input {
+  appearance: none;
+  cursor: pointer;
+  width: 39px;
+  height: 23px;
+  margin: 0;
+  border-radius: 16px;
+  padding: 3px;
+  background: #babbb9;
+  box-shadow: none;
+}
+.profilesToggle input::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+}
+.profilesToggle input:checked {
+  background: var(--accent);
+}
+.profilesToggle input:checked::before {
+  transform: translateX(16px);
+}
+.appProfiles form {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.profileFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 9px;
+  align-items: end;
+}
+.profileFields svg {
+  color: var(--muted);
+  margin-bottom: 11px;
+}
+.appProfiles .primary {
+  flex: 1;
+  min-height: 37px;
+}
+.profileRules {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 32vh;
+  overflow-y: auto;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.profileRules li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 0;
+}
+.profileRules li + li {
+  border-top: 1px solid var(--line);
+}
+.profileRules .editing .profileEdit {
+  background: #fff0e9;
+}
+.profileEdit {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) auto minmax(0, 1fr) auto;
+  text-align: left;
+  min-height: 37px;
+}
+.profileEdit svg {
+  color: var(--muted);
+}
+.profileEdit span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

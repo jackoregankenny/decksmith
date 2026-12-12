@@ -1,0 +1,19 @@
+{
+  "name": "decksmith-mac",
+  "productName": "Decksmith",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "main": "main.mjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prestart": "npm --prefix .. run ui && node build-model.mjs",
+    "start": "electron .",
+    "test": "node --check main.mjs && node --check preload.cjs && node build-model.mjs && node --test host.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0"
+  }
+}

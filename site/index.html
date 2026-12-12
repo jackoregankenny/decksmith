@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Decksmith — Open-source controls for Windows</title>
+    <meta
+      name="description"
+      content="Turn a Stream Deck, foot pedal, MIDI controller or tiny keyboard into shortcuts for Windows. Try the 15-key simulator in your browser."
+    />
+    <meta name="theme-color" content="#f7f6f2" />
+    <link rel="icon" href="../assets/icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"
+          ><img
+            src="../assets/icon.svg"
+            alt=""
+            width="32"
+            height="32"
+          />Decksmith</a
+        >
+        <a class="wide" href="#editor">Editor</a>
+        <a href="#devices">Devices</a>
+        <a
+          class="wide"
+          href="https://github.com/jackoregankenny/decksmith/blob/main/docs/guide.md"
+          >Guide</a
+        >
+        <a class="source" href="https://github.com/jackoregankenny/decksmith"
+          >GitHub <span aria-hidden="true">↗</span></a
+        >
+      </nav>
+    </header>
+    <main>
+      <section class="cover">
+        <div class="wrap hero">
+          <div class="pitch">
+            <h1>Put your desk<br />on speed dial<span>.</span></h1>
+            <p>
+              Launch apps, switch tools and control audio from a Stream Deck,
+              MIDI controller or foot pedal.
+            </p>
+            <a class="cta" href="https://github.com/jackoregankenny/decksmith">
+              Get the source <span aria-hidden="true">↗</span>
+            </a>
+            <a class="setup" href="#install"
+              >Build on Windows <span aria-hidden="true">↓</span></a
+            >
+            <small>Open source · MIT license · Runs locally</small>
+          </div>
+          <div
+            id="simulator"
+            aria-label="Interactive deck simulator"
+            role="group"
+          >
+            <noscript
+              ><img
+                src="../assets/editor.png"
+                alt="The 15-key Decksmith editor"
+            /></noscript>
+          </div>
+        </div>
+      </section>
+      <section class="wrap tour" id="editor">
+        <div>
+          <h2>Inside the editor</h2>
+          <div
+            class="views"
+            role="group"
+            aria-label="Choose an editor screenshot"
+          >
+            <button aria-pressed="true" aria-controls="keys">Keys</button>
+            <button aria-pressed="false" aria-controls="pedals">Pedals</button>
+            <button aria-pressed="false" aria-controls="dial">Macropad</button>
+          </div>
+        </div>
+        <figure id="keys">
+          <figcaption>
+            Drag an app, file or folder onto a key. Add a shortcut or a whole
+            sequence, then test it without sending a single keystroke.
+          </figcaption>
+          <img
+            src="../assets/editor.png"
+            width="1280"
+            height="820"
+            loading="lazy"
+            alt="The app with the Capture key selected, previewing Win+Shift+S."
+          />
+        </figure>
+        <figure id="pedals" hidden>
+          <figcaption>
+            Keep both hands on your work. Hold the middle pedal to switch to
+            media controls, then lift your foot to go back.
+          </figcaption>
+          <img
+            src="../assets/pedals.png"
+            width="1280"
+            height="820"
+            loading="lazy"
+            alt="Three foot pedals below the Media page in the simulator."
+          />
+        </figure>
+        <figure id="dial" hidden>
+          <figcaption>
+            Teach Decksmith what each key and dial sends. Keep a simple list of
+            inputs or turn on the pictured device view.
+          </figcaption>
+          <img
+            src="../assets/macropad.png"
+            width="1280"
+            height="820"
+            loading="lazy"
+            alt="The optional three-key macropad and rotary encoder view."
+          />
+        </figure>
+      </section>
+      <section class="wrap info" id="devices">
+        <h2>What works?</h2>
+        <dl>
+          <dt>Stream Deck MK.2</dt>
+          <dd>
+            All 15 buttons and their LCDs. Put the time, CPU load or
+            <a
+              href="https://github.com/jackoregankenny/decksmith/blob/main/docs/status.md"
+              >a live status from your script</a
+            >
+            on a key. The simulator works without a deck.
+          </dd>
+          <dt>Pedals and gamepads</dt>
+          <dd>
+            Use the Elgato Stream Deck Pedal, keyboard-style USB pedals or an
+            XInput controller. Assign separate actions for a tap, double tap or
+            hold.
+          </dd>
+          <dt>MIDI</dt>
+          <dd>
+            Play a note to trigger a key. Map a continuous controller to volume
+            and move a real fader to turn it up or down.
+          </dd>
+          <dt>Keyboards and macropads</dt>
+          <dd>
+            Learn keyboard and supported media keys from devices including ZMK
+            and QMK boards. A dial needs to send distinguishable input events.
+            Windows still receives the original keystrokes.
+          </dd>
+        </dl>
+      </section>
+      <section class="wrap info" id="install">
+        <h2>First run</h2>
+        <ol>
+          <li>
+            On Windows x64, install Node.js 24, the .NET 10 SDK and the
+            <a href="https://developer.microsoft.com/microsoft-edge/webview2/"
+              >WebView2 Runtime</a
+            >. From a local copy of the
+            <a href="https://github.com/jackoregankenny/decksmith">source</a>,
+            run <code>npm ci</code> and then <code>npm start</code>.
+          </li>
+          <li>
+            Select a key and choose <strong>Test press</strong>. Check Activity
+            to see the steps it would run. Your pages stay on your PC.
+          </li>
+          <li>
+            When you’re ready, close any other app using the deck. Connect in
+            <strong>Devices</strong> and check the preview before enabling live
+            actions.
+          </li>
+        </ol>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#"
+        ><img
+          src="../assets/icon.svg"
+          alt=""
+          width="24"
+          height="24"
+        />Decksmith</a
+      >
+      <a href="https://github.com/jackoregankenny/decksmith/blob/main/LICENSE"
+        >MIT License</a
+      >
+      <a href="https://github.com/jackoregankenny/decksmith/issues"
+        >Report an issue ↗</a
+      >
+    </footer>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

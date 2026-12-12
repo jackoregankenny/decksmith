@@ -1,0 +1,204 @@
+.canvas {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 12px;
+  container-type: size;
+}
+
+/* Scale the bezel, cutouts and wordmark with the case, including when the
+   activity panel or the app picker changes the available height. */
+.canvas .deck {
+  --width: min(85cqw, 139cqh, 940px);
+  --inset: calc(var(--width) * 0.047);
+  position: relative;
+  width: var(--width);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: calc(var(--width) * 0.027);
+  padding: calc(var(--width) * 0.079) var(--inset) var(--inset);
+  border-radius: calc(var(--width) * 0.056);
+  background: linear-gradient(
+    115deg,
+    #303136,
+    #242529 45%,
+    #1b1c1f 85%,
+    #242528
+  );
+  box-shadow:
+    inset 0 1.5px 1px #ffffff40,
+    inset 1px 0 2px #ffffff18,
+    inset 0 -2px 2px #0007,
+    0 0 0 1px #19191b,
+    0 2px 0 1px #0c0d0e,
+    0 6px 0 1px #202124,
+    0 8px 0 1px #141517,
+    0 10px 2px #101113,
+    0 15px 9px -5px #1314186b,
+    0 27px 32px -13px #13141870,
+    0 48px 60px -26px #19181752;
+}
+.engraving {
+  position: absolute;
+  top: 0;
+  left: var(--inset);
+  right: var(--inset);
+  height: calc(var(--width) * 0.078);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.engraving .spacer,
+.engraving .vents {
+  display: none;
+}
+.deckmark {
+  font-weight: 720;
+  font-size: calc(var(--width) * 0.019);
+  letter-spacing: 0.16em;
+  color: #a3a4a8;
+  text-shadow: 0 1px 1px #0009;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.deckmark:before {
+  content: "";
+  width: 1.1em;
+  height: 1em;
+  background: currentColor;
+  clip-path: polygon(
+    0 30%,
+    25% 2%,
+    100% 2%,
+    75% 30%,
+    0 30%,
+    0 65%,
+    25% 37%,
+    100% 37%,
+    75% 65%,
+    0 65%,
+    0 100%,
+    25% 72%,
+    100% 72%,
+    75% 100%,
+    0 100%
+  );
+}
+.engraving i {
+  position: absolute;
+  right: 0;
+  width: clamp(4px, calc(var(--width) * 0.009), 8px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #85878b;
+  box-shadow:
+    inset 0 1px 2px #141517,
+    0 1px 1px #fff2;
+}
+.engraving i.lit {
+  background: #66f3aa;
+  box-shadow: 0 0 6px #66f3aa99;
+}
+
+.deck button.key {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  isolation: isolate;
+  container-type: inline-size;
+  border-radius: 16%;
+  background: linear-gradient(
+    156deg,
+    #45474c,
+    #1b1b1e 26%,
+    #141519 72%,
+    #303136
+  );
+  box-shadow:
+    inset 0 1px 1px #fff4,
+    inset 0 -1px 2px #000a,
+    0 0 0 2px #08080a,
+    0 1px 0 3px #ffffff12,
+    0 3px 0 2px #090a0b,
+    0 5px 6px #000b;
+  transition:
+    transform 0.13s,
+    outline-color 0.13s,
+    scale 0.13s,
+    box-shadow 0.13s;
+  outline: 2px solid transparent;
+  outline-offset: clamp(3px, calc(var(--width) * 0.007), 6px);
+}
+.key > *,
+.key:after {
+  pointer-events: none;
+}
+.key .screen {
+  width: 93%;
+  height: 93%;
+  border-radius: 14%;
+  display: block;
+  background: #040507;
+  box-shadow:
+    0 0 1px #000,
+    0 1px 1px #ffffff15;
+}
+/* The glass edge and UI affordances stay off the transmitted canvas. */
+.deck .key:after {
+  content: "";
+  position: absolute;
+  inset: 1%;
+  border-radius: 15%;
+  box-shadow:
+    inset 0 1px 1px #ffffff30,
+    inset 1px 0 2px #ffffff0f;
+  background: linear-gradient(165deg, #ffffff0d, transparent 36%);
+}
+.deck button.key[aria-pressed="true"] {
+  outline-color: var(--accent);
+}
+.deck button.key:focus-visible {
+  outline-color: #7db6ff;
+}
+.deck button.key:hover {
+  transform: translateY(-1px);
+}
+.deck button.key.over {
+  outline-color: #ff8245;
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2px #050609,
+    0 1px 18px #ff682c88;
+}
+.deck button.key.flash,
+.deck button.key:active {
+  transform: translateY(2px);
+  scale: 0.96;
+}
+.deck .key .empty-mark {
+  position: absolute;
+  width: 23cqw;
+  height: 23cqw;
+  color: #656870;
+  transition: color 0.15s;
+}
+.deck .key:hover .empty-mark,
+.deck .key.over .empty-mark {
+  color: #ffffff;
+}
+.deck .key .badge {
+  position: absolute;
+  right: 11%;
+  top: 10%;
+  width: 13cqw;
+  height: 13cqw;
+  color: #d3d5db;
+  opacity: 0.72;
+}
