@@ -414,7 +414,7 @@ export function validHotkey(value: string) {
     new Set(parts).size === parts.length
   );
 }
-export const dpiPresets = ["800", "1200", "1600", "2400"];
+export const dpiPresets = ["400", "800", "1200", "1600", "2400", "3200", "6400"];
 export const lightCommands = {
   toggle: "Toggle power",
   on: "Turn on",
@@ -455,7 +455,7 @@ export function validStep(s: Step, pages: Page[], targets: TargetMap = {}) {
     case "volume":
       return /^\d{1,3}$/.test(v) && +v <= 100;
     case "dpi":
-      return dpiPresets.includes(v);
+      return /^[1-9]\d{2,4}$/.test(v) && +v >= 100 && +v <= 25600;
     case "light":
       return (
         Object.hasOwn(lightCommands, v) ||

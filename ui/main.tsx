@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { DeviceTabs, useAccessories } from "./Accessories";
+import { MouseWorkspace } from "./MouseWorkspace";
+import { LightsWorkspace } from "./LightsWorkspace";
 import {
   useEffect,
   useLayoutEffect,
@@ -19,6 +21,8 @@ import {
   Download,
   Ellipsis,
   Keyboard,
+  Lightbulb,
+  Mouse,
   PenLine,
   Footprints,
   AppWindow,
@@ -57,6 +61,7 @@ import { localFace, KEY_TYPE } from "./assignment";
 import { Inspector } from "./Inspector";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import "./workspaces.css";
 import "./library.css";
 import { Profiles } from "./Profiles";
 import "./profiles.css";
@@ -99,6 +104,7 @@ function Dialog({
     </dialog>
   );
 }
+type WorkspaceView = "deck" | "mouse" | "lights";
 type Entry = { source: string; summary: string; time: string; live: boolean };
 type Modal =
   | "profiles"
@@ -125,6 +131,8 @@ const labels = {
 
 function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const [config, setConfig] = useState(initial);
+  const [view, setView] = useState<WorkspaceView>("deck");
+  const autoMouseTried = useRef(false);
   const [saved, save] = useState("Saved locally");
   const [index, select] = useState(0);
   const [clipboard, copy] = useState<Face>();
@@ -163,10 +171,31 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const page = c.page,
     active = page.id;
   function controls(on: boolean) {
+    if (on) setView("deck");
     simulate(false);
     learning(false);
     lib.panel(false);
     c.toggle(on);
+  }
+  function openWorkspace(next: WorkspaceView) {
+    setView(next);
+    if (next !== "deck") {
+      simulate(false);
+      learning(false);
+      lib.panel(false);
+      c.toggle(false);
+    }
+    if (
+      next === "mouse" &&
+      !smoke &&
+      !mac &&
+      !accessories.data.mouse &&
+      !accessories.feedback.mouse.pending &&
+      !autoMouseTried.current
+    ) {
+      autoMouseTried.current = true;
+      accessories.request("mouse", "connect");
+    }
   }
   const face = page.keys[index];
   const lib = useLibrary({
@@ -369,6 +398,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (
+        view !== "deck" ||
         modal ||
         lib.dialog ||
         e.target instanceof HTMLInputElement ||
@@ -445,8 +475,61 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           Decksmith
         </div>
         <span className="divider" aria-hidden />
+        <div className="wsTabs row" role="tablist" aria-label="Devices">
+          <button
+            role="tab"
+            data-ws="deck"
+            aria-selected={view === "deck"}
+            aria-pressed={view === "deck"}
+            onClick={() => openWorkspace("deck")}
+          >
+            <Grid2X2 size={15} />
+            Deck
+            {status.deck && <i className="wsDot" />}
+          </button>
+          {!mac && (
+            <>
+              <button
+                role="tab"
+                data-ws="mouse"
+                aria-selected={view === "mouse"}
+                aria-pressed={view === "mouse"}
+                onClick={() => openWorkspace("mouse")}
+              >
+                <Mouse size={15} />
+                {accessories.data.mouse?.name || "Mouse"}
+                {accessories.data.mouse && (
+                  <i
+                    className={
+                      "wsDot" +
+                      (accessories.data.mouse.battery != null &&
+                      accessories.data.mouse.battery <= 15 &&
+                      !accessories.data.mouse.charging
+                        ? " warn"
+                        : "")
+                    }
+                  />
+                )}
+              </button>
+              <button
+                role="tab"
+                data-ws="lights"
+                aria-selected={view === "lights"}
+                aria-pressed={view === "lights"}
+                onClick={() => openWorkspace("lights")}
+              >
+                <Lightbulb size={15} />
+                {accessories.data.light
+                  ? accessories.data.light.on
+                    ? `Light · ${accessories.data.light.brightness}%`
+                    : "Light · Off"
+                  : "Lights"}
+                {accessories.data.light?.on && <i className="wsDot" />}
+              </button>
+            </>
+          )}
+        </div>
         <button className="deviceName" onClick={devices} title="Manage devices">
-          {status.deck || !connected ? "Stream Deck MK.2" : "Inputs"}
           <span className={"status " + (status.armed ? "live" : "")}>
             <i />
             {state}
@@ -458,7 +541,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           {saved === "Save failed" ? <CircleAlert /> : <Check />}
           {saved}
         </span>
-        {!mac && (
+        {!mac && view === "deck" && (
           <button
             title="Automatic pages"
             aria-label="Automatic pages"
@@ -471,8 +554,8 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         )}
         <button
           className="soft controllerToggle"
-          aria-pressed={c.visible}
-          onClick={() => controls(!c.visible)}
+          aria-pressed={view === "deck" && c.visible}
+          onClick={() => controls(view !== "deck" ? true : !c.visible)}
         >
           <Grid2X2 />
           Controllers
@@ -482,7 +565,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           Devices
         </button>
       </header>
-      <main>
+      <main className={view === "deck" ? "" : "wsHidden"}>
         <div className="workspace">
           <nav className="row">
             <h1>{page.name}</h1>
@@ -806,6 +889,13 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           )}
         </aside>
       </main>
+      {view === "mouse" && (
+        <MouseWorkspace
+          state={accessories}
+          openControllers={() => controls(true)}
+        />
+      )}
+      {view === "lights" && <LightsWorkspace state={accessories} />}
       {lib.dialog && (
         <Dialog title="Key already assigned" close={lib.cancel}>
           {lib.dialog}

@@ -41,7 +41,7 @@ public sealed class LiveSession : IDisposable
         foreach (var step in steps)
             if (step.Kind is "light" or "dpi" && (applyAccessory == null || ready?.Invoke(step) != true))
                 throw new InvalidOperationException(step.Kind == "light" ? "Connect a Key Light in Devices first." :
-                    "Connect a G502 X with DPI control available in Devices first.");
+                    "Connect a compatible mouse with DPI control available in Devices first.");
         var token = lifetime.Token;
         foreach (var step in steps)
         {
@@ -113,7 +113,8 @@ public static class WindowsActions
                 return Main.ContainsKey(parts[^1]) && parts[..^1].All(Mods.ContainsKey) && parts.Distinct().Count() == parts.Length;
             case "media": return Media.ContainsKey(v);
             case "light": return KeyLights.Valid(v);
-            case "dpi": return v is "800" or "1200" or "1600" or "2400";
+            case "dpi": return v.Length is >= 3 and <= 5 && v[0] != '0' && v.All(char.IsAsciiDigit)
+                && int.TryParse(v, out var dpi) && dpi is >= 100 and <= 25600;
             case "app": return Apps.ContainsKey(v) || v == "Lock PC";
             case "local": return targets?.Find(v) != null;
             case "volume": return int.TryParse(v, out var level) && level is >= 0 and <= 100;

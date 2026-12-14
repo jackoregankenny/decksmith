@@ -19,7 +19,8 @@ public class AccessoryActionsTests
 
     [Theory]
     [InlineData("dpi", "0800")]
-    [InlineData("dpi", "20000")]
+    [InlineData("dpi", "50")]
+    [InlineData("dpi", "30000")]
     [InlineData("light", "brightness:101")]
     [InlineData("light", "http://192.168.1.5")]
     public void InvalidSettingsAreRejected(string kind, string value)

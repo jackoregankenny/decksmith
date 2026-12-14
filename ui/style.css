@@ -774,7 +774,7 @@ dialog {
   background: #fafaf9;
   box-shadow: 0 28px 70px #0007;
   padding: 0;
-  width: 420px;
+  width: min(468px, 92vw);
   max-height: 94vh;
 }
 dialog::backdrop {
@@ -795,6 +795,103 @@ dialog::backdrop {
   margin: 0;
   border-bottom: 1px solid #ddd;
   padding-bottom: 16px;
+}
+.mouseBlock {
+  display: grid;
+  gap: 8px;
+}
+.mouseMeta {
+  color: var(--muted);
+}
+.dpiControls,
+.profileBar,
+.inspectorBody,
+.onboardEditor {
+  display: grid;
+  gap: 8px;
+}
+.dpiInput {
+  width: 92px;
+  flex: none;
+}
+.pillRow,
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stagePill,
+.profilePill {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: #ededeb;
+  color: #313235;
+}
+.stagePill.active,
+.profilePill.active {
+  background: var(--accent);
+  color: white;
+}
+.profilePill.active:disabled {
+  opacity: 1;
+}
+.stagePill.active:hover:not(:disabled),
+.profilePill.active:hover:not(:disabled) {
+  background: #e94d19;
+  color: white;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #ededeb;
+  color: #393a3e;
+  font-size: 11.5px;
+}
+.mouseInspector {
+  border-top: 1px solid #e5e5e2;
+  padding-top: 8px;
+}
+.mouseInspector summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: #393a3e;
+  padding: 2px 0;
+}
+.inspectorBody {
+  margin-top: 10px;
+  gap: 12px;
+}
+.stageGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.stageField,
+.compactField {
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.stageField input {
+  height: 32px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.compactField {
+  flex: 1 1 110px;
+}
+.compactField select {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.wrapRow {
+  flex-wrap: wrap;
 }
 .upload {
   position: relative;

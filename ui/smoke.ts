@@ -481,6 +481,19 @@ export async function run() {
     if (find("h1").textContent !== "Everyday")
       throw Error("Auto page restore failed");
     await click('[title="Close"]');
+    await click('[data-ws="mouse"]');
+    await until(
+      () => document.body.textContent.includes("Onboard profiles"),
+      "Mouse workspace missing onboard profiles",
+    );
+    await capture("mouse");
+    await click('[data-ws="lights"]');
+    await until(
+      () => document.body.textContent.includes("Quick presets"),
+      "Lights workspace missing presets",
+    );
+    await capture("lights");
+    await click('[data-ws="deck"]');
     send("compact");
     await pause(450);
     await capture("compact");

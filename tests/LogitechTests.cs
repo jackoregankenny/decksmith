@@ -1,3 +1,4 @@
+using System.Text;
 using Decksmith;
 
 public sealed class LogitechTests
@@ -5,11 +6,13 @@ public sealed class LogitechTests
     // Deliberately arbitrary feature indices to catch assumptions about a firmware revision.
     private sealed class Mouse
     {
-        public byte Mode = 2;
         public byte Battery = 69;
+        public byte ChargingStatus = 0;
         public byte[] DpiList = [0, 0, 100, 0xe0, 50, 0x64, 0];
         public int Dpi = 1200;
-        public ushort Model = 0x409f;
+        public ushort Model = 0x4099;
+        public string? Name = "G502 X PLUS";
+        public byte DeviceType = 3;
         public bool ChangeUnit;
         public bool IgnoreSet;
         public bool Noise;
@@ -20,7 +23,7 @@ public sealed class LogitechTests
         public byte Slot = 1;
         public readonly Dictionary<int, byte> Features = new()
         {
-            [0x0003] = 9, [0x1004] = 12, [0x2201] = 5, [0x8100] = 14
+            [0x0003] = 9, [0x0005] = 4, [0x1004] = 12, [0x2201] = 5, [0x8100] = 14
         };
 
         private readonly Queue<byte[]> replies = new();
@@ -70,17 +73,36 @@ public sealed class LogitechTests
                 case (0, 0):
                     reply[4] = Features.GetValueOrDefault((packet[4] << 8) | packet[5]);
                     break;
+                case (0, 1):
+                    reply[4] = 4;
+                    reply[5] = 2;
+                    reply[6] = packet[6];
+                    break;
                 case (9, 0):
                     Identities++;
                     reply[8] = (byte)(ChangeUnit ? Identities : 1);
                     reply[11] = (byte)(Model >> 8);
                     reply[12] = (byte)Model;
                     break;
+                case (4, 0):
+                    reply[4] = (byte)(Name?.Length ?? 0);
+                    break;
+                case (4, 1):
+                    var bytes = Encoding.UTF8.GetBytes(Name ?? "");
+                    int off = packet[4];
+                    int len = Math.Min(16, Math.Max(0, bytes.Length - off));
+                    if (len > 0) Array.Copy(bytes, off, reply, 4, len);
+                    break;
+                case (4, 2):
+                    reply[4] = DeviceType;
+                    break;
                 case (12, 1):
                     reply[4] = Battery;
+                    reply[6] = ChargingStatus;
                     break;
-                case (14, 2):
-                    reply[4] = Mode;
+                case (13, 0):
+                    reply[4] = Battery;
+                    reply[6] = ChargingStatus;
                     break;
                 case (5, 1):
                     DpiList.CopyTo(reply, 4);
@@ -108,66 +130,72 @@ public sealed class LogitechTests
     public void DiscoveryAndRefreshOnlyReadAndIgnoreOtherClients()
     {
         var mouse = new Mouse { Noise = true };
-        Assert.Equal(new LogitechReading(69, 1200, true), mouse.Query());
+        Assert.Equal(new LogitechReading(69, 1200, true, "G502 X PLUS", false), mouse.Query());
         mouse.Battery = 255;
+        mouse.ChargingStatus = 1;
         mouse.Dpi = 0;
-        Assert.Equal(new LogitechReading(null, 800, true), mouse.Query(expected: 1));
+        Assert.Equal(new LogitechReading(null, 800, true, "G502 X PLUS", true), mouse.Query(expected: 1));
         Assert.Equal(0, mouse.Writes);
     }
 
     [Fact]
-    public void BatteryStillWorksWithoutDpi()
+    public void BatteryStillWorksWithoutDpiAndSupportsLegacyBatteryFeature()
     {
         var mouse = new Mouse();
         mouse.Features.Remove(0x2201);
-        Assert.Equal(new LogitechReading(69, null, false), mouse.Query());
+        Assert.Equal(new LogitechReading(69, null, false, "G502 X PLUS", false), mouse.Query());
         Assert.Throws<InvalidOperationException>(() => mouse.Query(800));
         Assert.Equal(0, mouse.Writes);
+
+        mouse.Features.Remove(0x1004);
+        mouse.Features[0x1000] = 13;
+        mouse.ChargingStatus = 1;
+        Assert.Equal(new LogitechReading(69, null, false, "G502 X PLUS", true), mouse.Query());
     }
 
     [Theory]
+    [InlineData(400)]
     [InlineData(800)]
     [InlineData(1200)]
     [InlineData(1600)]
     [InlineData(2400)]
-    public void ExplicitPresetRequiresHostModeAndReadback(int dpi)
+    [InlineData(3200)]
+    public void ExplicitPresetWorksOverReceiverOrUsbAndVerifiesReadback(int dpi)
     {
-        var mouse = new Mouse { Slot = 0xff, Model = 0xc098 };
-        Assert.Equal(new LogitechReading(69, dpi, true), mouse.Query(dpi, expected: 1));
+        var mouse = new Mouse { Slot = 0xff, Model = 0xc095 };
+        Assert.Equal(new LogitechReading(69, dpi, true, "G502 X PLUS", false), mouse.Query(dpi, expected: 1));
         Assert.Equal(2, mouse.Identities);
         Assert.Equal(1, mouse.Writes);
     }
 
     [Fact]
-    public void DiscreteListMustIncludeAllPresets()
+    public void DiscreteListOnlyAllowsSupportedPresets()
     {
         var mouse = new Mouse { DpiList = [0, 3, 32, 4, 176, 6, 64, 9, 96] };
         Assert.True(mouse.Query().CanSetDpi);
-        mouse.DpiList[8] = 95;
-        Assert.False(mouse.Query().CanSetDpi);
+        Assert.Equal(1600, mouse.Query(1600).Dpi);
+        Assert.Throws<InvalidOperationException>(() => mouse.Query(3200));
         mouse.DpiList = [0, 0, 100, 0xe0, 75, 0x64, 0];
         Assert.Throws<InvalidOperationException>(() => mouse.Query(800));
-        Assert.Equal(0, mouse.Writes);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(0)]
-    [InlineData(3)]
-    public void OnboardOrUnknownModeStaysReadOnly(byte mode)
-    {
-        var mouse = new Mouse { Mode = mode };
-        Assert.False(mouse.Query().CanSetDpi);
-        Assert.Throws<InvalidOperationException>(() => mouse.Query(1600));
-        Assert.Equal(0, mouse.Writes);
+        Assert.Equal(1, mouse.Writes);
     }
 
     [Fact]
-    public void RejectsAmbiguousReceiverOrChangedUnit()
+    public void RejectsNonMouseHidppDevicesAndUnknownModels()
     {
-        var mouse = new Mouse { Model = 0xc098 };
-        Assert.Throws<IOException>(() => mouse.Query(800));
-        mouse = new Mouse { ChangeUnit = true };
+        var keyboard = new Mouse { DeviceType = 0, Name = "MX Keys" };
+        Assert.Throws<IOException>(() => keyboard.Query());
+
+        var unknown = new Mouse { Model = 0xc098 };
+        unknown.Features.Remove(0x0005);
+        Assert.Throws<IOException>(() => unknown.Query(800));
+        Assert.Equal(0, unknown.Writes);
+    }
+
+    [Fact]
+    public void RejectsChangedUnit()
+    {
+        var mouse = new Mouse { ChangeUnit = true };
         Assert.Throws<IOException>(() => mouse.Query(800));
         Assert.Equal(0, mouse.Writes);
         Assert.Throws<IOException>(() => new Mouse().Query(800, expected: 10));
@@ -185,8 +213,66 @@ public sealed class LogitechTests
     {
         var mouse = new Mouse();
         Assert.Throws<OperationCanceledException>(() => mouse.Query(800, token: new CancellationToken(true)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => mouse.Query(900));
+        Assert.Throws<ArgumentOutOfRangeException>(() => mouse.Query(50));
+        Assert.Throws<ArgumentOutOfRangeException>(() => mouse.Query(30000));
         Assert.Equal(0, mouse.Requests);
+    }
+
+    [Fact]
+    public void Format5ProfileParsingAndPatchingPreserveButtonsAndCrc()
+    {
+        var sector = new byte[255];
+        Array.Fill(sector, (byte)0xff);
+        sector[0] = 2; // 500 Hz
+        sector[1] = 2; // default stage #3 (1600)
+        sector[2] = 0; // shift stage #1 (800)
+        ushort[] dpis = [800, 1200, 1600, 2400, 3200];
+        for (int i = 0; i < dpis.Length; i++)
+        {
+            sector[3 + i * 2] = (byte)dpis[i];
+            sector[4 + i * 2] = (byte)(dpis[i] >> 8);
+        }
+        // Button 1 = Left click, Button 2 = G-Shift, G-Shift Button 1 = Ctrl+T, G-Shift Button 2 = Vol Up
+        byte[] btn1 = [0x80, 0x01, 0x00, 0x01];
+        byte[] btn2 = [0x90, 0x0a, 0x00, 0x00];
+        byte[] shift1 = [0x80, 0x02, 0x01, 0x17];
+        byte[] shift2 = [0x80, 0x03, 0x00, 0xe9];
+        btn1.CopyTo(sector, 0x20);
+        btn2.CopyTo(sector, 0x24);
+        shift1.CopyTo(sector, 0x60);
+        shift2.CopyTo(sector, 0x64);
+        ushort crc = LogitechProtocol.Crc16Ccitt(sector.AsSpan(0, 253));
+        sector[253] = (byte)(crc >> 8);
+        sector[254] = (byte)crc;
+
+        Assert.True(LogitechProtocol.VerifyCrc16(sector));
+        var parsed = LogitechProtocol.ParseFormat5Profile(2, true, true, sector);
+        Assert.Equal(500, parsed.ReportRateHz);
+        Assert.Equal([800, 1200, 1600, 2400, 3200], parsed.DpiStages);
+        Assert.Equal(2, parsed.DefaultDpiIndex);
+        Assert.Equal(0, parsed.ShiftDpiIndex);
+        Assert.Contains("B1: Left click", parsed.Buttons);
+        Assert.Contains("B2: G-Shift", parsed.Buttons);
+        Assert.Contains("B1: Ctrl+T", parsed.ShiftButtons);
+        Assert.Contains("B2: Vol Up", parsed.ShiftButtons);
+
+        var patched = LogitechProtocol.PatchFormat5Profile(sector, new(2, [400, 800, 1600, 3200, 6400], 1, 0, 1000));
+        Assert.True(LogitechProtocol.VerifyCrc16(patched));
+        // Button bytes and tail remain completely untouched.
+        Assert.True(sector.AsSpan(0x20, 220).SequenceEqual(patched.AsSpan(0x20, 220)));
+        var reparsed = LogitechProtocol.ParseFormat5Profile(2, true, true, patched);
+        Assert.Equal(1000, reparsed.ReportRateHz);
+        Assert.Equal([400, 800, 1600, 3200, 6400], reparsed.DpiStages);
+        Assert.Equal(1, reparsed.DefaultDpiIndex);
+    }
+
+    [Fact]
+    public void CustomArbitraryDpiWorksWhenSensorSupportsStep()
+    {
+        var mouse = new Mouse();
+        var reading = mouse.Query(1050);
+        Assert.Equal(1050, reading.Dpi);
+        Assert.Throws<InvalidOperationException>(() => mouse.Query(1025)); // Not multiple of 50
     }
 
     [Fact]

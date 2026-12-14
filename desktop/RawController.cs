@@ -137,7 +137,7 @@ internal sealed class RawController(ControllerInfo info, nint handle, ushort usa
                 MouseUsage => "mouse", KeyboardUsage => "keyboard", ConsumerControl => "consumer", _ => "gamepad"
             };
             string id = ControllerReports.Id(kind, path);
-            var usb = Regex.Match(path, @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", RegexOptions.IgnoreCase);
+            var usb = Regex.Match(path, @"VID(?:_|&0[12])([0-9A-F]{4})&PID(?:_|&)([0-9A-F]{4})", RegexOptions.IgnoreCase);
             string model = usb.Success ? $"{usb.Groups[1].Value}:{usb.Groups[2].Value}" : "Raw Input";
             string type = usage switch
             {

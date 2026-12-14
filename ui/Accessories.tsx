@@ -1,8 +1,8 @@
-import { useLayoutEffect, useState, type ReactNode } from "react";
-import { Lightbulb, Mouse } from "lucide-react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { Bluetooth, Lightbulb, Mouse } from "lucide-react";
 import { listen, send } from "./bridge";
 import { dpiPresets, fader, lightCommands } from "./model";
-import type { Accessories, Snapshot } from "./Widgets";
+import type { Accessories, MouseProfileInfo, Snapshot } from "./Widgets";
 
 type Picker = { value: string; set: (value: string) => void };
 export function LightAction({ value, set }: Picker) {
@@ -51,13 +51,16 @@ export function LightAction({ value, set }: Picker) {
   );
 }
 export function DpiAction({ value, set }: Picker) {
+  const options = dpiPresets.includes(value)
+    ? dpiPresets
+    : [...dpiPresets, value].sort((a, b) => +a - +b);
   return (
     <select
       aria-label="Mouse sensitivity"
       value={value}
       onChange={(e) => set(e.target.value)}
     >
-      {dpiPresets.map((n) => (
+      {options.map((n) => (
         <option key={n} value={n}>
           {n} DPI
         </option>
@@ -66,7 +69,8 @@ export function DpiAction({ value, set }: Picker) {
   );
 }
 
-type Device = keyof Accessories;
+type Device = "light" | "mouse";
+type Operation = "connect" | "apply" | "disconnect" | "profile" | "saveProfile";
 type Feedback = { pending?: boolean; error?: string };
 export function useAccessories(snapshot?: Snapshot) {
   const [values, update] = useState<Accessories>({});
@@ -78,17 +82,18 @@ export function useAccessories(snapshot?: Snapshot) {
     () =>
       listen((m) => {
         if (m.type !== "accessories") return;
-        update({ light: m.light, mouse: m.mouse });
+        update({
+          light: m.light,
+          mouse: m.mouse,
+          batteryHistory: m.batteryHistory,
+          bluetooth: m.bluetooth,
+        });
         if (m.completed || m.error)
           report((old) => ({ ...old, [m.device]: { error: m.error } }));
       }),
     [],
   );
-  function request(
-    device: Device,
-    operation: "connect" | "apply" | "disconnect",
-    value = "",
-  ) {
+  function request(device: Device, operation: Operation, value = "") {
     report((old) => ({ ...old, [device]: { pending: true } }));
     send("accessory", { device, operation, value });
   }
@@ -105,6 +110,148 @@ export function useAccessories(snapshot?: Snapshot) {
   return { data, feedback, request };
 }
 
+function OnboardEditor({
+  profile,
+  min,
+  max,
+  step,
+  supportedRates,
+  pending,
+  onSave,
+}: {
+  profile: MouseProfileInfo;
+  min: number;
+  max: number;
+  step: number;
+  supportedRates: number[];
+  pending?: boolean;
+  onSave: (payload: string) => void;
+}) {
+  const [stages, setStages] = useState<number[]>(profile.dpiStages);
+  const [defaultIndex, setDefaultIndex] = useState(profile.defaultDpiIndex);
+  const [shiftIndex, setShiftIndex] = useState(profile.shiftDpiIndex);
+  const [rate, setRate] = useState(profile.reportRateHz ?? 1000);
+
+  useEffect(() => {
+    setStages(profile.dpiStages);
+    setDefaultIndex(profile.defaultDpiIndex);
+    setShiftIndex(profile.shiftDpiIndex);
+    setRate(profile.reportRateHz ?? 1000);
+  }, [
+    profile.index,
+    profile.dpiStages.join(","),
+    profile.defaultDpiIndex,
+    profile.shiftDpiIndex,
+    profile.reportRateHz,
+  ]);
+
+  const valid =
+    stages.length >= 1 &&
+    stages.length <= 5 &&
+    stages.every(
+      (v) =>
+        Number.isInteger(v) && v >= min && v <= max && (v - min) % step === 0,
+    );
+
+  return (
+    <div className="onboardEditor">
+      <small>
+        <strong>Profile {profile.index} stored DPI stages</strong> ({min}–
+        {max.toLocaleString()} DPI, step {step})
+      </small>
+      <div className="stageGrid">
+        {stages.map((val, i) => (
+          <label key={i} className="stageField">
+            <span>Stage {i + 1}</span>
+            <input
+              aria-label={`Stage ${i + 1} DPI`}
+              type="number"
+              min={min}
+              max={max}
+              step={step}
+              value={val}
+              onChange={(e) => {
+                const next = stages.slice();
+                next[i] = Number(e.target.value);
+                setStages(next);
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="row wrapRow">
+        <label className="compactField">
+          <span>Default</span>
+          <select
+            aria-label="Default DPI stage"
+            value={defaultIndex}
+            onChange={(e) => setDefaultIndex(Number(e.target.value))}
+          >
+            {stages.map((v, i) => (
+              <option key={i} value={i}>
+                #{i + 1} ({v})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="compactField">
+          <span>DPI-Shift</span>
+          <select
+            aria-label="DPI-Shift stage"
+            value={shiftIndex}
+            onChange={(e) => setShiftIndex(Number(e.target.value))}
+          >
+            {stages.map((v, i) => (
+              <option key={i} value={i}>
+                #{i + 1} ({v})
+              </option>
+            ))}
+          </select>
+        </label>
+        {supportedRates.length > 0 && (
+          <label className="compactField">
+            <span>Polling</span>
+            <select
+              aria-label="Polling rate"
+              value={rate}
+              onChange={(e) => setRate(Number(e.target.value))}
+            >
+              {supportedRates.map((hz) => (
+                <option key={hz} value={hz}>
+                  {hz} Hz
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="row">
+        <button
+          className="soft"
+          disabled={pending || !valid}
+          onClick={() =>
+            onSave(
+              JSON.stringify({
+                profile: profile.index,
+                dpiStages: stages,
+                defaultIndex,
+                shiftIndex,
+                reportRateHz: rate,
+              }),
+            )
+          }
+        >
+          {pending ? "Saving to mouse…" : "Save to mouse memory"}
+        </button>
+      </div>
+      <small>
+        Saves directly into onboard profile {profile.index} with automatic local
+        backup and CRC-16 readback verification. Buttons and lighting stay intact.
+      </small>
+    </div>
+  );
+}
+
 export function DeviceTabs({
   children,
   state,
@@ -114,13 +261,33 @@ export function DeviceTabs({
 }) {
   const [show, toggle] = useState(false);
   const {
-    data: { light, mouse },
+    data: { light, mouse, bluetooth },
     feedback,
     request,
   } = state;
   const [address, edit] = useState(light?.address ?? "");
   const [command, select] = useState("toggle");
-  const [dpi, preset] = useState("800");
+  const [dpi, preset] = useState(String(mouse?.dpi ?? 1600));
+
+  useEffect(() => {
+    if (mouse?.dpi != null) preset(String(mouse.dpi));
+  }, [mouse?.dpi]);
+
+  const details = mouse?.details ?? null;
+  const activeProfile = details?.profiles?.find((p) => p.active) ?? null;
+  const dpiMin = details?.dpiMin ?? 100;
+  const dpiMax = details?.dpiMax ?? 25600;
+  const dpiStep = details?.dpiStep ?? 50;
+  const sliderMax = Math.min(dpiMax, 6400);
+  const parsedDpi = Number(dpi);
+  const dpiValid =
+    Number.isInteger(parsedDpi) &&
+    (details?.dpiList
+      ? details.dpiList.includes(parsedDpi)
+      : parsedDpi >= dpiMin &&
+        parsedDpi <= dpiMax &&
+        (parsedDpi - dpiMin) % dpiStep === 0);
+
   return (
     <>
       <div className="mode row deviceTabs">
@@ -191,9 +358,10 @@ export function DeviceTabs({
               </small>
             )}
           </section>
-          <section className="deviceBlock">
+          <section className="deviceBlock mouseBlock">
             <div className="row">
-              <Mouse /> G502 X LIGHTSPEED <div className="spacer" />
+              <Mouse /> {mouse?.name || "Logitech / HID++ mouse"}{" "}
+              <div className="spacer" />
               {mouse && (
                 <button
                   disabled={feedback.mouse.pending}
@@ -207,39 +375,255 @@ export function DeviceTabs({
               <>
                 <small role="status">
                   Battery{" "}
-                  {mouse.battery == null ? "unavailable" : mouse.battery + "%"}{" "}
+                  {mouse.battery == null
+                    ? "unavailable"
+                    : mouse.battery +
+                      "%" +
+                      (mouse.charging
+                        ? " (charging)"
+                        : details?.batteryLevel === "Critical" ||
+                            details?.batteryLevel === "Low"
+                          ? ` (${details.batteryLevel.toLowerCase()})`
+                          : "")}{" "}
                   · {mouse.dpi == null ? "DPI unavailable" : mouse.dpi + " DPI"}
+                  {details?.reportRateHz ? ` · ${details.reportRateHz} Hz` : ""}
                 </small>
+                {details && (
+                  <small className="mouseMeta">
+                    {details.transport}
+                    {details.firmware ? ` · FW ${details.firmware}` : ""}
+                    {details.mode ? ` · ${details.mode}` : ""}
+                  </small>
+                )}
+
                 {mouse.canSetDpi ? (
-                  <div className="row">
-                    <DpiAction value={dpi} set={preset} />
-                    <button
-                      className="soft"
-                      disabled={feedback.mouse.pending}
-                      onClick={() => request("mouse", "apply", dpi)}
-                    >
-                      {feedback.mouse.pending ? "Applying…" : "Apply DPI"}
-                    </button>
+                  <div className="dpiControls">
+                    {activeProfile && activeProfile.dpiStages.length > 0 && (
+                      <div className="pillRow" aria-label="Stored DPI stages">
+                        {activeProfile.dpiStages.map((stage, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            className={
+                              "stagePill" +
+                              (mouse.dpi === stage ? " active" : "")
+                            }
+                            disabled={feedback.mouse.pending}
+                            title={
+                              idx === activeProfile.defaultDpiIndex
+                                ? "Default stage"
+                                : idx === activeProfile.shiftDpiIndex
+                                  ? "DPI-Shift stage"
+                                  : `Stage ${idx + 1}`
+                            }
+                            onClick={() =>
+                              request("mouse", "apply", String(stage))
+                            }
+                          >
+                            {stage}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {details?.dpiList ? (
+                      <div className="row">
+                        <select
+                          aria-label="Mouse sensitivity"
+                          value={dpi}
+                          onChange={(e) => preset(e.target.value)}
+                        >
+                          {details.dpiList.map((n) => (
+                            <option key={n} value={n}>
+                              {n} DPI
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className="soft"
+                          disabled={feedback.mouse.pending || !dpiValid}
+                          onClick={() => request("mouse", "apply", dpi)}
+                        >
+                          {feedback.mouse.pending ? "Applying…" : "Apply DPI"}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="row">
+                        <input
+                          aria-label="DPI slider"
+                          type="range"
+                          min={dpiMin}
+                          max={sliderMax}
+                          step={dpiStep}
+                          value={Math.min(
+                            sliderMax,
+                            Math.max(dpiMin, parsedDpi || dpiMin),
+                          )}
+                          onChange={(e) => preset(e.target.value)}
+                        />
+                        <input
+                          aria-label="Custom DPI"
+                          className="dpiInput"
+                          type="number"
+                          min={dpiMin}
+                          max={dpiMax}
+                          step={dpiStep}
+                          value={dpi}
+                          onChange={(e) => preset(e.target.value)}
+                        />
+                        <button
+                          className="soft"
+                          disabled={feedback.mouse.pending || !dpiValid}
+                          onClick={() => request("mouse", "apply", dpi)}
+                        >
+                          {feedback.mouse.pending ? "Applying…" : "Apply"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <small>
-                    Read only. DPI changes require a supported mouse in host
-                    mode.
+                    Read only. This mouse did not advertise adjustable DPI.
                   </small>
+                )}
+
+                {details && details.profiles.length > 0 && (
+                  <div className="profileBar">
+                    <small>
+                      Onboard memory:{" "}
+                      {details.profiles.filter((p) => p.enabled).length} of{" "}
+                      {details.profileCount ?? details.profiles.length} profiles
+                      enabled
+                      {activeProfile
+                        ? ` · ${activeProfile.dpiStages.length} DPI stages`
+                        : ""}
+                    </small>
+                    <div className="pillRow">
+                      {details.profiles.map((p) => (
+                        <button
+                          key={p.index}
+                          type="button"
+                          className={
+                            "profilePill" + (p.active ? " active" : "")
+                          }
+                          disabled={
+                            feedback.mouse.pending || !p.enabled || p.active
+                          }
+                          onClick={() =>
+                            request("mouse", "profile", String(p.index))
+                          }
+                        >
+                          P{p.index}
+                          {p.enabled
+                            ? p.reportRateHz
+                              ? ` · ${p.reportRateHz}Hz`
+                              : ""
+                            : " (off)"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {details && (
+                  <details className="mouseInspector">
+                    <summary>Inspect &amp; edit mouse memory</summary>
+                    <div className="inspectorBody">
+                      {details.features.length > 0 && (
+                        <div>
+                          <small>
+                            <strong>Detected hardware features</strong>
+                          </small>
+                          <div className="chipRow">
+                            {details.features.map((f) => (
+                              <span key={f} className="chip">
+                                {f}
+                              </span>
+                            ))}
+                            {details.dpiMin != null &&
+                              details.dpiMax != null && (
+                                <span className="chip">
+                                  {details.dpiMin}–
+                                  {details.dpiMax.toLocaleString()} DPI (step{" "}
+                                  {details.dpiStep})
+                                </span>
+                              )}
+                            {details.buttonCount != null && (
+                              <span className="chip">
+                                {details.buttonCount}+ buttons
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {details.canEditOnboard &&
+                        activeProfile &&
+                        details.dpiMin != null &&
+                        details.dpiMax != null &&
+                        details.dpiStep != null && (
+                          <OnboardEditor
+                            profile={activeProfile}
+                            min={details.dpiMin}
+                            max={details.dpiMax}
+                            step={details.dpiStep}
+                            supportedRates={details.supportedReportRates}
+                            pending={feedback.mouse.pending}
+                            onSave={(payload) =>
+                              request("mouse", "saveProfile", payload)
+                            }
+                          />
+                        )}
+
+                      {activeProfile && activeProfile.buttons.length > 0 && (
+                        <div>
+                          <small>
+                            <strong>
+                              Profile {activeProfile.index} button map
+                            </strong>
+                          </small>
+                          <div className="chipRow">
+                            {activeProfile.buttons.map((b) => (
+                              <span key={b} className="chip">
+                                {b}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeProfile &&
+                        activeProfile.shiftButtons.length > 0 && (
+                          <div>
+                            <small>
+                              <strong>G-Shift layer</strong>
+                            </small>
+                            <div className="chipRow">
+                              {activeProfile.shiftButtons.map((b) => (
+                                <span key={b} className="chip">
+                                  {b}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                    </div>
+                  </details>
                 )}
               </>
             ) : (
               <>
                 <small>
-                  Experimental · Check battery and DPI over USB or the receiver.
-                  To map mouse buttons, use Controllers under Inputs.
+                  Inspect battery, live DPI, polling rate, onboard profiles and
+                  button maps over USB, Lightspeed, Bolt or Unifying. To map
+                  mouse buttons to Decksmith actions, use Controllers under
+                  Inputs.
                 </small>
                 <button
                   className="soft connectMouse"
                   disabled={feedback.mouse.pending}
                   onClick={() => request("mouse", "connect")}
                 >
-                  {feedback.mouse.pending ? "Connecting…" : "Connect G502 X"}
+                  {feedback.mouse.pending ? "Connecting…" : "Connect mouse"}
                 </button>
               </>
             )}
@@ -249,6 +633,20 @@ export function DeviceTabs({
               </small>
             )}
           </section>
+          {bluetooth && bluetooth.length > 0 && (
+            <section className="deviceBlock">
+              <div className="row">
+                <Bluetooth /> Bluetooth batteries
+              </div>
+              <div className="chipRow">
+                {bluetooth.map((b) => (
+                  <span key={b.name} className="chip">
+                    {b.name}: {b.battery}%
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
           <small>
             Connections last until you quit. Connecting or disconnecting pauses
             live actions. Apply changes the device immediately, even in preview.

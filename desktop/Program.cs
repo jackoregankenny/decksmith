@@ -52,6 +52,7 @@ sealed partial class Editor : Form
     readonly bool smoke;
     LightState? simulatedLight;
     LogitechReading? simulatedMouse;
+    BatteryHistorySnapshot? simulatedBatteryHistory;
     public int Result { get; private set; }
 
     public Editor(LaunchMode mode)
@@ -255,10 +256,33 @@ sealed partial class Editor : Form
                     if (TextOf("operation") != "connect") throw new InvalidOperationException("Unexpected accessory write in preview.");
                     if (TextOf("device") == "light" && TextOf("value") == "192.168.1.42")
                         simulatedLight = new("192.168.1.42", true, 65, 4500);
-                    else if (TextOf("device") == "mouse") simulatedMouse = new(82, 1200, true);
+                    else if (TextOf("device") == "mouse")
+                    {
+                        simulatedMouse = new(82, 1200, true, "G502 X PLUS", false,
+                            new("Lightspeed Receiver", "MPM27.00_B0016", "Good", 100, 25600, 50, null, 1000, [125, 250, 500, 1000],
+                                "Onboard memory", 5, 11, 1, true,
+                                [
+                                    new(1, true, true, 1000, [800, 1200, 1600, 2400, 3200], 1, 0, ["B1: Left click", "B2: Right click", "B3: Middle click", "B4: Back", "B5: DPI Shift"], []),
+                                    new(2, true, false, 500, [800, 1200, 1600, 2400, 3200], 2, 0, [], [])
+                                ],
+                                ["Battery", "Adjustable DPI", "Onboard Profiles", "Polling Rate", "Hi-Res Scroll", "RGB Lighting"]));
+                        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                        simulatedBatteryHistory = new(
+                            [
+                                new(now - 6 * 3600, 96, false),
+                                new(now - 5 * 3600, 94, false),
+                                new(now - 4 * 3600, 91, false),
+                                new(now - 3 * 3600, 88, false),
+                                new(now - 2 * 3600, 86, false),
+                                new(now - 1 * 3600, 84, false),
+                                new(now, 82, false)
+                            ],
+                            -2.3,
+                            2140);
+                    }
                     else throw new InvalidOperationException("Unknown simulated accessory.");
                     Send(new { type = "accessories", device = TextOf("device"), light = simulatedLight,
-                        mouse = simulatedMouse, completed = true }); return;
+                        mouse = simulatedMouse, batteryHistory = simulatedBatteryHistory, completed = true }); return;
                 case "compact" when smoke:
                     ClientSize = new Size(940, 620);
                     return;
@@ -268,7 +292,7 @@ sealed partial class Editor : Form
                     if (!Visible) Show();
                     var name = TextOf("name") switch
                     {
-                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" or "accessories" => TextOf("name"),
+                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" or "accessories" or "mouse" or "lights" => TextOf("name"),
                         _ => "activity"
                     };
                     var folder = Directory.CreateDirectory(".scratch");
@@ -283,7 +307,8 @@ sealed partial class Editor : Form
             {
                 case "accessory":
                     var operation = TextOf("operation");
-                    if (operation is not ("connect" or "disconnect" or "apply")) throw new ArgumentException("Unknown device request.");
+                    if (operation is not ("connect" or "disconnect" or "apply" or "profile" or "saveProfile"))
+                        throw new ArgumentException("Unknown device request.");
                     await AccessoryCommand(TextOf("device"), operation, TextOf("value")); return;
                 case "discover": Send(new { type = "controllers", items = controllers.Scan() }); return;
                 case "controller": ChangeController(TextOf("id")); break;

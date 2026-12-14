@@ -9,11 +9,12 @@
   <strong><a href="#run-on-windows">Setup</a></strong> ·
   <a href="docs/guide.md">Guide</a> ·
   <a href="#supported-devices">Devices</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
   <a href="docs/status.md">Status</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-**Decksmith is a free, open-source Windows editor for the Elgato Stream Deck MK.2 and Stream Deck Pedal.** Drag an app onto a key, add a volume setting and turn on your Key Light. One press runs the whole sequence.
+**Decksmith is a free, open-source, lightweight Windows controller for your desk hardware—Stream Deck, mice, lights, pedals, and MIDI—without vendor bloatware.** Drag an app onto a key, adjust your mouse DPI or onboard profiles, and turn on your Key Light from one fast, local-first app.
 
 Give each app its own page of shortcuts. Trigger them from a mouse, pedal or macropad, or use a MIDI fader to dim the light. Your layout stays on your PC. [Try **Studio** on the demo deck](https://decksmith.jackoregankenny.com/) or build the editor to test your own layout without hardware.
 
@@ -76,12 +77,12 @@ Decksmith reads local JSON. Your script runs separately, and the key shows **Sta
 | [MIDI](docs/guide.md#midi-notes-and-faders) | Notes and control changes, including volume, brightness and color temperature from a fader |
 | [Elgato Key Light, Air and Mini](docs/lights.md) | Power, brightness, color temperature and live readings over the local network |
 | [Mouse controls](docs/mouse.md) | Side buttons, middle click, scroll and wheel tilt with optional per-app mappings. Windows still receives the input. |
-| [Logitech G502 X LIGHTSPEED](docs/logitech.md) | Experimental battery and DPI readings, plus four DPI presets in host mode |
+| [Logitech HID++ 2.0 mice](docs/logitech.md) | Live battery + history sparkline, arbitrary DPI, onboard profile switching, stored button maps, and CRC-16 verified onboard DPI/polling editing (verified on G502 X PLUS) |
 | [Foot pedals](docs/guide.md#map-a-pedal-or-button) | Elgato Stream Deck Pedal `0FD9:0086` and keyboard-style USB pedals |
 | [Keyboards and macropads](docs/guide.md#set-up-three-keys-and-a-dial) | Separate keyboards, media buttons and encoders that send distinct key events |
 | [Game controllers](docs/guide.md#learn-a-physical-control) | XInput buttons and triggers, plus standard HID joystick and gamepad buttons |
 
-Connect one MK.2, one MIDI input and one additional controller together. Under **Devices → Light & mouse** you can also connect one lamp and one G502 X. The new mouse and lighting features have only been tested in simulation. Other Stream Deck models, analog sticks and proprietary pedal protocols aren't supported.
+Switch between **Deck**, **Mouse**, and **Lights** workspaces in the header, or open **Devices** to manage connections. Stream Deck MK.2 and Logitech G502 X PLUS are verified on physical hardware; see the **[Roadmap](ROADMAP.md)** for upcoming brand adapters (Razer, Corsair, SteelSeries, ASUS, CompX/SinoWealth, MX Master features, and ZMK/QMK/VIA later down the line).
 
 > [!IMPORTANT]
 > Normal startup leaves hardware disconnected. Quit other deck controllers before [connecting in preview](docs/guide.md#connect-hardware). Preview updates the LCDs immediately and cannot recover another app’s images. A keyboard or pedal can still send its own keystrokes to Windows. Check your mappings before enabling live actions.

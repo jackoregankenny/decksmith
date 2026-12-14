@@ -2,6 +2,49 @@ import { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import type { Face } from "./model";
 
+export type MouseProfileInfo = {
+  index: number;
+  enabled: boolean;
+  active: boolean;
+  reportRateHz: number | null;
+  dpiStages: number[];
+  defaultDpiIndex: number;
+  shiftDpiIndex: number;
+  buttons: string[];
+  shiftButtons: string[];
+};
+export type MouseDetails = {
+  transport: string;
+  firmware: string | null;
+  batteryLevel: string | null;
+  dpiMin: number | null;
+  dpiMax: number | null;
+  dpiStep: number | null;
+  dpiList: number[] | null;
+  reportRateHz: number | null;
+  supportedReportRates: number[];
+  mode: string | null;
+  profileCount: number | null;
+  buttonCount: number | null;
+  activeProfile: number | null;
+  canEditOnboard: boolean;
+  profiles: MouseProfileInfo[];
+  features: string[];
+};
+export type BluetoothBatteryInfo = {
+  name: string;
+  battery: number;
+};
+export type BatteryPoint = {
+  at: number;
+  percent: number;
+  charging: boolean;
+};
+export type BatteryHistorySnapshot = {
+  points: BatteryPoint[];
+  ratePerHour: number | null;
+  estimatedMinutes: number | null;
+};
 export type Accessories = {
   light?: {
     address: string;
@@ -13,7 +56,12 @@ export type Accessories = {
     battery: number | null;
     dpi: number | null;
     canSetDpi: boolean;
+    name?: string | null;
+    charging?: boolean | null;
+    details?: MouseDetails | null;
   } | null;
+  batteryHistory?: BatteryHistorySnapshot | null;
+  bluetooth?: BluetoothBatteryInfo[];
 };
 export type Snapshot = Accessories & {
   cpu: number | null;
@@ -192,7 +240,12 @@ export function readout(
     const value = mouse[kind];
     if (value == null) return { caption, value: "N/A" };
     return kind === "battery"
-      ? { caption, value: value + "%", gauge: value }
+      ? {
+          caption,
+          value: value + "%",
+          gauge: value,
+          detail: mouse.charging ? "CHARGING" : undefined,
+        }
       : { caption, value: String(value) };
   }
   const percent = snapshot?.[kind];

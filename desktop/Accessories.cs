@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Decksmith;
 
 sealed partial class Editor
@@ -5,7 +7,10 @@ sealed partial class Editor
     readonly KeyLights lights = new();
     readonly LogitechMouse mouse = new();
     readonly System.Windows.Forms.Timer accessoryWatch = new() { Interval = 15000 };
+    BatteryHistory? batteryHistory;
+    BatteryHistorySnapshot? mouseBatteryHistory;
     LogitechReading? reading;
+    BluetoothBatteryInfo[] bluetooth = [];
     int lightVersion, mouseVersion;
     bool refreshingAccessories;
 
@@ -28,6 +33,7 @@ sealed partial class Editor
             mouseVersion++;
             mouse.Disconnect();
             reading = null;
+            mouseBatteryHistory = null;
         }
     }
 
@@ -70,11 +76,20 @@ sealed partial class Editor
         int version = Version();
         void Accept(LogitechReading sample)
         {
-            if (version == Version()) reading = sample;
+            if (version != Version()) return;
+            reading = sample;
+            if (!smoke && sample.Battery is int pct && mouse.DeviceKey is string key)
+            {
+                batteryHistory ??= new(directory);
+                mouseBatteryHistory = batteryHistory.Record(key, pct, sample.Charging == true);
+            }
         }
         string? error = null;
         try
         {
+            if (device == "mouse" && operation is "connect" or "refresh")
+                bluetooth = await Task.Run(BluetoothBattery.Scan, token);
+
             switch (operation)
             {
                 case "disconnect": break;
@@ -82,6 +97,16 @@ sealed partial class Editor
                 case "refresh" when device == "light": await lights.RefreshAsync(token); break;
                 case "connect": Accept(await mouse.ConnectAsync(token)); break;
                 case "refresh": Accept(await mouse.ReadAsync(token)); break;
+                case "profile" when device == "mouse":
+                    if (!int.TryParse(value, out int profileIndex))
+                        throw new ArgumentException("Invalid profile number.");
+                    Accept(await mouse.SwitchProfileAsync(profileIndex, token));
+                    break;
+                case "saveProfile" when device == "mouse":
+                    var update = JsonSerializer.Deserialize<OnboardProfileUpdate>(value, Json)
+                        ?? throw new ArgumentException("Invalid profile update.");
+                    Accept(await mouse.SaveOnboardProfileAsync(update, directory, token));
+                    break;
                 case "apply" or "live":
                     var step = new Step(device == "light" ? "light" : "dpi", value);
                     if (!WindowsActions.Valid(step) || !AccessoryReady(step))
@@ -96,8 +121,11 @@ sealed partial class Editor
         catch (Exception ex)
         {
             error = ex.Message;
-            DisconnectAccessory(device);
-            version = Version();
+            if (operation is "connect" or "refresh" or "live")
+            {
+                DisconnectAccessory(device);
+                version = Version();
+            }
             if (operation == "live") throw;
             if (operation == "refresh" || live.Armed)
             {
@@ -111,7 +139,8 @@ sealed partial class Editor
             {
                 accessoryWatch.Enabled = lights.State != null || mouse.Connected;
                 Send(new { type = "accessories", device, light = lights.State, mouse = reading,
-                    completed = operation is "connect" or "apply" or "disconnect", error });
+                    batteryHistory = mouseBatteryHistory, bluetooth,
+                    completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile", error });
             }
         }
     }
