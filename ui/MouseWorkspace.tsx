@@ -7,6 +7,7 @@ import {
   Cpu,
   Gauge,
   Grid2X2,
+  Keyboard,
   Layers,
   Mouse,
   Plug,
@@ -124,12 +125,21 @@ function MouseGraphic({
   activeDpi,
   charging,
   connected,
+  vendor,
 }: {
   activeLayer: "normal" | "shift";
   activeDpi: number | null;
   charging: boolean;
   connected: boolean;
+  vendor?: string;
 }) {
+  const accent = charging
+    ? "#45d483"
+    : vendor === "Razer"
+      ? "#44d62c"
+      : activeLayer === "shift"
+        ? "#65c7ff"
+        : "#ff5b24";
   return (
     <div className={"mouseHeroArt" + (connected ? " live" : "")} aria-hidden>
       <svg viewBox="0 0 180 250" width="144" height="200">
@@ -139,20 +149,8 @@ function MouseGraphic({
             <stop offset="100%" stopColor="#1b1c20" />
           </linearGradient>
           <linearGradient id="mouseGlow" x1="0" y1="0" x2="0" y2="1">
-            <stop
-              offset="0%"
-              stopColor={
-                charging ? "#45d483" : activeLayer === "shift" ? "#65c7ff" : "#ff5b24"
-              }
-              stopOpacity="0.95"
-            />
-            <stop
-              offset="100%"
-              stopColor={
-                charging ? "#45d483" : activeLayer === "shift" ? "#65c7ff" : "#ff5b24"
-              }
-              stopOpacity="0.1"
-            />
+            <stop offset="0%" stopColor={accent} stopOpacity="0.95" />
+            <stop offset="100%" stopColor={accent} stopOpacity="0.1" />
           </linearGradient>
         </defs>
         {/* Main sculpted body */}
@@ -358,6 +356,8 @@ export function MouseWorkspace({
 }) {
   const {
     data: { mouse, batteryHistory, bluetooth },
+    desk,
+    activeMouseId,
     feedback,
     request,
   } = state;
@@ -433,6 +433,33 @@ export function MouseWorkspace({
         </nav>
 
         <div className="wsScroll">
+          {desk && desk.mice.length > 1 && (
+            <div className="multiDeviceStrip" role="region" aria-label="Detected mice">
+              <small className="wsHint">
+                {desk.mice.length} mice detected on this PC
+              </small>
+              <div className="pillRow">
+                {desk.mice.map((item) => {
+                  const isCurrent =
+                    activeMouseId === item.id ||
+                    (!activeMouseId && mouse?.name === item.name);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-mouse-pick={item.id}
+                      className={"profilePill" + (isCurrent ? " active" : "")}
+                      disabled={feedback.mouse.pending || isCurrent}
+                      onClick={() => request("mouse", "connect", item.id)}
+                    >
+                      {item.name} · {item.vendor}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {feedback.mouse.error && (
             <div role="alert" className="wsAlert">
               {feedback.mouse.error}
@@ -490,6 +517,7 @@ export function MouseWorkspace({
                   activeDpi={mouse.dpi}
                   charging={!!mouse.charging}
                   connected
+                  vendor={details?.vendor}
                 />
                 <div className="wsHeroStats">
                   <div className="statGrid">
@@ -999,6 +1027,25 @@ export function MouseWorkspace({
               Open mouse button bindings
             </button>
           </section>
+
+          {desk && desk.keyboards.length > 0 && (
+            <section className="wsAsideSection">
+              <h3>
+                <Keyboard size={15} /> Keyboards on your desk
+              </h3>
+              <div className="chipRow">
+                {desk.keyboards.map((kb) => (
+                  <span key={kb} className="chip">
+                    {kb}
+                  </span>
+                ))}
+              </div>
+              <small className="wsHint">
+                Assign separate macro keys or media buttons from any keyboard
+                under Controllers.
+              </small>
+            </section>
+          )}
 
           {bluetooth && bluetooth.length > 0 && (
             <section className="wsAsideSection">

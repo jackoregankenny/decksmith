@@ -44,6 +44,24 @@ After `npm ci`, run `npm run site` to preview the project site locally. Use `npm
 | Local assignments | [useLibrary.tsx](ui/useLibrary.tsx) handles drops, previews and undo. [Drop.cs](desktop/Drop.cs) accepts native file objects, dialog selections and temporary [app list IDs](desktop/AppShelf.cs). [LocalTargets.cs](desktop/LocalTargets.cs) checks and registers destinations. |
 | Deck and MIDI | [Devices.cs](desktop/Devices.cs) adapts [StreamDeckSharp](https://github.com/OpenMacroBoard/StreamDeckSharp) and NAudio WinMM. StreamDeckSharp 11.0.0-beta.2 is a pinned prerelease with built-in JPEG support. |
 | Extra controllers | [Controllers.cs](desktop/Controllers.cs) handles the Elgato Pedal through HidSharp and polls XInput. [RawController.cs](desktop/RawController.cs) handles Windows Raw Input. [ControlBridge.cs](desktop/ControlBridge.cs) filters events sent to the editor. [useControls.ts](ui/useControls.ts) keeps separate [gesture handlers](ui/gestures.ts) for physical and simulated inputs. |
+| Mice & desk telemetry | [IMouseAdapter.cs](desktop/IMouseAdapter.cs) defines the vendor adapter interface. [MouseManager.cs](desktop/MouseManager.cs) coordinates adapters and passive desk presence. [LogitechMouse.cs](desktop/LogitechMouse.cs) implements HID++ 2.0 (G HUB + Options+), [RazerMouse.cs](desktop/RazerMouse.cs) loads [devices/razer.json](devices/razer.json), [BatteryHistory.cs](desktop/BatteryHistory.cs) tracks local battery curves, and [BluetoothBattery.cs](desktop/BluetoothBattery.cs) reads Windows PnP GATT batteries. |
+
+## Add a mouse or vendor adapter
+
+- **Add a new Razer mouse (JSON only, no C#)**: Append an entry to [devices/razer.json](devices/razer.json) with its USB `pid` (hex), `name`, OpenRazer `transactionId` (`0x1F` or `0x3F`), `maxDpi`, `wireless`, `pollingV2`, and `pollingRates`. Run `npm test` to validate the catalog.
+- **Add a new vendor protocol (e.g., Corsair, SteelSeries, ASUS, CompX, SinoWealth)**:
+  1. Add a declarative `devices/<brand>.json` file for model IDs and bounds.
+  2. Implement [`IMouseAdapter`](desktop/IMouseAdapter.cs) (`ScanCandidates`, `ConnectAsync`, `ReadAsync`, `SetDpiAsync`, `SetPollingRateAsync`, `Disconnect`). Keep `ScanCandidates` passive (never open HID handles during passive scans).
+  3. Register your adapter in [`MouseManager`](desktop/MouseManager.cs). The Mouse workspace, multi-mouse switcher, battery history graph, and Stream Deck LCD widgets automatically adapt to whatever capabilities your adapter populates in `MouseDetails`.
+  4. Add synthetic protocol unit tests (see [RazerTests.cs](tests/RazerTests.cs) and [LogitechTests.cs](tests/LogitechTests.cs)) so CI can verify packet framing, checksums, and error paths without physical hardware.
+- **Preview non-Stream-Deck & multi-device layouts without hardware**:
+  ```powershell
+  npm run ui
+  dotnet run --project desktop -- --smoke --scenario=razer
+  dotnet run --project desktop -- --smoke --scenario=mx
+  dotnet run --project desktop -- --smoke --scenario=multi
+  ```
+  Each run writes a screenshot to `.scratch/scenario-<name>.png`.
 
 ## Add an input or action
 

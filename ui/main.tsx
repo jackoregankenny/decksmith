@@ -133,6 +133,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const [config, setConfig] = useState(initial);
   const [view, setView] = useState<WorkspaceView>("deck");
   const autoMouseTried = useRef(false);
+  const adaptedDesk = useRef(false);
   const [saved, save] = useState("Saved locally");
   const [index, select] = useState(0);
   const [clipboard, copy] = useState<Face>();
@@ -358,6 +359,24 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     if (!smoke) send("ready");
   }, [smoke]);
   useEffect(() => {
+    const desk = accessories.desk;
+    if (!desk || adaptedDesk.current) return;
+    adaptedDesk.current = true;
+    if (!desk.hasDeck && !status.deck && desk.mice.length > 0) {
+      setView("mouse");
+      if (
+        !smoke &&
+        !mac &&
+        !accessories.data.mouse &&
+        !accessories.feedback.mouse.pending &&
+        !autoMouseTried.current
+      ) {
+        autoMouseTried.current = true;
+        accessories.request("mouse", "connect");
+      }
+    }
+  }, [accessories.desk, status.deck, smoke]);
+  useEffect(() => {
     learning(false);
   }, [index, active, status.midi]);
   // A temporary page change must never retarget a pending edit or deletion.
@@ -459,6 +478,67 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     open(null);
     notify("");
   };
+  const noPhysicalDeck = accessories.desk?.hasDeck === false && !status.deck;
+  const deckTab = (
+    <button
+      key="deck"
+      role="tab"
+      data-ws="deck"
+      aria-selected={view === "deck"}
+      aria-pressed={view === "deck"}
+      onClick={() => openWorkspace("deck")}
+    >
+      <Grid2X2 size={15} />
+      {noPhysicalDeck ? "Deck (Sim)" : "Deck"}
+      {status.deck && <i className="wsDot" />}
+    </button>
+  );
+  const mouseTab = !mac && (
+    <button
+      key="mouse"
+      role="tab"
+      data-ws="mouse"
+      aria-selected={view === "mouse"}
+      aria-pressed={view === "mouse"}
+      onClick={() => openWorkspace("mouse")}
+    >
+      <Mouse size={15} />
+      {accessories.data.mouse?.name ||
+        (accessories.desk && accessories.desk.mice.length > 1
+          ? `Mice (${accessories.desk.mice.length})`
+          : accessories.desk?.mice[0]?.name || "Mouse")}
+      {accessories.data.mouse && (
+        <i
+          className={
+            "wsDot" +
+            (accessories.data.mouse.battery != null &&
+            accessories.data.mouse.battery <= 15 &&
+            !accessories.data.mouse.charging
+              ? " warn"
+              : "")
+          }
+        />
+      )}
+    </button>
+  );
+  const lightsTab = !mac && (
+    <button
+      key="lights"
+      role="tab"
+      data-ws="lights"
+      aria-selected={view === "lights"}
+      aria-pressed={view === "lights"}
+      onClick={() => openWorkspace("lights")}
+    >
+      <Lightbulb size={15} />
+      {accessories.data.light
+        ? accessories.data.light.on
+          ? `Light · ${accessories.data.light.brightness}%`
+          : "Light · Off"
+        : "Lights"}
+      {accessories.data.light?.on && <i className="wsDot" />}
+    </button>
+  );
   return (
     <>
       <header className="row">
@@ -476,58 +556,9 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         </div>
         <span className="divider" aria-hidden />
         <div className="wsTabs row" role="tablist" aria-label="Devices">
-          <button
-            role="tab"
-            data-ws="deck"
-            aria-selected={view === "deck"}
-            aria-pressed={view === "deck"}
-            onClick={() => openWorkspace("deck")}
-          >
-            <Grid2X2 size={15} />
-            Deck
-            {status.deck && <i className="wsDot" />}
-          </button>
-          {!mac && (
-            <>
-              <button
-                role="tab"
-                data-ws="mouse"
-                aria-selected={view === "mouse"}
-                aria-pressed={view === "mouse"}
-                onClick={() => openWorkspace("mouse")}
-              >
-                <Mouse size={15} />
-                {accessories.data.mouse?.name || "Mouse"}
-                {accessories.data.mouse && (
-                  <i
-                    className={
-                      "wsDot" +
-                      (accessories.data.mouse.battery != null &&
-                      accessories.data.mouse.battery <= 15 &&
-                      !accessories.data.mouse.charging
-                        ? " warn"
-                        : "")
-                    }
-                  />
-                )}
-              </button>
-              <button
-                role="tab"
-                data-ws="lights"
-                aria-selected={view === "lights"}
-                aria-pressed={view === "lights"}
-                onClick={() => openWorkspace("lights")}
-              >
-                <Lightbulb size={15} />
-                {accessories.data.light
-                  ? accessories.data.light.on
-                    ? `Light · ${accessories.data.light.brightness}%`
-                    : "Light · Off"
-                  : "Lights"}
-                {accessories.data.light?.on && <i className="wsDot" />}
-              </button>
-            </>
-          )}
+          {noPhysicalDeck
+            ? [mouseTab, lightsTab, deckTab]
+            : [deckTab, mouseTab, lightsTab]}
         </div>
         <button className="deviceName" onClick={devices} title="Manage devices">
           <span className={"status " + (status.armed ? "live" : "")}>
@@ -1237,7 +1268,7 @@ const stop = listen((m) => {
       )
         initial.bindings = starter().bindings;
       root.render(<App initial={withVirtualPad(initial)} smoke={m.smoke} />);
-      if (m.smoke) import("./smoke").then((s) => s.run());
+      if (m.smoke) import("./smoke").then((s) => s.run(m.scenario ?? undefined));
     } catch {
       root.render(
         <div className="fatal">

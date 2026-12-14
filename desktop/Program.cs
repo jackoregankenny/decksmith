@@ -50,14 +50,17 @@ sealed partial class Editor : Form
     readonly ProfileStore store;
     readonly string directory;
     readonly bool smoke;
+    readonly string? scenario;
     LightState? simulatedLight;
     LogitechReading? simulatedMouse;
+    string? simulatedMouseId;
     BatteryHistorySnapshot? simulatedBatteryHistory;
     public int Result { get; private set; }
 
     public Editor(LaunchMode mode)
     {
         smoke = mode.Smoke;
+        scenario = mode.Scenario;
         directory = smoke ? Directory.CreateTempSubdirectory("Decksmith-smoke-").FullName :
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Decksmith");
         Directory.CreateDirectory(directory);
@@ -216,8 +219,17 @@ sealed partial class Editor : Form
                     primary.Initialize();
                     live.Set(false);
                     ResetAccessories();
-                    Send(new { type = "load", data = store.Read(), smoke });
+                    Send(new { type = "load", data = store.Read(), smoke, scenario });
                     Status();
+                    if (!smoke)
+                    {
+                        var presence = await Task.Run(mouse.ScanDeskPresence);
+                        if (!IsDisposed) Send(new { type = "desk", desk = presence });
+                    }
+                    else if (scenario != null)
+                    {
+                        SendSimulatedScenario(scenario);
+                    }
                     return;
                 case "ready":
                     // Only after the editor has validated and mounted the saved layout.
@@ -234,6 +246,7 @@ sealed partial class Editor : Form
                 case "done" when smoke:
                     var error = TextOf("error");
                     if (error.Length > 0) { Fail(error); return; }
+                    if (scenario == null)
                     using (var saved = JsonDocument.Parse(store.Read()!))
                     {
                         var key = saved.RootElement.GetProperty("pages")[0].GetProperty("keys")[14];
@@ -257,32 +270,10 @@ sealed partial class Editor : Form
                     if (TextOf("device") == "light" && TextOf("value") == "192.168.1.42")
                         simulatedLight = new("192.168.1.42", true, 65, 4500);
                     else if (TextOf("device") == "mouse")
-                    {
-                        simulatedMouse = new(82, 1200, true, "G502 X PLUS", false,
-                            new("Lightspeed Receiver", "MPM27.00_B0016", "Good", 100, 25600, 50, null, 1000, [125, 250, 500, 1000],
-                                "Onboard memory", 5, 11, 1, true,
-                                [
-                                    new(1, true, true, 1000, [800, 1200, 1600, 2400, 3200], 1, 0, ["B1: Left click", "B2: Right click", "B3: Middle click", "B4: Back", "B5: DPI Shift"], []),
-                                    new(2, true, false, 500, [800, 1200, 1600, 2400, 3200], 2, 0, [], [])
-                                ],
-                                ["Battery", "Adjustable DPI", "Onboard Profiles", "Polling Rate", "Hi-Res Scroll", "RGB Lighting"]));
-                        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                        simulatedBatteryHistory = new(
-                            [
-                                new(now - 6 * 3600, 96, false),
-                                new(now - 5 * 3600, 94, false),
-                                new(now - 4 * 3600, 91, false),
-                                new(now - 3 * 3600, 88, false),
-                                new(now - 2 * 3600, 86, false),
-                                new(now - 1 * 3600, 84, false),
-                                new(now, 82, false)
-                            ],
-                            -2.3,
-                            2140);
-                    }
+                        SelectSimulatedMouse(TextOf("value"));
                     else throw new InvalidOperationException("Unknown simulated accessory.");
                     Send(new { type = "accessories", device = TextOf("device"), light = simulatedLight,
-                        mouse = simulatedMouse, batteryHistory = simulatedBatteryHistory, completed = true }); return;
+                        mouse = simulatedMouse, activeMouseId = simulatedMouseId, batteryHistory = simulatedBatteryHistory, completed = true }); return;
                 case "compact" when smoke:
                     ClientSize = new Size(940, 620);
                     return;
@@ -292,7 +283,7 @@ sealed partial class Editor : Form
                     if (!Visible) Show();
                     var name = TextOf("name") switch
                     {
-                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" or "accessories" or "mouse" or "lights" => TextOf("name"),
+                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" or "accessories" or "mouse" or "lights" or "scenario-razer" or "scenario-multi" or "scenario-mx" => TextOf("name"),
                         _ => "activity"
                     };
                     var folder = Directory.CreateDirectory(".scratch");

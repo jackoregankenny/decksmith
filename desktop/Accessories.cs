@@ -95,7 +95,9 @@ sealed partial class Editor
                 case "disconnect": break;
                 case "connect" when device == "light": await lights.ConnectAsync(value, token); break;
                 case "refresh" when device == "light": await lights.RefreshAsync(token); break;
-                case "connect": Accept(await mouse.ConnectAsync(token)); break;
+                case "connect":
+                    Accept(await mouse.ConnectAsync(string.IsNullOrWhiteSpace(value) ? null : value, token));
+                    break;
                 case "refresh": Accept(await mouse.ReadAsync(token)); break;
                 case "profile" when device == "mouse":
                     if (!int.TryParse(value, out int profileIndex))
@@ -162,7 +164,7 @@ sealed partial class Editor
             {
                 accessoryWatch.Enabled = lights.State != null || mouse.Connected;
                 Send(new { type = "accessories", device, light = lights.State, mouse = reading,
-                    batteryHistory = mouseBatteryHistory, bluetooth,
+                    activeMouseId = mouse.ActiveCandidateId, batteryHistory = mouseBatteryHistory, bluetooth,
                     completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host", error });
             }
         }

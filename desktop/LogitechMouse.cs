@@ -75,12 +75,13 @@ internal sealed record SmartShiftUpdate(
     int? Torque = null);
 
 // No discovery on construction. Each operation borrows a shared HID handle briefly.
-internal sealed class LogitechMouse : IDisposable
+internal sealed class LogitechMouse : IMouseAdapter
 {
     private sealed class Connection
     {
         public CancellationTokenSource Stop { get; } = new();
         public HidDevice? Device { get; set; }
+        public string? CandidateId { get; set; }
         public byte Slot { get; set; }
         public uint Unit { get; set; }
         public string Transport { get; set; } = "USB";
@@ -92,8 +93,26 @@ internal sealed class LogitechMouse : IDisposable
     private Connection? current;
     private bool disposed;
 
+    public string Vendor => "Logitech";
     public bool Connected { get { lock (sync) return current?.Device != null; } }
     public string? DeviceKey { get { lock (sync) return current?.Unit is uint u and > 0 ? $"logi-{u:X8}" : null; } }
+    public string? ActiveCandidateId { get { lock (sync) return current?.CandidateId; } }
+
+    public DetectedMouse[] ScanCandidates()
+    {
+        try
+        {
+            return FindCandidates(CancellationToken.None)
+                .Select(d =>
+                {
+                    string transport = DescribeTransport(d.ProductID, d.DevicePath);
+                    string name = FriendlyCandidateName(d, transport);
+                    return new DetectedMouse(CandidateIdOf(d), name, Vendor, transport);
+                })
+                .ToArray();
+        }
+        catch { return []; }
+    }
 
     public static bool HasCandidateHardware()
     {
@@ -101,13 +120,16 @@ internal sealed class LogitechMouse : IDisposable
         catch { return false; }
     }
 
-    public Task<LogitechReading> ConnectAsync(CancellationToken token = default)
+    public Task<LogitechReading> ConnectAsync(CancellationToken token = default) =>
+        ConnectAsync(candidateId: null, token);
+
+    public Task<LogitechReading> ConnectAsync(string? candidateId, CancellationToken token = default)
     {
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             Disconnect();
-            current = new();
+            current = new() { CandidateId = candidateId };
             return ExecuteAsync(current, fullInspect: true, dpi: null, pollingRate: null, switchProfile: null,
                 update: null, backupDir: null, smartShift: null, scrollInvert: null, thumbInvert: null, hostIndex: null, token);
         }
@@ -171,6 +193,8 @@ internal sealed class LogitechMouse : IDisposable
                         smartShift, scrollInvert, thumbInvert, hostIndex, token);
 
                 var candidates = FindCandidates(token);
+                if (!string.IsNullOrEmpty(connection.CandidateId))
+                    candidates = candidates.Where(d => CandidateIdOf(d) == connection.CandidateId).ToList();
                 if (candidates.Count == 0)
                     throw new IOException("No compatible Logitech mouse found. Check the USB cable or receiver.");
 
@@ -203,6 +227,7 @@ internal sealed class LogitechMouse : IDisposable
                                 {
                                     token.ThrowIfCancellationRequested();
                                     connection.Device = candidate;
+                                    connection.CandidateId = CandidateIdOf(candidate);
                                     connection.Slot = slot;
                                     connection.Unit = protocol.Unit;
                                     connection.Transport = transport;
@@ -341,6 +366,22 @@ internal sealed class LogitechMouse : IDisposable
             0xc52b or 0xc532 => "Unifying Receiver",
             _ when (productId & 0xff00) == 0xc500 => "Lightspeed Receiver",
             _ => "USB"
+        };
+    }
+
+    private static string CandidateIdOf(HidDevice d) =>
+        $"logi:{d.ProductID:X4}:{ControllerReports.Id("logi", d.DevicePath)[..8]}";
+
+    private static string FriendlyCandidateName(HidDevice d, string transport)
+    {
+        string? name = ControllerName.Lookup(d.DevicePath).Name;
+        if (!string.IsNullOrWhiteSpace(name)) return name;
+        return d.ProductID switch
+        {
+            0xc095 => "Logitech G502 X PLUS",
+            0xc098 => "Logitech G502 X LIGHTSPEED",
+            0xc099 => "Logitech G502 X",
+            _ => $"Logitech ({transport})"
         };
     }
 

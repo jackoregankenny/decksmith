@@ -146,4 +146,13 @@ public sealed class RazerTests
         var mouse = new FakeRazer(spec) { CorruptCrc = true };
         Assert.Throws<IOException>(() => mouse.Query());
     }
+
+    [Fact]
+    public void LoadsDeclarativeRazerDeviceCatalog()
+    {
+        Assert.True(RazerMouse.KnownDevices.Count >= 20);
+        Assert.True(RazerMouse.KnownDevices.ContainsKey(0x00c1));
+        Assert.True(RazerMouse.KnownDevices.ContainsKey(0x0099));
+        Assert.True(RazerMouse.TryParseHex("0x00C1", out int pid) && pid == 0x00c1);
+    }
 }

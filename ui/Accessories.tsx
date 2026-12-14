@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Bluetooth, Lightbulb, Mouse } from "lucide-react";
-import { listen, send } from "./bridge";
+import { listen, send, type DeskPresence } from "./bridge";
 import { dpiPresets, fader, lightCommands } from "./model";
 import type { Accessories, MouseProfileInfo, Snapshot } from "./Widgets";
 
@@ -84,6 +84,8 @@ type Operation =
 type Feedback = { pending?: boolean; error?: string };
 export function useAccessories(snapshot?: Snapshot) {
   const [values, update] = useState<Accessories>({});
+  const [activeMouseId, setActiveMouseId] = useState<string | null>(null);
+  const [desk, setDesk] = useState<DeskPresence | null>(null);
   const [feedback, report] = useState<Record<Device, Feedback>>({
     light: {},
     mouse: {},
@@ -91,7 +93,14 @@ export function useAccessories(snapshot?: Snapshot) {
   useLayoutEffect(
     () =>
       listen((m) => {
+        if (m.type === "desk") {
+          setDesk(m.desk);
+          if (m.desk.bluetooth?.length)
+            update((old) => ({ ...old, bluetooth: m.desk.bluetooth }));
+          return;
+        }
         if (m.type !== "accessories") return;
+        if (m.activeMouseId !== undefined) setActiveMouseId(m.activeMouseId ?? null);
         update({
           light: m.light,
           mouse: m.mouse,
@@ -117,7 +126,7 @@ export function useAccessories(snapshot?: Snapshot) {
     ...snapshot,
     ...values,
   };
-  return { data, feedback, request };
+  return { data, desk, activeMouseId, feedback, request };
 }
 
 function OnboardEditor({

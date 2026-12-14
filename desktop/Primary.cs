@@ -3,13 +3,14 @@ using System.Runtime.InteropServices;
 
 namespace Decksmith;
 
-internal readonly record struct LaunchMode(bool Smoke, bool Primary, bool Background)
+internal readonly record struct LaunchMode(bool Smoke, bool Primary, bool Background, string? Scenario = null)
 {
     public static LaunchMode Parse(string[] args)
     {
         bool smoke = args.Contains("--smoke");
         bool primary = !smoke && args.Contains("--primary");
-        return new(smoke, primary, primary && args.Contains("--background"));
+        string? scenario = args.FirstOrDefault(a => a.StartsWith("--scenario=", StringComparison.OrdinalIgnoreCase))?["--scenario=".Length..];
+        return new(smoke, primary, primary && args.Contains("--background"), string.IsNullOrWhiteSpace(scenario) ? null : scenario);
     }
 }
 

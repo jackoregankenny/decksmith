@@ -19,13 +19,27 @@ export type Status = {
   armed: boolean;
   error?: string;
 };
+export type DetectedMouse = {
+  id: string;
+  name: string;
+  vendor: string;
+  transport: string;
+};
+export type DeskPresence = {
+  hasDeck: boolean;
+  mice: DetectedMouse[];
+  keyboards: string[];
+  bluetooth: { name: string; battery: number }[];
+};
 export type Message =
   | ({
       type: "accessories";
       device: keyof Accessories;
+      activeMouseId?: string | null;
       error?: string;
       completed: boolean;
     } & Accessories)
+  | { type: "desk"; desk: DeskPresence }
   | { type: "devicesChanged" }
   | { type: "snapshot"; data: Snapshot }
   | { type: "controllers"; items: ControllerInfo[] }
@@ -49,7 +63,7 @@ export type Message =
   | { type: "ports"; ports: string[] }
   | { type: "input"; signal: Input; ticket: string | null }
   | { type: "page"; id: string }
-  | { type: "load"; data: string | null; smoke: boolean }
+  | { type: "load"; data: string | null; smoke: boolean; scenario?: string | null }
   | { type: "storageError"; error: string }
   | { type: "saved" | "captured" };
 type Listener = (event: MessageEvent<Message>) => void;

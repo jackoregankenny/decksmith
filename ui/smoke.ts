@@ -28,8 +28,54 @@ async function capture(name: string) {
     send("capture", { name });
   });
 }
-export async function run() {
+export async function run(scenario?: string) {
   try {
+    if (scenario) {
+      await until(
+        () =>
+          find('[data-ws="mouse"]').getAttribute("aria-selected") === "true",
+        "Adaptive startup did not land on Mouse workspace for " + scenario,
+      );
+      if (scenario === "razer") {
+        await until(
+          () => document.body.textContent.includes("Razer Viper V3 Pro"),
+          "Razer mouse missing",
+        );
+        await until(
+          () => document.body.textContent.includes("4000 Hz"),
+          "Razer polling missing",
+        );
+        await capture("scenario-razer");
+      } else if (scenario === "mx") {
+        await until(
+          () => document.body.textContent.includes("MX Master 3S"),
+          "MX Master missing",
+        );
+        await until(
+          () => document.body.textContent.includes("SmartShift"),
+          "SmartShift controls missing",
+        );
+        await capture("scenario-mx");
+      } else if (scenario === "multi") {
+        await until(
+          () => document.body.textContent.includes("3 mice detected"),
+          "Multi-mouse strip missing",
+        );
+        await click('[data-mouse-pick="razer:00C1:sim01"]');
+        await until(
+          () => document.body.textContent.includes("Razer Viper V3 Pro"),
+          "Switching to Razer failed",
+        );
+        await click('[data-mouse-pick="logi:B034:sim02"]');
+        await until(
+          () => document.body.textContent.includes("MX Master 3S"),
+          "Switching to MX Master failed",
+        );
+        await capture("scenario-multi");
+      }
+      send("done", { error: "" });
+      return;
+    }
     for (let i = 0; i < 100 && document.body.dataset.frames !== "15"; i++)
       await pause();
     if (document.body.dataset.frames !== "15")

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using HidSharp;
 
 namespace Decksmith;
@@ -14,8 +16,8 @@ internal sealed record RazerDeviceSpec(
     int[] PollingRates);
 
 // User-mode Razer HID mouse adapter based on OpenRazer 90-byte feature report specs.
-// Zero kernel drivers, zero Razer Synapse required.
-internal sealed class RazerMouse : IDisposable
+// Loads device definitions from devices/razer.json so contributors can add mice without editing C#.
+internal sealed class RazerMouse : IMouseAdapter
 {
     private const int RazerVendorId = 0x1532;
 
@@ -23,38 +25,66 @@ internal sealed class RazerMouse : IDisposable
     private static readonly int[] HyperRates = [125, 250, 500, 1000, 2000, 4000, 8000];
     private static readonly int[] ProRates = [125, 250, 500, 1000];
 
-    internal static readonly Dictionary<int, RazerDeviceSpec> KnownDevices = new()
+    private sealed record CatalogEntry(string Pid, string Name, string TransactionId, int MaxDpi, bool Wireless, bool PollingV2, int[] PollingRates);
+    private sealed record CatalogFile(CatalogEntry[] Devices);
+
+    private static readonly Lazy<Dictionary<int, RazerDeviceSpec>> LoadedDevices = new(LoadCatalog);
+    internal static Dictionary<int, RazerDeviceSpec> KnownDevices => LoadedDevices.Value;
+
+    private static Dictionary<int, RazerDeviceSpec> LoadCatalog()
+    {
+        var map = BuiltInFallback();
+        foreach (var path in CatalogPaths())
+        {
+            if (!File.Exists(path)) continue;
+            try
+            {
+                var doc = JsonSerializer.Deserialize<CatalogFile>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                if (doc?.Devices == null) continue;
+                foreach (var entry in doc.Devices)
+                {
+                    if (!TryParseHex(entry.Pid, out int pid) || !TryParseHex(entry.TransactionId, out int tx)) continue;
+                    if (string.IsNullOrWhiteSpace(entry.Name) || entry.MaxDpi is < 400 or > 40000) continue;
+                    int[] rates = entry.PollingRates is { Length: > 0 } ? entry.PollingRates : StdRates;
+                    map[pid] = new(pid, entry.Name.Trim(), (byte)tx, entry.MaxDpi, entry.Wireless, entry.PollingV2, rates);
+                }
+                break;
+            }
+            catch { }
+        }
+        return map;
+    }
+
+    private static string[] CatalogPaths() =>
+    [
+        Path.Combine(AppContext.BaseDirectory, "devices", "razer.json"),
+        Path.Combine(Directory.GetCurrentDirectory(), "devices", "razer.json")
+    ];
+
+    internal static bool TryParseHex(string? text, out int value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var span = text.AsSpan().Trim();
+        if (span.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) span = span[2..];
+        return int.TryParse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static Dictionary<int, RazerDeviceSpec> BuiltInFallback() => new()
     {
         [0x00c0] = new(0x00c0, "Razer Viper V3 Pro (Wired)", 0x1f, 35000, true, true, HyperRates),
         [0x00c1] = new(0x00c1, "Razer Viper V3 Pro (Wireless)", 0x1f, 35000, true, true, HyperRates),
         [0x00a5] = new(0x00a5, "Razer Viper V2 Pro (Wired)", 0x1f, 30000, true, true, ProRates),
         [0x00a6] = new(0x00a6, "Razer Viper V2 Pro (Wireless)", 0x1f, 30000, true, true, ProRates),
-        [0x007a] = new(0x007a, "Razer Viper Ultimate (Wired)", 0x3f, 20000, true, false, StdRates),
-        [0x007b] = new(0x007b, "Razer Viper Ultimate (Wireless)", 0x3f, 20000, true, false, StdRates),
-        [0x0091] = new(0x0091, "Razer Viper 8KHz", 0x1f, 20000, false, true, HyperRates),
         [0x008a] = new(0x008a, "Razer Viper Mini", 0x1f, 8500, false, false, StdRates),
-        [0x00b6] = new(0x00b6, "Razer DeathAdder V3 Pro (Wired)", 0x1f, 30000, true, true, ProRates),
         [0x00b7] = new(0x00b7, "Razer DeathAdder V3 Pro (Wireless)", 0x1f, 30000, true, true, ProRates),
-        [0x00b2] = new(0x00b2, "Razer DeathAdder V3", 0x1f, 30000, false, true, HyperRates),
-        [0x007c] = new(0x007c, "Razer DeathAdder V2 Pro (Wired)", 0x3f, 20000, true, false, StdRates),
-        [0x007d] = new(0x007d, "Razer DeathAdder V2 Pro (Wireless)", 0x3f, 20000, true, false, StdRates),
-        [0x0084] = new(0x0084, "Razer DeathAdder V2", 0x3f, 20000, false, false, StdRates),
-        [0x00aa] = new(0x00aa, "Razer Basilisk V3 Pro (Wired)", 0x1f, 30000, true, true, ProRates),
-        [0x00ab] = new(0x00ab, "Razer Basilisk V3 Pro (Wireless)", 0x1f, 30000, true, true, ProRates),
-        [0x0099] = new(0x0099, "Razer Basilisk V3", 0x1f, 26000, false, false, StdRates),
-        [0x0086] = new(0x0086, "Razer Basilisk Ultimate (Wired)", 0x3f, 20000, true, false, StdRates),
-        [0x0088] = new(0x0088, "Razer Basilisk Ultimate (Wireless)", 0x3f, 20000, true, false, StdRates),
-        [0x0094] = new(0x0094, "Razer Orochi V2", 0x1f, 18000, true, false, StdRates),
-        [0x00a7] = new(0x00a7, "Razer Naga V2 Pro (Wired)", 0x1f, 30000, true, true, ProRates),
-        [0x00a8] = new(0x00a8, "Razer Naga V2 Pro (Wireless)", 0x1f, 30000, true, true, ProRates),
-        [0x00af] = new(0x00af, "Razer Cobra Pro (Wired)", 0x1f, 30000, true, true, ProRates),
-        [0x00b0] = new(0x00b0, "Razer Cobra Pro (Wireless)", 0x1f, 30000, true, true, ProRates),
     };
 
     private sealed class Connection
     {
         public CancellationTokenSource Stop { get; } = new();
         public HidDevice? Device { get; set; }
+        public string? CandidateId { get; set; }
         public RazerDeviceSpec? Spec { get; set; }
         public string? Serial { get; set; }
     }
@@ -64,7 +94,9 @@ internal sealed class RazerMouse : IDisposable
     private Connection? current;
     private bool disposed;
 
+    public string Vendor => "Razer";
     public bool Connected { get { lock (sync) return current?.Device != null; } }
+    public string? ActiveCandidateId { get { lock (sync) return current?.CandidateId; } }
     public string? DeviceKey
     {
         get
@@ -75,19 +107,39 @@ internal sealed class RazerMouse : IDisposable
         }
     }
 
+    public DetectedMouse[] ScanCandidates()
+    {
+        try
+        {
+            return FindCandidates(CancellationToken.None)
+                .Select(d =>
+                {
+                    var known = KnownDevices.GetValueOrDefault(d.ProductID);
+                    string name = known?.Name ?? SafeName(d);
+                    string transport = known?.Wireless == true ? "HyperSpeed / USB" : "USB";
+                    return new DetectedMouse(CandidateIdOf(d), name, Vendor, transport);
+                })
+                .ToArray();
+        }
+        catch { return []; }
+    }
+
     public static bool HasCandidateHardware()
     {
         try { return FindCandidates(CancellationToken.None).Count > 0; }
         catch { return false; }
     }
 
-    public Task<LogitechReading> ConnectAsync(CancellationToken token = default)
+    public Task<LogitechReading> ConnectAsync(CancellationToken token = default) =>
+        ConnectAsync(candidateId: null, token);
+
+    public Task<LogitechReading> ConnectAsync(string? candidateId, CancellationToken token = default)
     {
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             Disconnect();
-            current = new();
+            current = new() { CandidateId = candidateId };
             return ExecuteAsync(current, dpi: null, pollingHz: null, token);
         }
     }
@@ -119,6 +171,8 @@ internal sealed class RazerMouse : IDisposable
                     return Operate(connection, connection.Device, connection.Spec, dpi, pollingHz, token);
 
                 var candidates = FindCandidates(token);
+                if (!string.IsNullOrEmpty(connection.CandidateId))
+                    candidates = candidates.Where(d => CandidateIdOf(d) == connection.CandidateId).ToList();
                 if (candidates.Count == 0)
                     throw new IOException("No compatible Razer mouse found. Check the USB cable or HyperSpeed dongle.");
 
@@ -150,6 +204,7 @@ internal sealed class RazerMouse : IDisposable
                                 {
                                     token.ThrowIfCancellationRequested();
                                     connection.Device = candidate;
+                                    connection.CandidateId = CandidateIdOf(candidate);
                                     connection.Spec = spec;
                                     connection.Serial = protocol.Serial;
                                 }
@@ -204,6 +259,9 @@ internal sealed class RazerMouse : IDisposable
             report => stream.SetFeature(report),
             report => stream.GetFeature(report),
             delayMs => Thread.Sleep(delayMs));
+
+    private static string CandidateIdOf(HidDevice d) =>
+        $"razer:{d.ProductID:X4}:{ControllerReports.Id("razer", d.DevicePath)[..8]}";
 
     private static string SafeName(HidDevice device)
     {

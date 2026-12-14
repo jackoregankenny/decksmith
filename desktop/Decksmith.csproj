@@ -24,6 +24,7 @@
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
     <Content Include="../LICENSE;../THIRD-PARTY.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../docs/status.md" Link="docs/status.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../devices/*.json" Link="devices/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../examples/*.ps1" Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
