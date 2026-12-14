@@ -77,7 +77,8 @@ Decksmith reads local JSON. Your script runs separately, and the key shows **Sta
 | [MIDI](docs/guide.md#midi-notes-and-faders) | Notes and control changes, including volume, brightness and color temperature from a fader |
 | [Elgato Key Light, Air and Mini](docs/lights.md) | Power, brightness, color temperature and live readings over the local network |
 | [Mouse controls](docs/mouse.md) | Side buttons, middle click, scroll and wheel tilt with optional per-app mappings. Windows still receives the input. |
-| [Logitech HID++ 2.0 mice](docs/logitech.md) | Live battery + history sparkline, arbitrary DPI, onboard profile switching, stored button maps, and CRC-16 verified onboard DPI/polling editing (verified on G502 X PLUS) |
+| [Logitech HID++ 2.0 mice](docs/logitech.md) | Replaces G HUB & Options+: live battery + history sparkline, arbitrary DPI, onboard profile switching/editing, MX SmartShift, Hi-Res scroll, thumb wheel, and Easy-Switch (verified on G502 X PLUS) |
+| [Razer mice](docs/razer.md) | Replaces Synapse over user-mode HID: wireless battery + history, live DPI up to 35,000, and polling rates up to 8,000 Hz across 24+ models (protocol-tested; no kernel drivers) |
 | [Foot pedals](docs/guide.md#map-a-pedal-or-button) | Elgato Stream Deck Pedal `0FD9:0086` and keyboard-style USB pedals |
 | [Keyboards and macropads](docs/guide.md#set-up-three-keys-and-a-dial) | Separate keyboards, media buttons and encoders that send distinct key events |
 | [Game controllers](docs/guide.md#learn-a-physical-control) | XInput buttons and triggers, plus standard HID joystick and gamepad buttons |

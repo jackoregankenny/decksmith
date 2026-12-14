@@ -13,6 +13,21 @@ export type MouseProfileInfo = {
   buttons: string[];
   shiftButtons: string[];
 };
+export type WheelSettingsInfo = {
+  hasSmartShift: boolean;
+  smartShiftMode: string | null;
+  smartShiftThreshold: number | null;
+  supportsTorque: boolean;
+  torque: number | null;
+  hasInvertScroll: boolean;
+  scrollInverted: boolean | null;
+  hasThumbInvert: boolean;
+  thumbInverted: boolean | null;
+};
+export type EasySwitchInfo = {
+  hostCount: number;
+  currentHost: number;
+};
 export type MouseDetails = {
   transport: string;
   firmware: string | null;
@@ -30,6 +45,11 @@ export type MouseDetails = {
   canEditOnboard: boolean;
   profiles: MouseProfileInfo[];
   features: string[];
+  vendor?: string;
+  canSetPollingRate?: boolean;
+  wheel?: WheelSettingsInfo | null;
+  easySwitch?: EasySwitchInfo | null;
+  extraControls?: string[] | null;
 };
 export type BluetoothBatteryInfo = {
   name: string;

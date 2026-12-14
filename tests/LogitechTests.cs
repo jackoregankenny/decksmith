@@ -214,8 +214,106 @@ public sealed class LogitechTests
         var mouse = new Mouse();
         Assert.Throws<OperationCanceledException>(() => mouse.Query(800, token: new CancellationToken(true)));
         Assert.Throws<ArgumentOutOfRangeException>(() => mouse.Query(50));
-        Assert.Throws<ArgumentOutOfRangeException>(() => mouse.Query(30000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => mouse.Query(40000));
         Assert.Equal(0, mouse.Requests);
+    }
+
+    [Fact]
+    public void VoltageBatteryCurveMapsStandardLiIonRange()
+    {
+        Assert.Equal(100, LogitechProtocol.VoltageToPercent(4200));
+        Assert.Equal(50, LogitechProtocol.VoltageToPercent(3811));
+        Assert.Equal(0, LogitechProtocol.VoltageToPercent(3400));
+    }
+
+    [Fact]
+    public void OptionsPlusSmartShiftScrollAndEasySwitchWorkEndToEnd()
+    {
+        byte wheelMode = 2; // Ratchet
+        byte threshold = 15;
+        byte hiresMode = 0; // Not inverted
+        byte thumbFlags = 0;
+        byte activeHost = 0; // Host 1
+        byte extRateIdx = 4; // 2000 Hz
+        var replies = new Queue<byte[]>();
+
+        void Send(byte[] pkt)
+        {
+            var r = new byte[20];
+            Array.Copy(pkt, r, 4);
+            switch (pkt[2], pkt[3] >> 4)
+            {
+                case (0, 0):
+                    r[4] = ((pkt[4] << 8) | pkt[5]) switch
+                    {
+                        0x0003 => 1,
+                        0x0005 => 2,
+                        0x1001 => 3,
+                        0x2201 => 4,
+                        0x2111 => 5,
+                        0x2121 => 6,
+                        0x2150 => 7,
+                        0x1814 => 8,
+                        0x8061 => 9,
+                        0x1b04 => 10,
+                        _ => 0
+                    };
+                    break;
+                case (1, 0): r[4] = 1; r[8] = 7; break; // 1 entity, Unit=7
+                case (1, 1): r[4] = 0; r[5] = (byte)'M'; r[6] = (byte)'X'; r[7] = (byte)'M'; r[8] = 1; r[9] = 2; break;
+                case (2, 0): r[4] = 12; break;
+                case (2, 1): Encoding.UTF8.GetBytes("MX Master 3S").CopyTo(r, 4); break;
+                case (2, 2): r[4] = 3; break; // Mouse
+                case (3, 0): r[4] = 0x0f; r[5] = 0x52; r[6] = 0x00; break; // 3922 mV = 70%
+                case (4, 1): new byte[] { 0, 0, 200, 0xe0, 50, 0x1f, 0x40 }.CopyTo(r, 4); break; // 200..8000 step 50
+                case (4, 2): r[5] = 0x03; r[6] = 0xe8; break; // 1000 DPI
+                case (5, 0): r[4] = 1; r[5] = 15; r[6] = 50; break; // SmartShift Enhanced caps (torque supported)
+                case (5, 1): r[4] = wheelMode; r[5] = threshold; r[6] = 50; break;
+                case (5, 2): wheelMode = pkt[4]; threshold = pkt[5]; break;
+                case (6, 0): r[4] = 8; r[5] = 0x04; break; // HiRes wheel hasInvert
+                case (6, 1): r[4] = hiresMode; break;
+                case (6, 2): hiresMode = pkt[4]; break;
+                case (7, 0): r[6] = 0x02; break; // Thumb wheel hasInvert
+                case (7, 1): r[4] = 0; r[5] = thumbFlags; break;
+                case (7, 2): thumbFlags = pkt[5]; break;
+                case (8, 0): r[4] = 3; r[5] = activeHost; break; // 3 Easy-Switch hosts
+                case (9, 0): r[4] = 0x7f; break; // 125..8000 Hz
+                case (9, 2): r[4] = extRateIdx; break;
+                case (9, 3): extRateIdx = pkt[4]; break;
+                case (10, 0): r[4] = 2; break;
+                case (10, 1):
+                    ushort cid = pkt[4] == 0 ? (ushort)0x00c3 : (ushort)0x00c4;
+                    r[4] = (byte)(cid >> 8); r[5] = (byte)cid;
+                    break;
+            }
+            replies.Enqueue(r);
+        }
+
+        var proto = new LogitechProtocol(1, Send, (buf, _) => { var b = replies.Dequeue(); b.CopyTo(buf, 0); return b.Length; });
+        var initial = proto.Inspect(0, "Bolt Receiver", CancellationToken.None);
+        Assert.Equal("MX Master 3S", initial.Name);
+        Assert.Equal(70, initial.Battery);
+        Assert.Equal(2000, initial.Details?.ReportRateHz);
+        Assert.True(initial.Details?.CanSetPollingRate);
+        Assert.Equal("Ratchet", initial.Details?.Wheel?.SmartShiftMode);
+        Assert.False(initial.Details?.Wheel?.ScrollInverted);
+        Assert.False(initial.Details?.Wheel?.ThumbInverted);
+        Assert.Equal(3, initial.Details?.EasySwitch?.HostCount);
+        Assert.Equal(1, initial.Details?.EasySwitch?.CurrentHost);
+        Assert.Contains("B1: Gesture / Thumb", initial.Details?.ExtraControls ?? []);
+
+        var afterSs = proto.SetSmartShift(7, new("Free-spin", 255, 60), "Bolt Receiver", CancellationToken.None);
+        Assert.Equal("Free-spin", afterSs.Details?.Wheel?.SmartShiftMode);
+        Assert.Equal(255, afterSs.Details?.Wheel?.SmartShiftThreshold);
+
+        var afterInv = proto.SetScrollInvert(7, true, "Bolt Receiver", CancellationToken.None);
+        Assert.True(afterInv.Details?.Wheel?.ScrollInverted);
+
+        var afterThumb = proto.SetThumbInvert(7, true, "Bolt Receiver", CancellationToken.None);
+        Assert.True(afterThumb.Details?.Wheel?.ThumbInverted);
+
+        var afterRate = proto.SetLivePollingRate(7, 4000, "Bolt Receiver", CancellationToken.None);
+        Assert.Equal(4000, afterRate.Details?.ReportRateHz);
     }
 
     [Fact]

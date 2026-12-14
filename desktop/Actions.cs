@@ -114,7 +114,7 @@ public static class WindowsActions
             case "media": return Media.ContainsKey(v);
             case "light": return KeyLights.Valid(v);
             case "dpi": return v.Length is >= 3 and <= 5 && v[0] != '0' && v.All(char.IsAsciiDigit)
-                && int.TryParse(v, out var dpi) && dpi is >= 100 and <= 25600;
+                && int.TryParse(v, out var dpi) && dpi is >= 100 and <= 35000;
             case "app": return Apps.ContainsKey(v) || v == "Lock PC";
             case "local": return targets?.Find(v) != null;
             case "volume": return int.TryParse(v, out var level) && level is >= 0 and <= 100;

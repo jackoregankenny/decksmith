@@ -16,6 +16,21 @@ internal sealed record MouseProfileInfo(
     string[] Buttons,
     string[] ShiftButtons);
 
+internal sealed record WheelSettingsInfo(
+    bool HasSmartShift,
+    string? SmartShiftMode,     // "Ratchet" or "Free-spin"
+    int? SmartShiftThreshold,   // 1..254, or 255 = off
+    bool SupportsTorque,
+    int? Torque,
+    bool HasInvertScroll,
+    bool? ScrollInverted,
+    bool HasThumbInvert,
+    bool? ThumbInverted);
+
+internal sealed record EasySwitchInfo(
+    int HostCount,
+    int CurrentHost); // 1-based
+
 internal sealed record MouseDetails(
     string Transport,
     string? Firmware,
@@ -32,7 +47,12 @@ internal sealed record MouseDetails(
     int? ActiveProfile,
     bool CanEditOnboard,
     MouseProfileInfo[] Profiles,
-    string[] Features);
+    string[] Features,
+    string Vendor = "Logitech",
+    bool CanSetPollingRate = false,
+    WheelSettingsInfo? Wheel = null,
+    EasySwitchInfo? EasySwitch = null,
+    string[]? ExtraControls = null);
 
 internal sealed record LogitechReading(
     int? Battery,
@@ -48,6 +68,11 @@ internal sealed record OnboardProfileUpdate(
     int DefaultIndex,
     int ShiftIndex,
     int ReportRateHz);
+
+internal sealed record SmartShiftUpdate(
+    string Mode, // "Ratchet" or "Free-spin"
+    int Threshold, // 1..255 (255 = off)
+    int? Torque = null);
 
 // No discovery on construction. Each operation borrows a shared HID handle briefly.
 internal sealed class LogitechMouse : IDisposable
@@ -70,6 +95,12 @@ internal sealed class LogitechMouse : IDisposable
     public bool Connected { get { lock (sync) return current?.Device != null; } }
     public string? DeviceKey { get { lock (sync) return current?.Unit is uint u and > 0 ? $"logi-{u:X8}" : null; } }
 
+    public static bool HasCandidateHardware()
+    {
+        try { return FindCandidates(CancellationToken.None).Count > 0; }
+        catch { return false; }
+    }
+
     public Task<LogitechReading> ConnectAsync(CancellationToken token = default)
     {
         lock (sync)
@@ -77,35 +108,55 @@ internal sealed class LogitechMouse : IDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             Disconnect();
             current = new();
-            return ExecuteAsync(current, fullInspect: true, dpi: null, switchProfile: null, update: null, backupDir: null, token);
+            return ExecuteAsync(current, fullInspect: true, dpi: null, pollingRate: null, switchProfile: null,
+                update: null, backupDir: null, smartShift: null, scrollInvert: null, thumbInvert: null, hostIndex: null, token);
         }
     }
 
     public Task<LogitechReading> ReadAsync(CancellationToken token = default) =>
-        Run(fullInspect: false, dpi: null, switchProfile: null, update: null, backupDir: null, token);
+        Run(fullInspect: false, token: token);
 
     public Task<LogitechReading> SetDpiAsync(int dpi, CancellationToken token = default) =>
-        Run(fullInspect: false, dpi: dpi, switchProfile: null, update: null, backupDir: null, token);
+        Run(fullInspect: false, dpi: dpi, token: token);
+
+    public Task<LogitechReading> SetPollingRateAsync(int hz, CancellationToken token = default) =>
+        Run(fullInspect: true, pollingRate: hz, token: token);
 
     public Task<LogitechReading> SwitchProfileAsync(int profileIndex, CancellationToken token = default) =>
-        Run(fullInspect: true, dpi: null, switchProfile: profileIndex, update: null, backupDir: null, token);
+        Run(fullInspect: true, switchProfile: profileIndex, token: token);
 
     public Task<LogitechReading> SaveOnboardProfileAsync(OnboardProfileUpdate update, string? backupDir, CancellationToken token = default) =>
-        Run(fullInspect: true, dpi: null, switchProfile: null, update: update, backupDir: backupDir, token);
+        Run(fullInspect: true, update: update, backupDir: backupDir, token: token);
 
-    private Task<LogitechReading> Run(bool fullInspect, int? dpi, int? switchProfile,
-        OnboardProfileUpdate? update, string? backupDir, CancellationToken token)
+    public Task<LogitechReading> SetSmartShiftAsync(SmartShiftUpdate update, CancellationToken token = default) =>
+        Run(fullInspect: true, smartShift: update, token: token);
+
+    public Task<LogitechReading> SetScrollInvertAsync(bool inverted, CancellationToken token = default) =>
+        Run(fullInspect: true, scrollInvert: inverted, token: token);
+
+    public Task<LogitechReading> SetThumbInvertAsync(bool inverted, CancellationToken token = default) =>
+        Run(fullInspect: true, thumbInvert: inverted, token: token);
+
+    public Task<LogitechReading> SwitchHostAsync(int hostIndex, CancellationToken token = default) =>
+        Run(fullInspect: true, hostIndex: hostIndex, token: token);
+
+    private Task<LogitechReading> Run(bool fullInspect = false, int? dpi = null, int? pollingRate = null,
+        int? switchProfile = null, OnboardProfileUpdate? update = null, string? backupDir = null,
+        SmartShiftUpdate? smartShift = null, bool? scrollInvert = null, bool? thumbInvert = null,
+        int? hostIndex = null, CancellationToken token = default)
     {
         lock (sync)
         {
             if (current?.Device == null)
-                throw new InvalidOperationException("Connect your Logitech mouse in Devices first.");
-            return ExecuteAsync(current, fullInspect, dpi, switchProfile, update, backupDir, token);
+                throw new InvalidOperationException("Connect your mouse first.");
+            return ExecuteAsync(current, fullInspect, dpi, pollingRate, switchProfile, update, backupDir,
+                smartShift, scrollInvert, thumbInvert, hostIndex, token);
         }
     }
 
     private async Task<LogitechReading> ExecuteAsync(Connection connection, bool fullInspect, int? dpi,
-        int? switchProfile, OnboardProfileUpdate? update, string? backupDir, CancellationToken caller)
+        int? pollingRate, int? switchProfile, OnboardProfileUpdate? update, string? backupDir,
+        SmartShiftUpdate? smartShift, bool? scrollInvert, bool? thumbInvert, int? hostIndex, CancellationToken caller)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(connection.Stop.Token, caller);
         var token = linked.Token;
@@ -116,7 +167,8 @@ internal sealed class LogitechMouse : IDisposable
             {
                 if (connection.Device != null)
                     return OperateOnDevice(connection, connection.Device, connection.Slot, connection.Transport,
-                        fullInspect, dpi, switchProfile, update, backupDir, token);
+                        fullInspect, dpi, pollingRate, switchProfile, update, backupDir,
+                        smartShift, scrollInvert, thumbInvert, hostIndex, token);
 
                 var candidates = FindCandidates(token);
                 if (candidates.Count == 0)
@@ -182,7 +234,9 @@ internal sealed class LogitechMouse : IDisposable
     }
 
     private LogitechReading OperateOnDevice(Connection connection, HidDevice device, byte slot, string transport,
-        bool fullInspect, int? dpi, int? switchProfile, OnboardProfileUpdate? update, string? backupDir, CancellationToken token)
+        bool fullInspect, int? dpi, int? pollingRate, int? switchProfile, OnboardProfileUpdate? update,
+        string? backupDir, SmartShiftUpdate? smartShift, bool? scrollInvert, bool? thumbInvert,
+        int? hostIndex, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!device.TryOpen(out HidStream stream))
@@ -195,6 +249,26 @@ internal sealed class LogitechMouse : IDisposable
             if (switchProfile is int profileTarget)
             {
                 reading = protocol.SwitchOnboardProfile(connection.Unit, profileTarget, transport, token);
+            }
+            else if (pollingRate is int hzTarget)
+            {
+                reading = protocol.SetLivePollingRate(connection.Unit, hzTarget, transport, token);
+            }
+            else if (smartShift != null)
+            {
+                reading = protocol.SetSmartShift(connection.Unit, smartShift, transport, token);
+            }
+            else if (scrollInvert is bool invScroll)
+            {
+                reading = protocol.SetScrollInvert(connection.Unit, invScroll, transport, token);
+            }
+            else if (thumbInvert is bool invThumb)
+            {
+                reading = protocol.SetThumbInvert(connection.Unit, invThumb, transport, token);
+            }
+            else if (hostIndex is int targetHost)
+            {
+                reading = protocol.SwitchHost(connection.Unit, targetHost, transport, token);
             }
             else if (update != null)
             {
@@ -272,10 +346,11 @@ internal sealed class LogitechMouse : IDisposable
 
     private static int Priority(int productId) => productId switch
     {
-        0xc547 or 0xc095 or 0xc098 or 0xc099 => 0,
-        _ when (productId & 0xff00) == 0xc000 => 1,
-        _ when (productId & 0xff00) == 0xc500 => 2,
-        _ => 3
+        0xc095 or 0xc098 or 0xc099 => 0,
+        0xc547 => 1,
+        _ when (productId & 0xff00) == 0xc000 => 2,
+        _ when (productId & 0xff00) == 0xc500 => 3,
+        _ => 4
     };
 
     private static List<HidDevice> FindCandidates(CancellationToken token)
@@ -325,6 +400,15 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
     public static readonly int[] Presets = [400, 800, 1200, 1600, 2400, 3200];
     private static readonly int[] KnownWirelessModels = [0x4099, 0x409f];
     private static readonly int[] KnownWiredModels = [0xc095, 0xc098, 0xc099];
+    private static readonly int[] ExtendedRatesHz = [125, 250, 500, 1000, 2000, 4000, 8000];
+    // Standard Logitech Li-ion voltage-to-percentage table (Solaar / libratbag).
+    private static readonly (int Mv, int Pct)[] VoltageCurve =
+    [
+        (4186, 100), (4067, 90), (3989, 80), (3922, 70), (3859, 60),
+        (3811, 50), (3778, 40), (3751, 30), (3717, 20), (3671, 10),
+        (3646, 5), (3500, 0)
+    ];
+
     private int softwareId = Random.Shared.Next(15);
     public uint Unit { get; private set; }
 
@@ -343,8 +427,8 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
 
     public LogitechReading Query(uint expectedUnit, int? requestedDpi, CancellationToken token)
     {
-        if (requestedDpi is int value && value is < 100 or > 25600)
-            throw new ArgumentOutOfRangeException(nameof(requestedDpi), "Choose a DPI between 100 and 25,600.");
+        if (requestedDpi is int value && value is < 100 or > 35000)
+            throw new ArgumentOutOfRangeException(nameof(requestedDpi), "Choose a DPI between 100 and 35,000.");
 
         var (unit, name, _, _) = VerifyIdentity(expectedUnit, token);
         Unit = unit;
@@ -363,7 +447,6 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         {
             if (dpiList == null || !SupportsDpi(dpiList, target))
                 throw new InvalidOperationException($"This mouse does not support {target} DPI.");
-            // Re-verify the same physical mouse and feature index before mutating DPI.
             VerifyIdentity(Unit, token);
             if (Feature(0x2201, token) != dpiIndex)
                 throw new IOException("Mouse features changed. Reconnect the mouse.");
@@ -391,9 +474,15 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         var dpiSpec = dpiList != null ? ParseDpiSpec(dpiList) : default;
         bool canSet = dpiList != null && (dpiSpec.Min.HasValue || dpiSpec.List is { Length: > 0 });
 
-        var (reportRateHz, supportedRates) = ReadReportRate(token);
+        var (reportRateHz, supportedRates, isExtendedRate) = ReadReportRate(token);
         var features = ReadFeatureLabels(token);
         var onboard = ReadOnboardMemory(token);
+        var wheel = ReadWheelSettings(token);
+        var easySwitch = ReadEasySwitch(token);
+        string[]? extraControls = onboard.Profiles.Length == 0 ? ReadReprogControls(token) : null;
+
+        // Live polling rate changes work on extended-rate mice or when not locked by onboard mode.
+        bool canSetPolling = supportedRates.Length > 1 && (isExtendedRate || onboard.Mode != "Onboard memory");
 
         var details = new MouseDetails(
             transport,
@@ -407,13 +496,103 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             supportedRates,
             onboard.Mode,
             onboard.ProfileCount,
-            onboard.ButtonCount,
+            onboard.ButtonCount ?? extraControls?.Length,
             onboard.ActiveProfile,
             onboard.CanEdit,
             onboard.Profiles,
-            features);
+            features,
+            Vendor: "Logitech",
+            CanSetPollingRate: canSetPolling,
+            Wheel: wheel,
+            EasySwitch: easySwitch,
+            ExtraControls: extraControls);
 
         return new(battery, dpi, canSet, name, charging, details);
+    }
+
+    public LogitechReading SetLivePollingRate(uint expectedUnit, int hz, string transport, CancellationToken token)
+    {
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+
+        var extIndex = Feature(0x8061, token);
+        if (extIndex != 0)
+        {
+            int rateIdx = Array.IndexOf(ExtendedRatesHz, hz);
+            if (rateIdx < 0) throw new ArgumentOutOfRangeException(nameof(hz), $"Unsupported polling rate {hz} Hz.");
+            Request(extIndex, 3, token, (byte)rateIdx);
+            return Inspect(Unit, transport, token);
+        }
+
+        var rrIndex = Feature(0x8060, token);
+        if (rrIndex == 0) throw new InvalidOperationException("This mouse does not support polling rate changes.");
+        if (hz is not (125 or 250 or 500 or 1000))
+            throw new ArgumentOutOfRangeException(nameof(hz), "Choose 125, 250, 500 or 1000 Hz.");
+        byte ms = (byte)(1000 / hz);
+        Request(rrIndex, 2, token, ms);
+        return Inspect(Unit, transport, token);
+    }
+
+    public LogitechReading SetSmartShift(uint expectedUnit, SmartShiftUpdate update, string transport, CancellationToken token)
+    {
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+        byte modeByte = update.Mode == "Free-spin" ? (byte)1 : (byte)2;
+        byte threshold = (byte)Math.Clamp(update.Threshold, 1, 255);
+
+        var enhIndex = Feature(0x2111, token);
+        if (enhIndex != 0)
+        {
+            byte torque = update.Torque is int t ? (byte)Math.Clamp(t, 1, 100) : (byte)0;
+            Request(enhIndex, 2, token, modeByte, threshold, torque);
+            return Inspect(Unit, transport, token);
+        }
+
+        var ssIndex = Feature(0x2110, token);
+        if (ssIndex == 0) throw new InvalidOperationException("This mouse does not support SmartShift.");
+        Request(ssIndex, 1, token, modeByte, threshold, 0);
+        return Inspect(Unit, transport, token);
+    }
+
+    public LogitechReading SetScrollInvert(uint expectedUnit, bool inverted, string transport, CancellationToken token)
+    {
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+        var whIndex = Feature(0x2121, token);
+        if (whIndex == 0) throw new InvalidOperationException("This mouse does not support Hi-Res scroll inversion.");
+        var cur = Request(whIndex, 1, token)[0];
+        byte next = inverted ? (byte)(cur | 0x04) : (byte)(cur & ~0x04);
+        Request(whIndex, 2, token, next);
+        return Inspect(Unit, transport, token);
+    }
+
+    public LogitechReading SetThumbInvert(uint expectedUnit, bool inverted, string transport, CancellationToken token)
+    {
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+        var twIndex = Feature(0x2150, token);
+        if (twIndex == 0) throw new InvalidOperationException("This mouse does not have a configurable thumb wheel.");
+        var cur = Request(twIndex, 1, token);
+        byte mode = cur[0]; // preserve reporting mode (native vs diverted)
+        byte flags = inverted ? (byte)(cur[1] | 0x01) : (byte)(cur[1] & ~0x01);
+        Request(twIndex, 2, token, mode, flags);
+        return Inspect(Unit, transport, token);
+    }
+
+    public LogitechReading SwitchHost(uint expectedUnit, int hostIndex1Based, string transport, CancellationToken token)
+    {
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+        var hostFeat = Feature(0x1814, token);
+        if (hostFeat == 0) throw new InvalidOperationException("This mouse does not support Easy-Switch host switching.");
+        var info = Request(hostFeat, 0, token);
+        int count = info[0];
+        if (hostIndex1Based < 1 || hostIndex1Based > count)
+            throw new ArgumentOutOfRangeException(nameof(hostIndex1Based), $"Choose a host between 1 and {count}.");
+        // Switching to another host disconnects the mouse from this PC immediately; don't expect a reply.
+        try { RequestWithTimeout(hostFeat, 1, token, 250, (byte)(hostIndex1Based - 1)); }
+        catch (TimeoutException) { }
+        return new(null, null, false, null, null, null);
     }
 
     public LogitechReading SwitchOnboardProfile(uint expectedUnit, int profileIndex, string transport, CancellationToken token)
@@ -471,7 +650,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             if (!SupportsDpi(dpiList, stage))
                 throw new InvalidOperationException($"This mouse does not support {stage} DPI.");
 
-        var (_, supportedRates) = ReadReportRate(token);
+        var (_, supportedRates, _) = ReadReportRate(token);
         if (supportedRates.Length > 0 && !supportedRates.Contains(update.ReportRateHz))
             throw new InvalidOperationException($"This mouse does not support {update.ReportRateHz} Hz polling.");
         if (update.ReportRateHz is not (125 or 250 or 500 or 1000))
@@ -504,7 +683,6 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         if (!VerifyCrc16(verify) || !verify.AsSpan(0, 13).SequenceEqual(patched.AsSpan(0, 13)))
             throw new IOException("Mouse onboard memory readback did not match the written profile.");
 
-        // If we edited the active profile, re-select it so firmware reloads the updated DPI table & polling rate.
         int active = Word(Request(obIndex, 4, token), 0);
         if (active == update.Profile)
             Request(obIndex, 3, token, 0, (byte)update.Profile);
@@ -545,6 +723,108 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         sector.Length >= 4 &&
         Crc16Ccitt(sector[..^2]) == BinaryPrimitives.ReadUInt16BigEndian(sector[^2..]);
 
+    private WheelSettingsInfo? ReadWheelSettings(CancellationToken token)
+    {
+        bool hasSmartShift = false, supportsTorque = false, hasInvert = false, hasThumb = false;
+        string? mode = null;
+        int? threshold = null, torque = null;
+        bool? scrollInverted = null, thumbInverted = null;
+
+        var enhIndex = Feature(0x2111, token);
+        if (enhIndex != 0)
+        {
+            var caps = Request(enhIndex, 0, token);
+            var status = Request(enhIndex, 1, token);
+            hasSmartShift = true;
+            supportsTorque = (caps[0] & 0x01) != 0;
+            mode = status[0] == 1 ? "Free-spin" : "Ratchet";
+            threshold = status[1];
+            if (supportsTorque) torque = status[2];
+        }
+        else
+        {
+            var ssIndex = Feature(0x2110, token);
+            if (ssIndex != 0)
+            {
+                var status = Request(ssIndex, 0, token);
+                hasSmartShift = true;
+                mode = status[0] == 1 ? "Free-spin" : "Ratchet";
+                threshold = status[1];
+            }
+        }
+
+        var whIndex = Feature(0x2121, token);
+        if (whIndex != 0)
+        {
+            var caps = Request(whIndex, 0, token);
+            if ((caps[1] & 0x04) != 0)
+            {
+                hasInvert = true;
+                var cur = Request(whIndex, 1, token)[0];
+                scrollInverted = (cur & 0x04) != 0;
+            }
+        }
+
+        var twIndex = Feature(0x2150, token);
+        if (twIndex != 0)
+        {
+            var caps = Request(twIndex, 0, token);
+            if ((caps[2] & 0x02) != 0)
+            {
+                hasThumb = true;
+                var cur = Request(twIndex, 1, token);
+                thumbInverted = (cur[1] & 0x01) != 0;
+            }
+        }
+
+        return hasSmartShift || hasInvert || hasThumb
+            ? new(hasSmartShift, mode, threshold, supportsTorque, torque, hasInvert, scrollInverted, hasThumb, thumbInverted)
+            : null;
+    }
+
+    private EasySwitchInfo? ReadEasySwitch(CancellationToken token)
+    {
+        var hostFeat = Feature(0x1814, token);
+        if (hostFeat == 0) return null;
+        var info = Request(hostFeat, 0, token);
+        int count = info[0];
+        int current = info[1] + 1;
+        return count is >= 2 and <= 6 && current >= 1 && current <= count
+            ? new(count, current)
+            : null;
+    }
+
+    private string[]? ReadReprogControls(CancellationToken token)
+    {
+        var rcIndex = Feature(0x1b04, token);
+        if (rcIndex == 0) return null;
+        int count = Math.Min(16, (int)Request(rcIndex, 0, token)[0]);
+        if (count == 0) return null;
+        List<string> controls = [];
+        for (int i = 0; i < count; i++)
+        {
+            var info = Request(rcIndex, 1, token, (byte)i);
+            ushort cid = (ushort)Word(info, 0);
+            if (cid == 0) continue;
+            string name = cid switch
+            {
+                0x0050 => "Left click",
+                0x0051 => "Right click",
+                0x0052 => "Middle click",
+                0x0053 => "Back",
+                0x0056 => "Forward",
+                0x005b => "Tilt Left",
+                0x005d => "Tilt Right",
+                0x00c3 => "Gesture / Thumb",
+                0x00c4 => "SmartShift Toggle",
+                0x00fd => "DPI Cycle",
+                _ => $"Control 0x{cid:X4}"
+            };
+            controls.Add($"B{i + 1}: {name}");
+        }
+        return controls.Count > 0 ? controls.ToArray() : null;
+    }
+
     private byte[] ReadSector(byte obIndex, int sectorId, int sectorSize, CancellationToken token)
     {
         var buffer = new byte[sectorSize];
@@ -584,26 +864,32 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         return prof is >= 1 and <= 16 ? prof : null;
     }
 
-    internal int? ReadCurrentReportRateHz(CancellationToken token)
-    {
-        var rrIndex = Feature(0x8060, token);
-        if (rrIndex == 0) return null;
-        byte ms = Request(rrIndex, 1, token)[0];
-        return ms is >= 1 and <= 8 ? 1000 / ms : null;
-    }
+    internal int? ReadCurrentReportRateHz(CancellationToken token) => ReadReportRate(token).CurrentHz;
 
-    private (int? CurrentHz, int[] SupportedHz) ReadReportRate(CancellationToken token)
+    private (int? CurrentHz, int[] SupportedHz, bool IsExtended) ReadReportRate(CancellationToken token)
     {
+        var extIndex = Feature(0x8061, token);
+        if (extIndex != 0)
+        {
+            byte mask = Request(extIndex, 0, token)[0];
+            List<int> rates = [];
+            for (int i = 0; i < ExtendedRatesHz.Length; i++)
+                if ((mask & (1 << i)) != 0) rates.Add(ExtendedRatesHz[i]);
+            byte curIdx = Request(extIndex, 2, token)[0];
+            int? curHz = curIdx < ExtendedRatesHz.Length ? ExtendedRatesHz[curIdx] : null;
+            return (curHz, rates.ToArray(), true);
+        }
+
         var rrIndex = Feature(0x8060, token);
-        if (rrIndex == 0) return (null, []);
-        byte mask = Request(rrIndex, 0, token)[0];
-        List<int> rates = [];
+        if (rrIndex == 0) return (null, [], false);
+        byte rrMask = Request(rrIndex, 0, token)[0];
+        List<int> stdRates = [];
         for (int ms = 8; ms >= 1; ms--)
-            if ((mask & (1 << (ms - 1))) != 0 && 1000 % ms == 0)
-                rates.Add(1000 / ms);
+            if ((rrMask & (1 << (ms - 1))) != 0 && 1000 % ms == 0)
+                stdRates.Add(1000 / ms);
         byte curMs = Request(rrIndex, 1, token)[0];
-        int? curHz = curMs is >= 1 and <= 8 && 1000 % curMs == 0 ? 1000 / curMs : null;
-        return (curHz, rates.ToArray());
+        int? stdHz = curMs is >= 1 and <= 8 && 1000 % curMs == 0 ? 1000 / curMs : null;
+        return (stdHz, stdRates.ToArray(), false);
     }
 
     private (string? Mode, int? ProfileCount, int? ButtonCount, int? ActiveProfile, bool CanEdit, MouseProfileInfo[] Profiles)
@@ -716,7 +1002,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
                 _ => $"Special 0x{b[1]:X2}"
             };
         }
-        return $"Macro";
+        return "Macro";
     }
 
     private static string DecodeMouseButtons(ushort mask) => mask switch
@@ -801,7 +1087,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         for (int i = 0; i < Math.Min(16, entityCount); i++)
         {
             var info = Request(fwIndex, 1, token, (byte)i);
-            if ((info[0] & 0x0f) != 0) continue; // 0 = Application firmware
+            if ((info[0] & 0x0f) != 0) continue;
             string prefix = Encoding.ASCII.GetString(info, 1, 3).Trim('\0', ' ');
             if (prefix.Length == 0 || prefix.Any(char.IsControl)) prefix = "FW";
             return $"{prefix}{info[4]:X2}.{info[5]:X2}_B{info[6]:X2}{info[7]:X2}";
@@ -823,7 +1109,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         if (nameIndex != 0)
         {
             byte deviceType = Request(nameIndex, 2, token)[0];
-            if (deviceType is not (3 or 5)) // 3 = Mouse, 5 = Trackball
+            if (deviceType is not (3 or 5))
                 throw new IOException("The connected Logitech HID++ device is not a mouse.");
             return (unit, ReadDeviceName(nameIndex, token), fwIndex, entityCount);
         }
@@ -852,6 +1138,20 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         }
         string raw = Encoding.UTF8.GetString(bytes).TrimEnd('\0').Trim();
         return raw.Length > 0 && !raw.Any(char.IsControl) ? raw : null;
+    }
+
+    internal static int VoltageToPercent(int mv)
+    {
+        if (mv >= VoltageCurve[0].Mv) return 100;
+        if (mv <= VoltageCurve[^1].Mv) return 0;
+        for (int i = 0; i < VoltageCurve.Length - 1; i++)
+        {
+            var (hiMv, hiPct) = VoltageCurve[i];
+            var (loMv, loPct) = VoltageCurve[i + 1];
+            if (mv >= loMv)
+                return loPct + (int)Math.Round((double)(mv - loMv) / (hiMv - loMv) * (hiPct - loPct));
+        }
+        return 0;
     }
 
     private (int? Battery, bool? Charging, string? Level) ReadBattery(CancellationToken token)
@@ -893,6 +1193,19 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             return (percent, charging, null);
         }
 
+        var voltage = Feature(0x1001, token);
+        if (voltage != 0)
+        {
+            var status = Request(voltage, 0, token);
+            int mv = Word(status, 0);
+            if (mv is >= 2500 and <= 5000)
+            {
+                int pct = VoltageToPercent(mv);
+                bool charging = (status[2] & 0x80) != 0;
+                return (pct, charging, pct <= 10 ? "Critical" : pct <= 25 ? "Low" : "Good");
+            }
+        }
+
         return (null, null, null);
     }
 
@@ -921,7 +1234,6 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         return values.Count > 0 && values.All(v => v < 0xe000) ? (null, null, null, values.ToArray()) : default;
     }
 
-    // Sensor zero can advertise a discrete list or a minimum, encoded step and maximum.
     private static bool SupportsDpi(byte[] data, int target)
     {
         var (min, max, step, list) = ParseDpiSpec(data);

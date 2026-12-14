@@ -70,7 +70,17 @@ export function DpiAction({ value, set }: Picker) {
 }
 
 type Device = "light" | "mouse";
-type Operation = "connect" | "apply" | "disconnect" | "profile" | "saveProfile";
+type Operation =
+  | "connect"
+  | "apply"
+  | "disconnect"
+  | "profile"
+  | "saveProfile"
+  | "polling"
+  | "smartShift"
+  | "scrollInvert"
+  | "thumbInvert"
+  | "host";
 type Feedback = { pending?: boolean; error?: string };
 export function useAccessories(snapshot?: Snapshot) {
   const [values, update] = useState<Accessories>({});
@@ -360,7 +370,7 @@ export function DeviceTabs({
           </section>
           <section className="deviceBlock mouseBlock">
             <div className="row">
-              <Mouse /> {mouse?.name || "Logitech / HID++ mouse"}{" "}
+              <Mouse /> {mouse?.name || "Logitech & Razer mouse"}{" "}
               <div className="spacer" />
               {mouse && (
                 <button
@@ -613,10 +623,9 @@ export function DeviceTabs({
             ) : (
               <>
                 <small>
-                  Inspect battery, live DPI, polling rate, onboard profiles and
-                  button maps over USB, Lightspeed, Bolt or Unifying. To map
-                  mouse buttons to Decksmith actions, use Controllers under
-                  Inputs.
+                  Inspect battery, live DPI, polling rate, SmartShift, Easy-Switch
+                  and onboard profiles for Logitech (G HUB / Options+) and Razer
+                  (Synapse) mice without vendor bloatware.
                 </small>
                 <button
                   className="soft connectMouse"

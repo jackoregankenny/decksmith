@@ -5,7 +5,7 @@ namespace Decksmith;
 sealed partial class Editor
 {
     readonly KeyLights lights = new();
-    readonly LogitechMouse mouse = new();
+    readonly MouseManager mouse = new();
     readonly System.Windows.Forms.Timer accessoryWatch = new() { Interval = 15000 };
     BatteryHistory? batteryHistory;
     BatteryHistorySnapshot? mouseBatteryHistory;
@@ -102,6 +102,29 @@ sealed partial class Editor
                         throw new ArgumentException("Invalid profile number.");
                     Accept(await mouse.SwitchProfileAsync(profileIndex, token));
                     break;
+                case "polling" when device == "mouse":
+                    if (!int.TryParse(value, out int hz))
+                        throw new ArgumentException("Invalid polling rate.");
+                    Accept(await mouse.SetPollingRateAsync(hz, token));
+                    break;
+                case "smartShift" when device == "mouse":
+                    var ss = JsonSerializer.Deserialize<SmartShiftUpdate>(value, Json)
+                        ?? throw new ArgumentException("Invalid SmartShift update.");
+                    Accept(await mouse.SetSmartShiftAsync(ss, token));
+                    break;
+                case "scrollInvert" when device == "mouse":
+                    Accept(await mouse.SetScrollInvertAsync(value == "true", token));
+                    break;
+                case "thumbInvert" when device == "mouse":
+                    Accept(await mouse.SetThumbInvertAsync(value == "true", token));
+                    break;
+                case "host" when device == "mouse":
+                    if (!int.TryParse(value, out int hostIdx))
+                        throw new ArgumentException("Invalid host slot.");
+                    await mouse.SwitchHostAsync(hostIdx, token);
+                    reading = null;
+                    mouseBatteryHistory = null;
+                    break;
                 case "saveProfile" when device == "mouse":
                     var update = JsonSerializer.Deserialize<OnboardProfileUpdate>(value, Json)
                         ?? throw new ArgumentException("Invalid profile update.");
@@ -140,7 +163,7 @@ sealed partial class Editor
                 accessoryWatch.Enabled = lights.State != null || mouse.Connected;
                 Send(new { type = "accessories", device, light = lights.State, mouse = reading,
                     batteryHistory = mouseBatteryHistory, bluetooth,
-                    completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile", error });
+                    completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host", error });
             }
         }
     }

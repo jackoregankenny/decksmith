@@ -67,9 +67,9 @@ test("only supported accessory values survive validation, no actions or readings
     "http://192.168.1.5",
   ])
     assert(!validStep({ kind: "light", value }, []));
-  for (const value of ["0800", "50", "30000", "800 ", "800.0"])
+  for (const value of ["0800", "50", "40000", "800 ", "800.0"])
     assert(!validStep({ kind: "dpi", value }, []));
-  for (const value of ["400", "1050", "3200", "25600"])
+  for (const value of ["400", "1050", "3200", "25600", "35000"])
     assert(validStep({ kind: "dpi", value }, []));
   const config = starter();
   config.pages[0].keys[0] = {

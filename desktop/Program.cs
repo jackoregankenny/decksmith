@@ -307,7 +307,7 @@ sealed partial class Editor : Form
             {
                 case "accessory":
                     var operation = TextOf("operation");
-                    if (operation is not ("connect" or "disconnect" or "apply" or "profile" or "saveProfile"))
+                    if (operation is not ("connect" or "disconnect" or "apply" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host"))
                         throw new ArgumentException("Unknown device request.");
                     await AccessoryCommand(TextOf("device"), operation, TextOf("value")); return;
                 case "discover": Send(new { type = "controllers", items = controllers.Scan() }); return;

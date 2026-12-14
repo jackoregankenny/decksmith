@@ -427,7 +427,7 @@ export function MouseWorkspace({
               onClick={() => request("mouse", "connect")}
             >
               <Plug size={15} />
-              {feedback.mouse.pending ? "Connecting…" : "Connect Logitech mouse"}
+              {feedback.mouse.pending ? "Connecting…" : "Connect mouse"}
             </button>
           )}
         </nav>
@@ -450,10 +450,13 @@ export function MouseWorkspace({
               <div className="wsEmptyCopy">
                 <h2>Control your mouse without vendor bloatware</h2>
                 <p>
-                  Connect any Logitech HID++ 2.0 mouse (G502 X, G Pro, MX
-                  Master, Ergo, Lightspeed, Bolt or Unifying) to inspect live
-                  battery, set any supported DPI, switch onboard profiles, and
-                  edit stored DPI stages directly in mouse memory.
+                  Replaces <strong>Logitech G HUB</strong>,{" "}
+                  <strong>Logitech Options+</strong>, and{" "}
+                  <strong>Razer Synapse</strong> in one tiny user-mode app.
+                  Inspect live battery &amp; drain graphs, set any supported
+                  DPI, adjust polling rate (up to 8000 Hz), toggle MX
+                  SmartShift &amp; Easy-Switch, and edit onboard profiles—with
+                  zero kernel drivers.
                 </p>
                 <div className="row wrapRow">
                   <button
@@ -463,8 +466,8 @@ export function MouseWorkspace({
                   >
                     <Mouse size={16} />
                     {feedback.mouse.pending
-                      ? "Scanning USB & receivers…"
-                      : "Connect Logitech mouse"}
+                      ? "Scanning Logitech & Razer…"
+                      : "Connect Logitech or Razer mouse"}
                   </button>
                   <button className="soft" onClick={openControllers}>
                     <Grid2X2 size={16} />
@@ -674,6 +677,33 @@ export function MouseWorkspace({
                     This mouse did not report an adjustable DPI range.
                   </small>
                 )}
+                {details?.canSetPollingRate &&
+                  details.supportedReportRates.length > 1 && (
+                    <div className="row wrapRow">
+                      <small className="wsHint">Live polling rate:</small>
+                      <div className="pillRow">
+                        {details.supportedReportRates.map((hz) => (
+                          <button
+                            key={hz}
+                            type="button"
+                            className={
+                              "profilePill" +
+                              (details.reportRateHz === hz ? " active" : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending ||
+                              details.reportRateHz === hz
+                            }
+                            onClick={() =>
+                              request("mouse", "polling", String(hz))
+                            }
+                          >
+                            {hz} Hz
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
               </section>
 
               {/* Onboard Profiles & Stored Button Map Card */}
@@ -749,6 +779,159 @@ export function MouseWorkspace({
                       </div>
                     </>
                   )}
+                </section>
+              )}
+
+              {/* Options+ / MX Wheel & Easy-Switch Controls (shown only when hardware exposes them) */}
+              {(details?.wheel || details?.easySwitch) && (
+                <section className="wsCard">
+                  <div className="wsCardHead">
+                    <h3>
+                      <SlidersHorizontal size={15} /> Wheel &amp; host controls
+                    </h3>
+                    <small className="wsHint">Live hardware settings</small>
+                  </div>
+                  {details.wheel?.hasSmartShift && (
+                    <div className="row wrapRow">
+                      <div className="mode row">
+                        <button
+                          aria-pressed={
+                            details.wheel.smartShiftMode === "Ratchet"
+                          }
+                          disabled={feedback.mouse.pending}
+                          onClick={() =>
+                            request(
+                              "mouse",
+                              "smartShift",
+                              JSON.stringify({
+                                mode: "Ratchet",
+                                threshold:
+                                  details.wheel?.smartShiftThreshold ?? 15,
+                                torque: details.wheel?.torque,
+                              }),
+                            )
+                          }
+                        >
+                          Ratchet
+                        </button>
+                        <button
+                          aria-pressed={
+                            details.wheel.smartShiftMode === "Free-spin"
+                          }
+                          disabled={feedback.mouse.pending}
+                          onClick={() =>
+                            request(
+                              "mouse",
+                              "smartShift",
+                              JSON.stringify({
+                                mode: "Free-spin",
+                                threshold:
+                                  details.wheel?.smartShiftThreshold ?? 15,
+                                torque: details.wheel?.torque,
+                              }),
+                            )
+                          }
+                        >
+                          Free-spin
+                        </button>
+                      </div>
+                      <small className="wsHint">
+                        SmartShift:{" "}
+                        {details.wheel.smartShiftThreshold === 255
+                          ? "Manual"
+                          : `Auto (${details.wheel.smartShiftThreshold})`}
+                      </small>
+                    </div>
+                  )}
+                  <div className="pillRow">
+                    {details.wheel?.hasInvertScroll && (
+                      <button
+                        type="button"
+                        className={
+                          "profilePill" +
+                          (details.wheel.scrollInverted ? " active" : "")
+                        }
+                        disabled={feedback.mouse.pending}
+                        onClick={() =>
+                          request(
+                            "mouse",
+                            "scrollInvert",
+                            String(!details.wheel?.scrollInverted),
+                          )
+                        }
+                      >
+                        Scroll:{" "}
+                        {details.wheel.scrollInverted ? "Inverted" : "Standard"}
+                      </button>
+                    )}
+                    {details.wheel?.hasThumbInvert && (
+                      <button
+                        type="button"
+                        className={
+                          "profilePill" +
+                          (details.wheel.thumbInverted ? " active" : "")
+                        }
+                        disabled={feedback.mouse.pending}
+                        onClick={() =>
+                          request(
+                            "mouse",
+                            "thumbInvert",
+                            String(!details.wheel?.thumbInverted),
+                          )
+                        }
+                      >
+                        Thumb wheel:{" "}
+                        {details.wheel.thumbInverted ? "Inverted" : "Standard"}
+                      </button>
+                    )}
+                    {details.easySwitch &&
+                      Array.from(
+                        { length: details.easySwitch.hostCount },
+                        (_, i) => i + 1,
+                      ).map((host) => (
+                        <button
+                          key={host}
+                          type="button"
+                          className={
+                            "profilePill" +
+                            (details.easySwitch?.currentHost === host
+                              ? " active"
+                              : "")
+                          }
+                          disabled={
+                            feedback.mouse.pending ||
+                            details.easySwitch?.currentHost === host
+                          }
+                          onClick={() => request("mouse", "host", String(host))}
+                        >
+                          Host {host}
+                        </button>
+                      ))}
+                  </div>
+                </section>
+              )}
+
+              {details?.extraControls && details.extraControls.length > 0 && (
+                <section className="wsCard">
+                  <div className="wsCardHead">
+                    <h3>
+                      <Layers size={15} /> Hardware controls (Options+)
+                    </h3>
+                    <small className="wsHint">
+                      {details.extraControls.length} detected
+                    </small>
+                  </div>
+                  <div className="buttonMapGrid">
+                    {details.extraControls.map((entry) => {
+                      const [id, ...rest] = entry.split(": ");
+                      return (
+                        <div key={entry} className="buttonMapItem">
+                          <span className="btnBadge">{id}</span>
+                          <span>{rest.join(": ")}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </section>
               )}
             </div>

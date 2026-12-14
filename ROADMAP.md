@@ -15,10 +15,14 @@ Decksmith’s goal is simple: **one fast, tiny, open-source desk controller so y
 ## Shipped today
 
 - **Elgato Stream Deck MK.2 & Stream Deck Pedal**: 15 live LCD keys, drag/reorder, 20 pages, per-app automatic pages, multi-step macros, local JSON status keys, and hardware-free simulator.
-- **Logitech HID++ 2.0 mice** (verified on **G502 X PLUS**; self-describing discovery for G / MX / Ergo over USB, Lightspeed, Bolt, and Unifying):
-  - Live battery %, charging & external power status, plus lightweight local **battery history sparkline & drain/charge rate estimate**.
-  - Dynamic hardware capability discovery (`0x0001`), firmware version, sensor DPI range/steps (`0x2201`), and live arbitrary DPI switching (works in both onboard and host mode).
-  - Onboard memory inspector (`0x8100`): profile slots, active profile switching, decoded Normal & G-Shift button maps, and CRC-16 verified onboard DPI stage + polling rate editing with automatic local sector backups.
+- **Logitech HID++ 2.0 mice (G HUB + Options+ replacement)** (verified on **G502 X PLUS**; self-describing discovery for G / Pro / MX / Ergo over USB, Lightspeed, Bolt, and Unifying):
+  - Live battery % (`0x1004` / `0x1000` / `0x1001` voltage curve), charging & external power status, plus lightweight local **battery history sparkline & drain/charge rate estimate**.
+  - Dynamic hardware capability discovery (`0x0001`), firmware version, sensor DPI range/steps (`0x2201`), extended polling rates (`0x8060` / `0x8061` up to 8000 Hz), and live arbitrary DPI switching.
+  - **Options+ / MX controls**: SmartShift ratchet/free-spin wheel (`0x2110` / `0x2111`), Hi-Res scroll inversion (`0x2121`), thumb wheel inversion (`0x2150`), Easy-Switch multi-host switching (`0x1814`), and reprogrammable button discovery (`0x1B04`).
+  - **G HUB onboard memory (`0x8100`)**: profile slots, active profile switching, decoded Normal & G-Shift button maps, and CRC-16 verified onboard DPI stage + polling rate editing with automatic local sector backups.
+- **Razer HID mice (Synapse replacement)** *(user-mode OpenRazer 90-byte HID protocol; protocol-tested, awaiting community physical reports)*:
+  - 24+ built-in models (Viper V2/V3/Ultimate/Mini, DeathAdder V2/V3/Pro, Basilisk V3/Pro/Ultimate, Orochi V2, Naga V2 Pro, Cobra Pro) plus generic `0x1532` fallback.
+  - Wireless battery % + charging + history graph, live DPI up to 35,000, and live polling rates (125–8000 Hz) with zero kernel drivers.
 - **Elgato Key Light, Air & Mini**: local network power, brightness, color temperature, studio presets, and MIDI fader control.
 - **Generic desk inputs**: Raw Input mouse buttons/scroll/tilt, keyboards/macropads, MIDI notes/CC, foot pedals, XInput/HID gamepads, plus passive Windows PnP Bluetooth battery scanning.
 - **Adaptive workspaces**: dedicated **Deck**, **Mouse**, and **Lights** workspaces with live device indicators in the header.
@@ -28,10 +32,7 @@ Decksmith’s goal is simple: **one fast, tiny, open-source desk controller so y
 ## Next up (Near-term)
 
 - **Logitech HID++ `0x1b04` RAM-only button diversion**: bind extra Logitech buttons (Sniper, G-Shift, MX Master thumb/gesture buttons) directly to Decksmith actions with firmware-level suppression—zero OS hooks and zero flash writes.
-- **MX Master & Logitech productivity features**:
-  - SmartShift scroll wheel ratchet/free-spin mode & threshold (`0x2110` / `0x2111`)
-  - Horizontal thumb wheel actions (`0x2150`)
-  - Easy-Switch host slot visibility (`0x1814` / `0x1815`)
+- **Razer physical verification & Chroma RGB**: confirm live models with community testers and add simple static/off LED brightness control.
 - **Low-battery desktop notifications & generic Bluetooth battery LCD widgets**: surface any Bluetooth mouse/keyboard battery (via Windows PnP GATT `0x180F`) and USB HID Power/Battery (`0x84`/`0x85`) directly on Stream Deck keys and battery graphs.
 - **Opt-in host-side button suppression**: dedicated-thread `WH_MOUSE_LL` option (completely isolated from the UI thread, ignoring injected events, balanced down/up tracking, and automatic game/anti-cheat passthrough) so Back/Forward/Tilt don’t also trigger browser navigation.
 - **Fully adaptive device shelf**: passively detect connected hardware types on startup and show/hide workspace tabs based on what’s actually on your desk.
@@ -44,9 +45,9 @@ A huge amount of great hardware ships with heavy, buggy, account-gated companion
 
 | Vendor suite | Why replace it | Planned Decksmith approach | Status |
 | --- | --- | --- | --- |
-| **Logitech G HUB / Options+** | Heavy background processes, broken updates, login nudges | Self-describing **HID++ 2.0** over user-mode HID (covers most modern G, Pro, MX & Ergo devices) | **In progress (live for G502 X & HID++ 2.0)** |
+| **Logitech G HUB / Options+** | Heavy background processes, broken updates, login nudges | Self-describing **HID++ 2.0** over user-mode HID (G502 X onboard profiles + MX SmartShift, Hi-Res scroll, thumb wheel, Easy-Switch, voltage/unified battery) | **Live (G502 X verified; MX/Options+ ready)** |
 | **Elgato Stream Deck & Control Center** | Closed-source, heavy Electron/Qt footprint, separate apps for deck & lights | Native open-source MK.2, Pedal & Key Light control in one app | **Live** |
-| **Razer Synapse** | Invasive background services, installer popups, account prompts | User-mode HID adapter based on [OpenRazer](https://github.com/openrazer/openrazer) specs (battery, DPI stages, polling rate, basic lighting—no kernel drivers) | Planned |
+| **Razer Synapse** | Invasive background services, installer popups, account prompts | User-mode 90-byte HID adapter based on [OpenRazer](https://github.com/openrazer/openrazer) specs (battery, DPI up to 35k, polling up to 8k Hz—no kernel drivers) | **Implemented (protocol-tested; community hardware verification welcome)** |
 | **Corsair iCUE** | Multi-gigabyte install for basic mouse/headset settings | Clean HID adapter based on [ckb-next](https://github.com/ckb-next/ckb-next) / Bragi specs (Slipstream & USB mouse DPI/battery, headset status) | Planned |
 | **SteelSeries GG** | Bundled Moments/Sonar bloat for basic device controls | User-mode HID adapter based on [libratbag](https://github.com/libratbag/libratbag) specs (DPI, polling rate, battery, headset status) | Planned |
 | **ASUS Armoury Crate** | Notoriously heavy system services | User-mode HID adapter for ROG mice (DPI, polling, battery), inspired by libratbag & G-Helper | Planned |

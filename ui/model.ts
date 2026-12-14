@@ -455,7 +455,7 @@ export function validStep(s: Step, pages: Page[], targets: TargetMap = {}) {
     case "volume":
       return /^\d{1,3}$/.test(v) && +v <= 100;
     case "dpi":
-      return /^[1-9]\d{2,4}$/.test(v) && +v >= 100 && +v <= 25600;
+      return /^[1-9]\d{2,4}$/.test(v) && +v >= 100 && +v <= 35000;
     case "light":
       return (
         Object.hasOwn(lightCommands, v) ||
