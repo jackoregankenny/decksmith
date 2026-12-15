@@ -4,16 +4,12 @@ import {
   BatteryCharging,
   BatteryWarning,
   Bluetooth,
-  Cpu,
-  Gauge,
   Grid2X2,
   Keyboard,
-  Layers,
   Mouse,
   Plug,
   RefreshCw,
   Save,
-  SlidersHorizontal,
 } from "lucide-react";
 import type { useAccessories } from "./Accessories";
 import type { BatteryHistorySnapshot, MouseProfileInfo } from "./Widgets";
@@ -40,19 +36,17 @@ function BatterySparkline({
   const points = history?.points ?? [];
   if (points.length < 2) {
     return (
-      <div className="batteryGraphEmpty">
-        <span>Battery history</span>
-        <small>
-          Recording locally — trend appears as battery changes or every 15 min.
-        </small>
+      <div className="msSparkEmpty">
+        <span className="msMicroLabel">BATTERY TREND</span>
+        <span>Recording locally — curve appears after the next change or 15 min</span>
       </div>
     );
   }
 
-  const w = 520;
-  const h = 56;
-  const padX = 6;
-  const padY = 7;
+  const w = 540;
+  const h = 52;
+  const padX = 4;
+  const padY = 6;
   const minT = points[0].at;
   const maxT = Math.max(minT + 1, points[points.length - 1].at);
   const coords = points.map((p) => {
@@ -75,25 +69,27 @@ function BatterySparkline({
   const spanMin = Math.max(1, Math.round((maxT - minT) / 60));
 
   return (
-    <div className="batteryGraph">
-      <div className="batteryGraphHead">
-        <span>Battery history · last {formatDuration(spanMin)}</span>
-        <small>
+    <div className="msSpark">
+      <div className="msSparkHead">
+        <span className="msMicroLabel">
+          BATTERY · LAST {formatDuration(spanMin).toUpperCase()}
+        </span>
+        <span className="msSparkStat">
           {history?.ratePerHour != null && history?.estimatedMinutes != null
             ? `${history.ratePerHour > 0 ? "+" : ""}${history.ratePerHour}%/hr · ~${formatDuration(history.estimatedMinutes)} ${charging ? "to full" : "left"}`
-            : `${points[0].percent}% → ${last.p.percent}% (${points.length} samples)`}
-        </small>
+            : `${points[0].percent}% → ${last.p.percent}%`}
+        </span>
       </div>
       <svg
         viewBox={`0 0 ${w} ${h}`}
-        className="batterySvg"
+        className="msSparkSvg"
         role="img"
         aria-label={`Battery history from ${points[0].percent}% to ${last.p.percent}%`}
       >
         <defs>
-          <linearGradient id="battFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={stroke} stopOpacity="0.22" />
-            <stop offset="100%" stopColor={stroke} stopOpacity="0.01" />
+          <linearGradient id="msBattGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={stroke} stopOpacity="0.18" />
+            <stop offset="100%" stopColor={stroke} stopOpacity="0.0" />
           </linearGradient>
         </defs>
         <line
@@ -101,107 +97,182 @@ function BatterySparkline({
           y1={lowY}
           x2={w - padX}
           y2={lowY}
-          stroke="#d9412638"
-          strokeDasharray="3 3"
+          stroke="#d9412630"
+          strokeDasharray="3 4"
           strokeWidth="1"
         />
-        <path d={area} fill="url(#battFill)" />
+        <path d={area} fill="url(#msBattGrad)" />
         <path
           d={line}
           fill="none"
           stroke={stroke}
-          strokeWidth="2"
+          strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx={last.x} cy={last.y} r="3.5" fill={stroke} />
+        <circle cx={last.x} cy={last.y} r="3" fill={stroke} />
       </svg>
     </div>
   );
 }
 
-function MouseGraphic({
-  activeLayer,
+// Sculpted industrial-design top-down hardware illustration matching Decksmith's matte Stream Deck finish.
+function MouseSilhouette({
   activeDpi,
   charging,
   connected,
   vendor,
+  freeSpin,
 }: {
-  activeLayer: "normal" | "shift";
   activeDpi: number | null;
   charging: boolean;
   connected: boolean;
   vendor?: string;
+  freeSpin?: boolean;
 }) {
-  const accent = charging
-    ? "#45d483"
-    : vendor === "Razer"
-      ? "#44d62c"
-      : activeLayer === "shift"
-        ? "#65c7ff"
+  const led = !connected
+    ? "#4a4d54"
+    : charging
+      ? "#45d483"
+      : vendor === "Razer"
+        ? "#44d62c"
         : "#ff5b24";
+
+  const dpiDots =
+    !connected || activeDpi == null
+      ? 0
+      : activeDpi >= 2400
+        ? 3
+        : activeDpi >= 1200
+          ? 2
+          : 1;
+
   return (
-    <div className={"mouseHeroArt" + (connected ? " live" : "")} aria-hidden>
-      <svg viewBox="0 0 180 250" width="144" height="200">
+    <div className={"msHardwareStage" + (connected ? " live" : "")} aria-hidden>
+      <div className="msStageGlow" style={{ background: led }} />
+      <svg viewBox="0 0 180 264" width="136" height="200" className="msSvg">
         <defs>
-          <linearGradient id="mouseShell" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id="msBodyGrad" x1="0.15" y1="0" x2="0.85" y2="1">
             <stop offset="0%" stopColor="#35373d" />
-            <stop offset="100%" stopColor="#1b1c20" />
+            <stop offset="45%" stopColor="#232429" />
+            <stop offset="100%" stopColor="#16171a" />
           </linearGradient>
-          <linearGradient id="mouseGlow" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={accent} stopOpacity="0.95" />
-            <stop offset="100%" stopColor={accent} stopOpacity="0.1" />
+          <linearGradient id="msRimGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+            <stop offset="50%" stopColor="#ffffff" stopOpacity="0.06" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.4" />
           </linearGradient>
+          <linearGradient id="msWheelGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#1c1d21" />
+            <stop offset="50%" stopColor="#464952" />
+            <stop offset="100%" stopColor="#1a1b1f" />
+          </linearGradient>
+          <filter id="msDrop" x="-20%" y="-10%" width="140%" height="130%">
+            <feDropShadow dx="0" dy="14" stdDeviation="10" floodColor="#000000" floodOpacity="0.34" />
+          </filter>
         </defs>
-        {/* Main sculpted body */}
+
+        {/* Sculpted outer shell */}
         <path
-          d="M52 24 C74 12, 114 14, 134 32 C152 50, 156 96, 150 156 C144 206, 122 234, 90 236 C58 238, 36 212, 32 164 C28 134, 22 122, 22 104 C22 86, 30 78, 34 62 C38 42, 42 30, 52 24 Z"
-          fill="url(#mouseShell)"
-          stroke="#4a4d55"
-          strokeWidth="2"
-        />
-        {/* Split button seam */}
-        <path
-          d="M90 16 L90 102 M36 96 Q90 108 148 92"
-          fill="none"
-          stroke="#101114"
-          strokeWidth="2.5"
-        />
-        {/* Scroll wheel */}
-        <rect
-          x="82"
-          y="34"
-          width="16"
-          height="36"
-          rx="7"
-          fill="#121316"
-          stroke="#595d68"
+          d="M52 24 C74 12, 114 13, 134 30 C152 46, 157 94, 152 158 C147 212, 124 244, 90 246 C56 248, 34 218, 30 166 C27 136, 22 122, 22 104 C22 86, 29 76, 33 60 C37 40, 42 30, 52 24 Z"
+          fill="url(#msBodyGrad)"
+          stroke="url(#msRimGrad)"
           strokeWidth="1.5"
+          filter="url(#msDrop)"
         />
-        <line x1="90" y1="40" x2="90" y2="64" stroke="#8a8f9c" strokeWidth="2" strokeDasharray="3 3" />
-        {/* G7 / G8 DPI buttons on left shoulder */}
-        <rect x="42" y="42" width="11" height="17" rx="3" fill={connected ? "#ff5b24" : "#44474f"} opacity="0.9" />
-        <rect x="42" y="63" width="11" height="17" rx="3" fill={connected ? "#ff824d" : "#44474f"} opacity="0.85" />
-        {/* Thumb G4 / G5 + Sniper DPI-Shift paddle */}
-        <rect x="26" y="88" width="9" height="22" rx="3" fill={connected ? "#65c7ff" : "#44474f"} opacity="0.9" />
-        <rect x="26" y="114" width="9" height="20" rx="3" fill={connected ? "#65c7ff" : "#44474f"} opacity="0.65" />
+
+        {/* Subtle matte ergonomic contour & button split */}
         <path
-          d="M23 138 L35 138 L35 158 L25 154 Z"
-          fill={activeLayer === "shift" ? "#65c7ff" : connected ? "#ffca5e" : "#44474f"}
-          opacity="0.9"
-        />
-        {/* Accent RGB lightstrip */}
-        <path
-          d="M54 118 Q90 132 132 114"
-          fill="none"
-          stroke={connected ? "url(#mouseGlow)" : "#3c3e45"}
-          strokeWidth="5"
+          d="M90 15 L90 104"
+          stroke="#0e0f12"
+          strokeWidth="2"
           strokeLinecap="round"
         />
-        {/* DPI indicator dots */}
-        <circle cx="78" cy="146" r="3" fill={connected ? "#ff5b24" : "#3a3d45"} />
-        <circle cx="90" cy="148" r="3" fill={connected ? "#ff5b24" : "#3a3d45"} />
-        <circle cx="102" cy="146" r="3" fill={connected && (activeDpi ?? 0) >= 1600 ? "#ff5b24" : "#3a3d45"} />
+        <path
+          d="M35 98 Q90 112 150 94"
+          fill="none"
+          stroke="#0e0f12"
+          strokeWidth="1.6"
+        />
+        <path
+          d="M35 99.5 Q90 113.5 150 95.5"
+          fill="none"
+          stroke="#ffffff"
+          strokeOpacity="0.06"
+          strokeWidth="1"
+        />
+
+        {/* Subtle shoulder & thumb sculptural buttons (monochrome hardware finish) */}
+        <rect x="41" y="42" width="10" height="17" rx="3" fill="#2c2e34" stroke="#ffffff18" strokeWidth="0.9" />
+        <rect x="41" y="63" width="10" height="17" rx="3" fill="#2c2e34" stroke="#ffffff14" strokeWidth="0.9" />
+        <rect x="26" y="88" width="7.5" height="22" rx="3" fill="#2f3138" stroke="#ffffff18" strokeWidth="0.9" />
+        <rect x="26" y="114" width="7.5" height="20" rx="3" fill="#2b2d33" stroke="#ffffff14" strokeWidth="0.9" />
+        <path
+          d="M23.5 138 L33.5 138 L33.5 156 L25 153 Z"
+          fill="#26282e"
+          stroke="#ffffff14"
+          strokeWidth="0.9"
+        />
+
+        {/* Scroll wheel well + machined metal wheel */}
+        <rect
+          x="79"
+          y="31"
+          width="22"
+          height="46"
+          rx="10"
+          fill="#101114"
+          stroke="#ffffff12"
+          strokeWidth="1"
+        />
+        <rect
+          x="83"
+          y="35"
+          width="14"
+          height="38"
+          rx="6"
+          fill="url(#msWheelGrad)"
+          stroke="#6b6f7b44"
+          strokeWidth="1"
+        />
+        {!freeSpin && (
+          <g stroke="#0e0f12" strokeWidth="1.4" opacity="0.7">
+            <line x1="85" y1="42" x2="95" y2="42" />
+            <line x1="85" y1="48" x2="95" y2="48" />
+            <line x1="85" y1="54" x2="95" y2="54" />
+            <line x1="85" y1="60" x2="95" y2="60" />
+            <line x1="85" y1="66" x2="95" y2="66" />
+          </g>
+        )}
+
+        {/* Delicate status LED arc */}
+        <path
+          d="M62 126 Q90 135 118 125"
+          fill="none"
+          stroke={led}
+          strokeOpacity={connected ? "0.9" : "0.25"}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+
+        {/* 3 hardware DPI micro-LEDs */}
+        <circle cx="80" cy="147" r="2.2" fill={dpiDots >= 1 ? led : "#363840"} />
+        <circle cx="90" cy="148.5" r="2.2" fill={dpiDots >= 2 ? led : "#363840"} />
+        <circle cx="100" cy="147" r="2.2" fill={dpiDots >= 3 ? led : "#363840"} />
+
+        {/* Subtle monogram engraving */}
+        <text
+          x="90"
+          y="214"
+          textAnchor="middle"
+          fill="#ffffff"
+          fillOpacity="0.16"
+          fontSize="8.5"
+          fontFamily="Consolas, monospace"
+          letterSpacing="2.2"
+        >
+          {(vendor || "MOUSE").toUpperCase()}
+        </text>
       </svg>
     </div>
   );
@@ -251,14 +322,15 @@ function OnboardProfilePanel({
     );
 
   return (
-    <section className="wsAsideSection">
-      <h3>
-        <Save size={15} /> Edit Profile {profile.index} memory
-      </h3>
-      <div className="stageGrid">
+    <section className="msAsideBlock">
+      <div className="msAsideHead">
+        <h3>Profile {profile.index} memory</h3>
+        <span className="msMicroLabel">ONBOARD FLASH</span>
+      </div>
+      <div className="msStageInputs">
         {stages.map((val, i) => (
-          <label key={i} className="stageField">
-            <span>S{i + 1}</span>
+          <label key={i} className="msStageField">
+            <span>{i + 1}</span>
             <input
               aria-label={`Profile stage ${i + 1} DPI`}
               type="number"
@@ -275,9 +347,9 @@ function OnboardProfilePanel({
           </label>
         ))}
       </div>
-      <div className="row wrapRow">
-        <label className="compactField">
-          <span>Default stage</span>
+      <div className="msTwoCol">
+        <label className="msSelectField">
+          <span>Default</span>
           <select
             aria-label="Default onboard DPI stage"
             value={defaultIndex}
@@ -285,12 +357,12 @@ function OnboardProfilePanel({
           >
             {stages.map((v, i) => (
               <option key={i} value={i}>
-                Stage {i + 1} ({v})
+                #{i + 1} · {v}
               </option>
             ))}
           </select>
         </label>
-        <label className="compactField">
+        <label className="msSelectField">
           <span>DPI-Shift</span>
           <select
             aria-label="Onboard DPI-Shift stage"
@@ -299,14 +371,14 @@ function OnboardProfilePanel({
           >
             {stages.map((v, i) => (
               <option key={i} value={i}>
-                Stage {i + 1} ({v})
+                #{i + 1} · {v}
               </option>
             ))}
           </select>
         </label>
       </div>
       {supportedRates.length > 0 && (
-        <label className="compactField">
+        <label className="msSelectField">
           <span>Polling rate</span>
           <select
             aria-label="Onboard polling rate"
@@ -337,12 +409,12 @@ function OnboardProfilePanel({
         }
       >
         <Save size={15} />
-        {pending ? "Writing mouse memory…" : "Save to mouse memory"}
+        {pending ? "Writing memory…" : "Save to mouse memory"}
       </button>
-      <small className="wsHint">
-        Backs up the original sector locally before writing and confirms CRC-16
-        checksum on readback. Buttons and lighting stay untouched.
-      </small>
+      <p className="msCaption">
+        Backs up the original sector locally and confirms CRC-16 readback.
+        Buttons and lighting stay intact.
+      </p>
     </section>
   );
 }
@@ -392,25 +464,31 @@ export function MouseWorkspace({
           ? "warn"
           : "good";
 
+  const visibleButtons = activeProfile
+    ? layer === "normal"
+      ? activeProfile.buttons
+      : activeProfile.shiftButtons
+    : details?.extraControls ?? [];
+
   return (
     <main className="deviceWorkspace">
       <div className="workspace wsCanvasWrap">
-        <nav className="row">
-          <h1>{mouse?.name || "Mouse"}</h1>
-          {mouse && (
-            <span className="layerTag">
-              {details?.transport || "HID++ 2.0"}
-            </span>
-          )}
+        <nav className="row msNav">
+          <div className="msTitleGroup">
+            <h1>{mouse?.name || "Mouse"}</h1>
+            {details && (
+              <span className="msSubPill">{details.transport}</span>
+            )}
+          </div>
           <div className="spacer" />
           {mouse ? (
-            <div className="row" style={{ gap: 8 }}>
+            <div className="row" style={{ gap: 6 }}>
               <button
                 className="soft"
                 disabled={feedback.mouse.pending}
-                onClick={() => request("mouse", "connect")}
+                onClick={() => request("mouse", "connect", activeMouseId ?? "")}
               >
-                <RefreshCw size={15} />
+                <RefreshCw size={14} />
                 Refresh
               </button>
               <button
@@ -433,12 +511,13 @@ export function MouseWorkspace({
         </nav>
 
         <div className="wsScroll">
+          {/* Compact multi-mouse switcher strip (only when 2+ supported mice detected) */}
           {desk && desk.mice.length > 1 && (
-            <div className="multiDeviceStrip" role="region" aria-label="Detected mice">
-              <small className="wsHint">
-                {desk.mice.length} mice detected on this PC
-              </small>
-              <div className="pillRow">
+            <div className="msMultiBar" role="region" aria-label="Detected mice">
+              <span className="msMicroLabel">
+                {desk.mice.length} mice detected
+              </span>
+              <div className="msSegmentGroup">
                 {desk.mice.map((item) => {
                   const isCurrent =
                     activeMouseId === item.id ||
@@ -448,11 +527,12 @@ export function MouseWorkspace({
                       key={item.id}
                       type="button"
                       data-mouse-pick={item.id}
-                      className={"profilePill" + (isCurrent ? " active" : "")}
+                      className={"msSegBtn" + (isCurrent ? " active" : "")}
                       disabled={feedback.mouse.pending || isCurrent}
                       onClick={() => request("mouse", "connect", item.id)}
                     >
-                      {item.name} · {item.vendor}
+                      {item.name}
+                      <span className="msSegVendor">{item.vendor}</span>
                     </button>
                   );
                 })}
@@ -467,137 +547,111 @@ export function MouseWorkspace({
           )}
 
           {!mouse ? (
-            <div className="wsEmptyHero">
-              <MouseGraphic
-                activeLayer="normal"
+            <div className="msEmptyStage">
+              <MouseSilhouette
                 activeDpi={null}
                 charging={false}
                 connected={false}
               />
-              <div className="wsEmptyCopy">
-                <h2>Control your mouse without vendor bloatware</h2>
+              <div className="msEmptyCopy">
+                <span className="msMicroLabel">ZERO VENDOR BLOATWARE</span>
+                <h2>Your mouse, without G HUB, Options+ or Synapse</h2>
                 <p>
-                  Replaces <strong>Logitech G HUB</strong>,{" "}
-                  <strong>Logitech Options+</strong>, and{" "}
-                  <strong>Razer Synapse</strong> in one tiny user-mode app.
-                  Inspect live battery &amp; drain graphs, set any supported
-                  DPI, adjust polling rate (up to 8000 Hz), toggle MX
-                  SmartShift &amp; Easy-Switch, and edit onboard profiles—with
-                  zero kernel drivers.
+                  Inspect live battery &amp; drain curves, set any hardware DPI,
+                  switch polling rates up to 8000 Hz, toggle MX SmartShift &amp;
+                  Easy-Switch, and edit onboard memory profiles—directly over
+                  user-mode HID.
                 </p>
-                <div className="row wrapRow">
+                <div className="row wrapRow" style={{ gap: 10, marginTop: 4 }}>
                   <button
                     className="primary"
                     disabled={feedback.mouse.pending}
                     onClick={() => request("mouse", "connect")}
                   >
-                    <Mouse size={16} />
+                    <Mouse size={15} />
                     {feedback.mouse.pending
                       ? "Scanning Logitech & Razer…"
                       : "Connect Logitech or Razer mouse"}
                   </button>
                   <button className="soft" onClick={openControllers}>
-                    <Grid2X2 size={16} />
+                    <Grid2X2 size={15} />
                     Bind any mouse’s buttons
                   </button>
                 </div>
-                <small className="wsHint">
-                  Any wired, 2.4 GHz or Bluetooth mouse can also trigger
-                  Decksmith actions (Back, Forward, Middle, Scroll &amp; Tilt)
-                  under Controllers — no vendor software required.
-                </small>
               </div>
             </div>
           ) : (
-            <div className="wsGrid">
-              {/* Top hero summary card */}
-              <section className="wsCard wsHeroCard">
-                <MouseGraphic
-                  activeLayer={layer}
+            <div className="msLayout">
+              {/* Unified Hardware Centerpiece Surface */}
+              <section className="msSurface msHeroSurface">
+                <MouseSilhouette
                   activeDpi={mouse.dpi}
                   charging={!!mouse.charging}
                   connected
                   vendor={details?.vendor}
+                  freeSpin={details?.wheel?.smartShiftMode === "Free-spin"}
                 />
-                <div className="wsHeroStats">
-                  <div className="statGrid">
-                    <div className={"statBox " + batteryTone}>
-                      <span className="statLabel">
+
+                <div className="msHeroContent">
+                  <div className="msMetricsStrip">
+                    <div className={"msMetric " + batteryTone}>
+                      <span className="msMicroLabel">
                         {mouse.charging ? (
-                          <BatteryCharging size={14} />
+                          <BatteryCharging size={12} />
                         ) : batteryTone === "critical" ? (
-                          <BatteryWarning size={14} />
+                          <BatteryWarning size={12} />
                         ) : (
-                          <Battery size={14} />
+                          <Battery size={12} />
                         )}
-                        Battery
+                        BATTERY
                       </span>
-                      <strong className="statValue">
-                        {mouse.battery == null ? "N/A" : `${mouse.battery}%`}
-                      </strong>
-                      <span className="statSub">
+                      <div className="msMetricValue">
+                        {mouse.battery == null ? "—" : `${mouse.battery}%`}
+                      </div>
+                      <div className="msMetricSub">
                         {mouse.charging
                           ? "Charging"
                           : details?.batteryLevel || "Discharging"}
-                      </span>
+                      </div>
                       {mouse.battery != null && (
-                        <div className="statBar">
-                          <i style={{ width: `${Math.max(4, mouse.battery)}%` }} />
+                        <div className="msHairBar">
+                          <i
+                            style={{
+                              width: `${Math.max(3, mouse.battery)}%`,
+                            }}
+                          />
                         </div>
                       )}
                     </div>
 
-                    <div className="statBox">
-                      <span className="statLabel">
-                        <Gauge size={14} /> Live sensitivity
-                      </span>
-                      <strong className="statValue">
-                        {mouse.dpi == null ? "N/A" : mouse.dpi.toLocaleString()}
-                      </strong>
-                      <span className="statSub">
+                    <div className="msMetric">
+                      <span className="msMicroLabel">SENSITIVITY</span>
+                      <div className="msMetricValue">
+                        {mouse.dpi == null ? "—" : mouse.dpi.toLocaleString()}
+                        {mouse.dpi != null && (
+                          <span className="msUnit">DPI</span>
+                        )}
+                      </div>
+                      <div className="msMetricSub">
                         {details?.dpiMin != null && details?.dpiMax != null
-                          ? `DPI (${details.dpiMin}–${details.dpiMax.toLocaleString()})`
-                          : "DPI"}
-                      </span>
+                          ? `${details.dpiMin}–${details.dpiMax.toLocaleString()} range`
+                          : "Live sensor"}
+                      </div>
                     </div>
 
-                    <div className="statBox">
-                      <span className="statLabel">
-                        <Cpu size={14} /> Polling &amp; mode
-                      </span>
-                      <strong className="statValue">
-                        {details?.reportRateHz
-                          ? `${details.reportRateHz} Hz`
-                          : "—"}
-                      </strong>
-                      <span className="statSub">
+                    <div className="msMetric">
+                      <span className="msMicroLabel">POLLING</span>
+                      <div className="msMetricValue">
+                        {details?.reportRateHz ? details.reportRateHz : "—"}
+                        {details?.reportRateHz && (
+                          <span className="msUnit">Hz</span>
+                        )}
+                      </div>
+                      <div className="msMetricSub">
                         {details?.mode || "Connected"}
-                      </span>
+                      </div>
                     </div>
                   </div>
-
-                  {details && (
-                    <div className="wsMetaRow">
-                      {details.firmware && (
-                        <span className="chip">FW {details.firmware}</span>
-                      )}
-                      {details.profileCount != null && (
-                        <span className="chip">
-                          {details.profileCount} onboard slots
-                        </span>
-                      )}
-                      {activeProfile && (
-                        <span className="chip">
-                          {activeProfile.dpiStages.length} stored DPI stages
-                        </span>
-                      )}
-                      {details.buttonCount != null && (
-                        <span className="chip">
-                          {details.buttonCount}+ hardware buttons
-                        </span>
-                      )}
-                    </div>
-                  )}
 
                   {mouse.battery != null && (
                     <BatterySparkline
@@ -608,46 +662,49 @@ export function MouseWorkspace({
                 </div>
               </section>
 
-              {/* Live DPI Control Card */}
-              <section className="wsCard">
-                <div className="wsCardHead">
-                  <h3>
-                    <SlidersHorizontal size={15} /> Live DPI control
-                  </h3>
+              {/* Precision Sensitivity & Polling Console */}
+              <section className="msSurface">
+                <div className="msSectionBar">
+                  <span className="msMicroLabel">LIVE SENSITIVITY</span>
                   {details?.dpiStep != null && (
-                    <small className="wsHint">Step {details.dpiStep} DPI</small>
+                    <span className="msMicroRight">
+                      Step {details.dpiStep} DPI
+                    </span>
                   )}
                 </div>
 
                 {activeProfile && activeProfile.dpiStages.length > 0 && (
-                  <div className="wsStageRow">
-                    {activeProfile.dpiStages.map((stage, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        className={
-                          "wsStageCard" + (mouse.dpi === stage ? " active" : "")
-                        }
-                        disabled={feedback.mouse.pending}
-                        onClick={() => request("mouse", "apply", String(stage))}
-                      >
-                        <span className="wsStageTag">
-                          {idx === activeProfile.defaultDpiIndex
-                            ? "Default"
-                            : idx === activeProfile.shiftDpiIndex
-                              ? "Shift"
-                              : `Stage ${idx + 1}`}
-                        </span>
-                        <strong>{stage}</strong>
-                        <small>DPI</small>
-                      </button>
-                    ))}
+                  <div className="msDetentRail">
+                    {activeProfile.dpiStages.map((stage, idx) => {
+                      const isCurrent = mouse.dpi === stage;
+                      const tag =
+                        idx === activeProfile.defaultDpiIndex
+                          ? "Default"
+                          : idx === activeProfile.shiftDpiIndex
+                            ? "Shift"
+                            : `Stage ${idx + 1}`;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          className={"msDetent" + (isCurrent ? " active" : "")}
+                          disabled={feedback.mouse.pending}
+                          onClick={() =>
+                            request("mouse", "apply", String(stage))
+                          }
+                        >
+                          <i className="msLedDot" />
+                          <span className="msDetentTag">{tag}</span>
+                          <strong>{stage}</strong>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
 
                 {mouse.canSetDpi ? (
                   details?.dpiList ? (
-                    <div className="row">
+                    <div className="row" style={{ gap: 10 }}>
                       <select
                         aria-label="Mouse sensitivity"
                         value={dpi}
@@ -668,9 +725,10 @@ export function MouseWorkspace({
                       </button>
                     </div>
                   ) : (
-                    <div className="row">
+                    <div className="msSliderLine">
                       <input
                         aria-label="Live DPI slider"
+                        className="msRange"
                         type="range"
                         min={dpiMin}
                         max={sliderMax}
@@ -683,7 +741,7 @@ export function MouseWorkspace({
                       />
                       <input
                         aria-label="Live custom DPI"
-                        className="dpiInput"
+                        className="dpiInput msDpiBox"
                         type="number"
                         min={dpiMin}
                         max={dpiMax}
@@ -696,26 +754,27 @@ export function MouseWorkspace({
                         disabled={feedback.mouse.pending || !dpiValid}
                         onClick={() => request("mouse", "apply", dpi)}
                       >
-                        {feedback.mouse.pending ? "Applying…" : "Apply DPI"}
+                        {feedback.mouse.pending ? "Applying…" : "Apply"}
                       </button>
                     </div>
                   )
                 ) : (
-                  <small className="wsHint">
-                    This mouse did not report an adjustable DPI range.
-                  </small>
+                  <p className="msCaption">
+                    This mouse did not advertise adjustable DPI.
+                  </p>
                 )}
+
                 {details?.canSetPollingRate &&
                   details.supportedReportRates.length > 1 && (
-                    <div className="row wrapRow">
-                      <small className="wsHint">Live polling rate:</small>
-                      <div className="pillRow">
+                    <div className="msInlineBand">
+                      <span className="msMicroLabel">POLLING RATE</span>
+                      <div className="msSegmentGroup">
                         {details.supportedReportRates.map((hz) => (
                           <button
                             key={hz}
                             type="button"
                             className={
-                              "profilePill" +
+                              "msSegBtn" +
                               (details.reportRateHz === hz ? " active" : "")
                             }
                             disabled={
@@ -734,232 +793,264 @@ export function MouseWorkspace({
                   )}
               </section>
 
-              {/* Onboard Profiles & Stored Button Map Card */}
-              {details && details.profiles.length > 0 && (
-                <section className="wsCard">
-                  <div className="wsCardHead">
-                    <h3>
-                      <Layers size={15} /> Onboard profiles &amp; stored buttons
-                    </h3>
-                    <small className="wsHint">
-                      {details.profiles.filter((p) => p.enabled).length} of{" "}
-                      {details.profileCount ?? details.profiles.length} enabled
-                    </small>
+              {/* Wheel & Multi-Host Controls (Options+ / MX / Hi-Res scroll) */}
+              {(details?.wheel || details?.easySwitch) && (
+                <section className="msSurface">
+                  <div className="msSectionBar">
+                    <span className="msMicroLabel">WHEEL &amp; MULTI-HOST</span>
+                    <span className="msMicroRight">Live hardware controls</span>
                   </div>
+                  <div className="msControlRows">
+                    {details.wheel?.hasSmartShift && (
+                      <div className="msControlRow">
+                        <div>
+                          <strong>SmartShift scroll</strong>
+                          <small>
+                            {details.wheel.smartShiftThreshold === 255
+                              ? "Manual mode"
+                              : `Auto-disengage at sensitivity ${details.wheel.smartShiftThreshold}`}
+                          </small>
+                        </div>
+                        <div className="msSegmentGroup">
+                          {(["Ratchet", "Free-spin"] as const).map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              className={
+                                "msSegBtn" +
+                                (details.wheel?.smartShiftMode === mode
+                                  ? " active"
+                                  : "")
+                              }
+                              disabled={feedback.mouse.pending}
+                              onClick={() =>
+                                request(
+                                  "mouse",
+                                  "smartShift",
+                                  JSON.stringify({
+                                    mode,
+                                    threshold:
+                                      details.wheel?.smartShiftThreshold ?? 15,
+                                    torque: details.wheel?.torque,
+                                  }),
+                                )
+                              }
+                            >
+                              {mode}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
-                  <div className="pillRow">
-                    {details.profiles.map((p) => (
-                      <button
-                        key={p.index}
-                        type="button"
-                        className={
-                          "profilePill" + (p.active ? " active" : "")
-                        }
-                        disabled={
-                          feedback.mouse.pending || !p.enabled || p.active
-                        }
-                        onClick={() =>
-                          request("mouse", "profile", String(p.index))
-                        }
-                      >
-                        Profile {p.index}
-                        {p.enabled
-                          ? p.reportRateHz
-                            ? ` · ${p.reportRateHz} Hz`
-                            : ""
-                          : " · Unused"}
-                      </button>
-                    ))}
-                  </div>
-
-                  {activeProfile && activeProfile.buttons.length > 0 && (
-                    <>
-                      <div className="row">
-                        <div className="mode row">
+                    {details.wheel?.hasInvertScroll && (
+                      <div className="msControlRow">
+                        <div>
+                          <strong>Scroll direction</strong>
+                          <small>Hardware wheel polarity</small>
+                        </div>
+                        <div className="msSegmentGroup">
                           <button
-                            aria-pressed={layer === "normal"}
+                            type="button"
+                            className={
+                              "msSegBtn" +
+                              (!details.wheel.scrollInverted ? " active" : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending ||
+                              !details.wheel.scrollInverted
+                            }
+                            onClick={() =>
+                              request("mouse", "scrollInvert", "false")
+                            }
+                          >
+                            Standard
+                          </button>
+                          <button
+                            type="button"
+                            className={
+                              "msSegBtn" +
+                              (details.wheel.scrollInverted ? " active" : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending ||
+                              !!details.wheel.scrollInverted
+                            }
+                            onClick={() =>
+                              request("mouse", "scrollInvert", "true")
+                            }
+                          >
+                            Inverted
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {details.wheel?.hasThumbInvert && (
+                      <div className="msControlRow">
+                        <div>
+                          <strong>Thumb wheel</strong>
+                          <small>Horizontal scroll direction</small>
+                        </div>
+                        <div className="msSegmentGroup">
+                          <button
+                            type="button"
+                            className={
+                              "msSegBtn" +
+                              (!details.wheel.thumbInverted ? " active" : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending ||
+                              !details.wheel.thumbInverted
+                            }
+                            onClick={() =>
+                              request("mouse", "thumbInvert", "false")
+                            }
+                          >
+                            Standard
+                          </button>
+                          <button
+                            type="button"
+                            className={
+                              "msSegBtn" +
+                              (details.wheel.thumbInverted ? " active" : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending ||
+                              !!details.wheel.thumbInverted
+                            }
+                            onClick={() =>
+                              request("mouse", "thumbInvert", "true")
+                            }
+                          >
+                            Inverted
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {details.easySwitch && (
+                      <div className="msControlRow">
+                        <div>
+                          <strong>Easy-Switch host</strong>
+                          <small>Jump to another paired computer</small>
+                        </div>
+                        <div className="msSegmentGroup">
+                          {Array.from(
+                            { length: details.easySwitch.hostCount },
+                            (_, i) => i + 1,
+                          ).map((host) => (
+                            <button
+                              key={host}
+                              type="button"
+                              className={
+                                "msSegBtn" +
+                                (details.easySwitch?.currentHost === host
+                                  ? " active"
+                                  : "")
+                              }
+                              disabled={
+                                feedback.mouse.pending ||
+                                details.easySwitch?.currentHost === host
+                              }
+                              onClick={() =>
+                                request("mouse", "host", String(host))
+                              }
+                            >
+                              Host {host}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* Onboard Profiles & Stored Button Ledger */}
+              {((details && details.profiles.length > 0) ||
+                visibleButtons.length > 0) && (
+                <section className="msSurface">
+                  <div className="msSectionBar">
+                    <span className="msMicroLabel">
+                      {details && details.profiles.length > 0
+                        ? "Onboard profiles & buttons"
+                        : "Hardware controls"}
+                    </span>
+                    {details && details.profiles.length > 0 && (
+                      <span className="msMicroRight">
+                        {details.profiles.filter((p) => p.enabled).length} of{" "}
+                        {details.profileCount ?? details.profiles.length}{" "}
+                        enabled
+                      </span>
+                    )}
+                  </div>
+
+                  {details && details.profiles.length > 0 && (
+                    <div className="msProfileToolbar">
+                      <div className="msSegmentGroup">
+                        {details.profiles.map((p) => (
+                          <button
+                            key={p.index}
+                            type="button"
+                            className={
+                              "msSegBtn" + (p.active ? " active" : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending || !p.enabled || p.active
+                            }
+                            onClick={() =>
+                              request("mouse", "profile", String(p.index))
+                            }
+                          >
+                            P{p.index}
+                            {p.enabled && p.reportRateHz
+                              ? ` · ${p.reportRateHz}Hz`
+                              : !p.enabled
+                                ? " · Off"
+                                : ""}
+                          </button>
+                        ))}
+                      </div>
+                      {activeProfile && activeProfile.buttons.length > 0 && (
+                        <div className="msSegmentGroup">
+                          <button
+                            type="button"
+                            className={
+                              "msSegBtn" + (layer === "normal" ? " active" : "")
+                            }
                             onClick={() => setLayer("normal")}
                           >
                             Normal ({activeProfile.buttons.length})
                           </button>
                           <button
-                            aria-pressed={layer === "shift"}
-                            onClick={() => setLayer("shift")}
+                            type="button"
+                            className={
+                              "msSegBtn" + (layer === "shift" ? " active" : "")
+                            }
                             disabled={activeProfile.shiftButtons.length === 0}
+                            onClick={() => setLayer("shift")}
                           >
                             G-Shift ({activeProfile.shiftButtons.length})
                           </button>
                         </div>
-                      </div>
-                      <div className="buttonMapGrid">
-                        {(layer === "normal"
-                          ? activeProfile.buttons
-                          : activeProfile.shiftButtons
-                        ).map((entry) => {
-                          const [id, ...rest] = entry.split(": ");
-                          return (
-                            <div key={entry} className="buttonMapItem">
-                              <span className="btnBadge">{id}</span>
-                              <span>{rest.join(": ")}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-                </section>
-              )}
-
-              {/* Options+ / MX Wheel & Easy-Switch Controls (shown only when hardware exposes them) */}
-              {(details?.wheel || details?.easySwitch) && (
-                <section className="wsCard">
-                  <div className="wsCardHead">
-                    <h3>
-                      <SlidersHorizontal size={15} /> Wheel &amp; host controls
-                    </h3>
-                    <small className="wsHint">Live hardware settings</small>
-                  </div>
-                  {details.wheel?.hasSmartShift && (
-                    <div className="row wrapRow">
-                      <div className="mode row">
-                        <button
-                          aria-pressed={
-                            details.wheel.smartShiftMode === "Ratchet"
-                          }
-                          disabled={feedback.mouse.pending}
-                          onClick={() =>
-                            request(
-                              "mouse",
-                              "smartShift",
-                              JSON.stringify({
-                                mode: "Ratchet",
-                                threshold:
-                                  details.wheel?.smartShiftThreshold ?? 15,
-                                torque: details.wheel?.torque,
-                              }),
-                            )
-                          }
-                        >
-                          Ratchet
-                        </button>
-                        <button
-                          aria-pressed={
-                            details.wheel.smartShiftMode === "Free-spin"
-                          }
-                          disabled={feedback.mouse.pending}
-                          onClick={() =>
-                            request(
-                              "mouse",
-                              "smartShift",
-                              JSON.stringify({
-                                mode: "Free-spin",
-                                threshold:
-                                  details.wheel?.smartShiftThreshold ?? 15,
-                                torque: details.wheel?.torque,
-                              }),
-                            )
-                          }
-                        >
-                          Free-spin
-                        </button>
-                      </div>
-                      <small className="wsHint">
-                        SmartShift:{" "}
-                        {details.wheel.smartShiftThreshold === 255
-                          ? "Manual"
-                          : `Auto (${details.wheel.smartShiftThreshold})`}
-                      </small>
+                      )}
                     </div>
                   )}
-                  <div className="pillRow">
-                    {details.wheel?.hasInvertScroll && (
-                      <button
-                        type="button"
-                        className={
-                          "profilePill" +
-                          (details.wheel.scrollInverted ? " active" : "")
-                        }
-                        disabled={feedback.mouse.pending}
-                        onClick={() =>
-                          request(
-                            "mouse",
-                            "scrollInvert",
-                            String(!details.wheel?.scrollInverted),
-                          )
-                        }
-                      >
-                        Scroll:{" "}
-                        {details.wheel.scrollInverted ? "Inverted" : "Standard"}
-                      </button>
-                    )}
-                    {details.wheel?.hasThumbInvert && (
-                      <button
-                        type="button"
-                        className={
-                          "profilePill" +
-                          (details.wheel.thumbInverted ? " active" : "")
-                        }
-                        disabled={feedback.mouse.pending}
-                        onClick={() =>
-                          request(
-                            "mouse",
-                            "thumbInvert",
-                            String(!details.wheel?.thumbInverted),
-                          )
-                        }
-                      >
-                        Thumb wheel:{" "}
-                        {details.wheel.thumbInverted ? "Inverted" : "Standard"}
-                      </button>
-                    )}
-                    {details.easySwitch &&
-                      Array.from(
-                        { length: details.easySwitch.hostCount },
-                        (_, i) => i + 1,
-                      ).map((host) => (
-                        <button
-                          key={host}
-                          type="button"
-                          className={
-                            "profilePill" +
-                            (details.easySwitch?.currentHost === host
-                              ? " active"
-                              : "")
-                          }
-                          disabled={
-                            feedback.mouse.pending ||
-                            details.easySwitch?.currentHost === host
-                          }
-                          onClick={() => request("mouse", "host", String(host))}
-                        >
-                          Host {host}
-                        </button>
-                      ))}
-                  </div>
-                </section>
-              )}
 
-              {details?.extraControls && details.extraControls.length > 0 && (
-                <section className="wsCard">
-                  <div className="wsCardHead">
-                    <h3>
-                      <Layers size={15} /> Hardware controls (Options+)
-                    </h3>
-                    <small className="wsHint">
-                      {details.extraControls.length} detected
-                    </small>
-                  </div>
-                  <div className="buttonMapGrid">
-                    {details.extraControls.map((entry) => {
-                      const [id, ...rest] = entry.split(": ");
-                      return (
-                        <div key={entry} className="buttonMapItem">
-                          <span className="btnBadge">{id}</span>
-                          <span>{rest.join(": ")}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {visibleButtons.length > 0 && (
+                    <div className="msKeyLedger">
+                      {visibleButtons.map((entry) => {
+                        const [id, ...rest] = entry.split(": ");
+                        return (
+                          <div key={entry} className="msLedgerRow">
+                            <kbd className="msKeycap">{id}</kbd>
+                            <span>{rest.join(": ")}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
               )}
             </div>
@@ -967,100 +1058,131 @@ export function MouseWorkspace({
         </div>
       </div>
 
-      {/* Right Inspector Aside */}
+      {/* Right Inspector Panel — matches Decksmith's Key Inspector geometry */}
       <aside className="wsAside">
+        <div className="inspectHeader row">
+          <div className="mini msMiniBadge">
+            <Mouse size={20} color="#fafaf9" />
+          </div>
+          <div className="title">
+            <small>
+              {details
+                ? `${(details.vendor || "LOGITECH").toUpperCase()} · ${details.transport.toUpperCase()}`
+                : "MOUSE INSPECTOR"}
+            </small>
+            <h2>{mouse?.name || "No mouse connected"}</h2>
+          </div>
+        </div>
+
         <div className="wsAsideScroll">
           {mouse &&
-          details?.canEditOnboard &&
-          activeProfile &&
-          details.dpiMin != null &&
-          details.dpiMax != null &&
-          details.dpiStep != null ? (
-            <OnboardProfilePanel
-              profile={activeProfile}
-              min={details.dpiMin}
-              max={details.dpiMax}
-              step={details.dpiStep}
-              supportedRates={details.supportedReportRates}
-              pending={feedback.mouse.pending}
-              onSave={(payload) => request("mouse", "saveProfile", payload)}
-            />
-          ) : (
-            <section className="wsAsideSection">
-              <h3>Onboard memory</h3>
-              <p className="wsHint">
-                {mouse
-                  ? "This mouse exposes read-only or host-managed settings. Live DPI and battery are available on the left."
-                  : "Connect a Logitech HID++ 2.0 mouse to inspect its stored profiles, DPI stages, polling rates and button layout."}
-              </p>
-            </section>
-          )}
+            details?.canEditOnboard &&
+            activeProfile &&
+            details.dpiMin != null &&
+            details.dpiMax != null &&
+            details.dpiStep != null && (
+              <OnboardProfilePanel
+                profile={activeProfile}
+                min={details.dpiMin}
+                max={details.dpiMax}
+                step={details.dpiStep}
+                supportedRates={details.supportedReportRates}
+                pending={feedback.mouse.pending}
+                onSave={(payload) => request("mouse", "saveProfile", payload)}
+              />
+            )}
 
-          {details && details.features.length > 0 && (
-            <section className="wsAsideSection">
-              <h3>What’s inside this mouse</h3>
-              <div className="chipRow">
-                {details.features.map((f) => (
-                  <span key={f} className="chip">
-                    {f}
-                  </span>
-                ))}
-              </div>
-              {details.supportedReportRates.length > 0 && (
-                <small className="wsHint">
-                  Supported polling: {details.supportedReportRates.join(" / ")}{" "}
-                  Hz
-                </small>
+          {details && (
+            <section className="msAsideBlock">
+              <h3>Hardware specs</h3>
+              <dl className="msSpecList">
+                {details.firmware && (
+                  <>
+                    <dt>Firmware</dt>
+                    <dd>{details.firmware}</dd>
+                  </>
+                )}
+                {details.dpiMin != null && details.dpiMax != null && (
+                  <>
+                    <dt>Sensor</dt>
+                    <dd>
+                      {details.dpiMin}–{details.dpiMax.toLocaleString()} DPI
+                    </dd>
+                  </>
+                )}
+                {details.supportedReportRates.length > 0 && (
+                  <>
+                    <dt>Polling</dt>
+                    <dd>
+                      {details.supportedReportRates.length > 2
+                        ? `${details.supportedReportRates[0]}–${details.supportedReportRates[details.supportedReportRates.length - 1]} Hz`
+                        : `${details.supportedReportRates.join(" / ")} Hz`}
+                    </dd>
+                  </>
+                )}
+                {details.profileCount != null && (
+                  <>
+                    <dt>Onboard</dt>
+                    <dd>
+                      {details.profileCount} profiles · 5 DPI stages
+                    </dd>
+                  </>
+                )}
+                {details.buttonCount != null && (
+                  <>
+                    <dt>Controls</dt>
+                    <dd>{details.buttonCount}+ hardware buttons</dd>
+                  </>
+                )}
+              </dl>
+              {details.features.length > 0 && (
+                <div className="msSpecCaps">
+                  {details.features.join(" · ")}
+                </div>
               )}
             </section>
           )}
 
-          <section className="wsAsideSection">
-            <h3>Per-app button automation</h3>
-            <p className="wsHint">
-              Map Back, Forward, Middle click, scroll wheel or horizontal tilt
-              from any mouse to hotkeys, media, Key Light controls, or Deck
-              pages.
-            </p>
-            <button className="soft fullBtn" onClick={openControllers}>
-              <Grid2X2 size={15} />
-              Open mouse button bindings
-            </button>
-          </section>
-
           {desk && desk.keyboards.length > 0 && (
-            <section className="wsAsideSection">
+            <section className="msAsideBlock">
               <h3>
-                <Keyboard size={15} /> Keyboards on your desk
+                <Keyboard size={14} /> Desk keyboards
               </h3>
-              <div className="chipRow">
+              <ul className="msDeviceList">
                 {desk.keyboards.map((kb) => (
-                  <span key={kb} className="chip">
-                    {kb}
-                  </span>
+                  <li key={kb}>{kb}</li>
                 ))}
-              </div>
-              <small className="wsHint">
-                Assign separate macro keys or media buttons from any keyboard
-                under Controllers.
-              </small>
+              </ul>
             </section>
           )}
 
           {bluetooth && bluetooth.length > 0 && (
-            <section className="wsAsideSection">
+            <section className="msAsideBlock">
               <h3>
-                <Bluetooth size={15} /> Bluetooth batteries
+                <Bluetooth size={14} /> Bluetooth batteries
               </h3>
-              <div className="chipRow">
+              <ul className="msDeviceList">
                 {bluetooth.map((b) => (
-                  <span key={b.name} className="chip">
-                    {b.name}: {b.battery}%
-                  </span>
+                  <li key={b.name} className="msBtRow">
+                    <span>{b.name}</span>
+                    <strong>{b.battery}%</strong>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           )}
+
+          <section className="msAsideBlock">
+            <h3>Button automation</h3>
+            <p className="msCaption">
+              Bind Back, Forward, Middle click, scroll or tilt from any mouse to
+              shortcuts, Key Light controls, or Deck pages.
+            </p>
+            <button className="soft fullBtn" onClick={openControllers}>
+              <Grid2X2 size={14} />
+              Open button bindings
+            </button>
+          </section>
         </div>
       </aside>
     </main>

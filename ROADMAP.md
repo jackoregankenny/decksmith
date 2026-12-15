@@ -66,6 +66,7 @@ Ideas we like and want to keep visible, intentionally deferred until core mouse,
 - **Per-app Windows audio mixer**: bind MIDI faders, Stream Deck keys, or mouse scroll to individual application volumes (Discord, Spotify, browser, game).
 - **Native macOS & Linux hardware backends**: `IOHIDManager` / `IORegistry` on macOS and `evdev` / `hidraw` / `UPower` on Linux.
 - **Additional Elgato Stream Deck models**: Mini, XL, Plus (dials + touch strip), Neo.
+- **Ulanzi Creative Decks (D200 / D200H / D200X)**: 14 LCD keys, 3 pressable rotary dials, and 5.5" status screen (`VID 0x2207 / PID 0x0019`, open-source `0x7C 0x7C` framed USB HID protocol) — replacing Ulanzi Studio with native Decksmith support.
 
 ---
 
