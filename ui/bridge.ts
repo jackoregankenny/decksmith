@@ -25,11 +25,26 @@ export type DetectedMouse = {
   vendor: string;
   transport: string;
 };
+export type DetectedDeck = {
+  id: string;
+  name: string;
+  vendor: string;
+  family: string;
+  columns: number;
+  rows: number;
+  keyCount: number;
+  keyPixels: number;
+  dialCount?: number;
+  sideButtonCount?: number;
+  hasInfoStrip?: boolean;
+  simulated?: boolean;
+};
 export type DeskPresence = {
   hasDeck: boolean;
   mice: DetectedMouse[];
   keyboards: string[];
   bluetooth: { name: string; battery: number }[];
+  decks?: DetectedDeck[];
 };
 export type Message =
   | ({

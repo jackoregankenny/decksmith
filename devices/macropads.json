@@ -1,0 +1,71 @@
+{
+  "notes": "Declarative catalog of affordable programmable mini macro pads (CH57x family and SayoDevice O3C series). Add new VID/PID entries here without modifying C#.",
+  "devices": [
+    {
+      "vid": "0x1189",
+      "pid": "0x8890",
+      "name": "CH57x 3-Key + 1 Knob",
+      "vendor": "WCH / Generic",
+      "protocol": "ch57x",
+      "keys": 3,
+      "knobs": 1,
+      "layers": 3,
+      "hasLeds": true
+    },
+    {
+      "vid": "0x1189",
+      "pid": "0x8840",
+      "name": "CH57x 4-Key + 1 Knob",
+      "vendor": "WCH / Generic",
+      "protocol": "ch57x",
+      "keys": 4,
+      "knobs": 1,
+      "layers": 3,
+      "hasLeds": true
+    },
+    {
+      "vid": "0x1189",
+      "pid": "0x8842",
+      "name": "CH57x 6-Key + 1 Knob",
+      "vendor": "WCH / Generic",
+      "protocol": "ch57x",
+      "keys": 6,
+      "knobs": 1,
+      "layers": 3,
+      "hasLeds": true
+    },
+    {
+      "vid": "0x1189",
+      "pid": "0x8850",
+      "name": "CH57x 12-Key + 2 Knobs",
+      "vendor": "WCH / Generic",
+      "protocol": "ch57x",
+      "keys": 12,
+      "knobs": 2,
+      "layers": 3,
+      "hasLeds": true
+    },
+    {
+      "vid": "0x8089",
+      "pid": "0x0009",
+      "name": "SayoDevice O3C (3 Hall-Effect Keys + Knob + OLED)",
+      "vendor": "SayoDevice",
+      "protocol": "sayodevice",
+      "keys": 3,
+      "knobs": 1,
+      "layers": 4,
+      "hasLeds": true
+    },
+    {
+      "vid": "0x8089",
+      "pid": "0x000A",
+      "name": "SayoDevice O3C++ (3 Hall-Effect Keys + Knob + OLED)",
+      "vendor": "SayoDevice",
+      "protocol": "sayodevice",
+      "keys": 3,
+      "knobs": 1,
+      "layers": 4,
+      "hasLeds": true
+    }
+  ]
+}

@@ -42,7 +42,8 @@ After `npm ci`, run `npm run site` to preview the project site locally. Use `npm
 | Desktop boundary | [Program.cs](desktop/Program.cs) restricts WebView2 navigation, handles [bridge messages](ui/bridge.ts) and persists pages. [Actions.cs](desktop/Actions.cs) validates every live sequence. |
 | Key images | [Display.tsx](ui/Display.tsx) draws the preview and downsamples it to 72 × 72 RGBA frames. [Widgets.tsx](ui/Widgets.tsx) renders readings from [SystemSnapshot.cs](desktop/SystemSnapshot.cs) and [StatusFiles.cs](desktop/StatusFiles.cs). [Profiles.tsx](ui/Profiles.tsx) matches app rules. |
 | Local assignments | [useLibrary.tsx](ui/useLibrary.tsx) handles drops, previews and undo. [Drop.cs](desktop/Drop.cs) accepts native file objects, dialog selections and temporary [app list IDs](desktop/AppShelf.cs). [LocalTargets.cs](desktop/LocalTargets.cs) checks and registers destinations. |
-| Deck and MIDI | [Devices.cs](desktop/Devices.cs) adapts [StreamDeckSharp](https://github.com/OpenMacroBoard/StreamDeckSharp) and NAudio WinMM. StreamDeckSharp 11.0.0-beta.2 is a pinned prerelease with built-in JPEG support. |
+| Deck and MIDI | [Devices.cs](desktop/Devices.cs) adapts [StreamDeckSharp](https://github.com/OpenMacroBoard/StreamDeckSharp) and NAudio WinMM. [IDeckAdapter.cs](desktop/IDeckAdapter.cs) defines the multi-deck plugin contract implemented by [MirajazzDeck.cs](desktop/MirajazzDeck.cs) ([devices/mirajazz.json](devices/mirajazz.json)), [UlanziDeck.cs](desktop/UlanziDeck.cs) ([devices/ulanzi.json](devices/ulanzi.json)), and [Ch57xPad.cs](desktop/Ch57xPad.cs) ([devices/macropads.json](devices/macropads.json)). [DeckHardware.tsx](ui/DeckHardware.tsx) renders the interactive hardware simulator. |
+| Premade configs | [ui/presets.ts](ui/presets.ts) and [presets/README.md](presets/README.md) define validated 1-click starter page templates (Video Editing, Coding & Dev, Streaming & Studio, Audio & Media, Desk Productivity). |
 | Extra controllers | [Controllers.cs](desktop/Controllers.cs) handles the Elgato Pedal through HidSharp and polls XInput. [RawController.cs](desktop/RawController.cs) handles Windows Raw Input. [ControlBridge.cs](desktop/ControlBridge.cs) filters events sent to the editor. [useControls.ts](ui/useControls.ts) keeps separate [gesture handlers](ui/gestures.ts) for physical and simulated inputs. |
 | Mice & desk telemetry | [IMouseAdapter.cs](desktop/IMouseAdapter.cs) defines the vendor adapter interface. [MouseManager.cs](desktop/MouseManager.cs) coordinates adapters and passive desk presence. [LogitechMouse.cs](desktop/LogitechMouse.cs) implements HID++ 2.0 (G HUB + Options+), [RazerMouse.cs](desktop/RazerMouse.cs) loads [devices/razer.json](devices/razer.json), [BatteryHistory.cs](desktop/BatteryHistory.cs) tracks local battery curves, and [BluetoothBattery.cs](desktop/BluetoothBattery.cs) reads Windows PnP GATT batteries. |
 
@@ -54,9 +55,14 @@ After `npm ci`, run `npm run site` to preview the project site locally. Use `npm
   2. Implement [`IMouseAdapter`](desktop/IMouseAdapter.cs) (`ScanCandidates`, `ConnectAsync`, `ReadAsync`, `SetDpiAsync`, `SetPollingRateAsync`, `Disconnect`). Keep `ScanCandidates` passive (never open HID handles during passive scans).
   3. Register your adapter in [`MouseManager`](desktop/MouseManager.cs). The Mouse workspace, multi-mouse switcher, battery history graph, and Stream Deck LCD widgets automatically adapt to whatever capabilities your adapter populates in `MouseDetails`.
   4. Add synthetic protocol unit tests (see [RazerTests.cs](tests/RazerTests.cs) and [LogitechTests.cs](tests/LogitechTests.cs)) so CI can verify packet framing, checksums, and error paths without physical hardware.
-- **Preview non-Stream-Deck & multi-device layouts without hardware**:
+- **Add a new deck or macro pad (JSON only, no C#)**: Append an entry to [devices/mirajazz.json](devices/mirajazz.json), [devices/ulanzi.json](devices/ulanzi.json), or [devices/macropads.json](devices/macropads.json) with its USB `vid`/`pid`, layout, and protocol metadata, then run `npm test`. To add a brand-new deck protocol family, implement [`IDeckAdapter`](desktop/IDeckAdapter.cs) and add synthetic protocol unit tests (see [MirajazzTests.cs](tests/MirajazzTests.cs), [UlanziTests.cs](tests/UlanziTests.cs), [Ch57xTests.cs](tests/Ch57xTests.cs)).
+- **Add a premade starter page template**: Follow [presets/README.md](presets/README.md) to submit a safe, validated 15-key starter config in [ui/presets.ts](ui/presets.ts) (e.g., Blender, OBS, Ableton, Lightroom, Photoshop).
+- **Preview non-Stream-Deck, OEM decks, presets & multi-device layouts without hardware**:
   ```powershell
   npm run ui
+  dotnet run --project desktop -- --smoke --scenario=ulanzi
+  dotnet run --project desktop -- --smoke --scenario=mirajazz
+  dotnet run --project desktop -- --smoke --scenario=presets
   dotnet run --project desktop -- --smoke --scenario=razer
   dotnet run --project desktop -- --smoke --scenario=mx
   dotnet run --project desktop -- --smoke --scenario=multi

@@ -10,7 +10,8 @@ internal sealed record DeskPresence(
     bool HasDeck,
     DetectedMouse[] Mice,
     string[] Keyboards,
-    BluetoothBatteryInfo[] Bluetooth);
+    BluetoothBatteryInfo[] Bluetooth,
+    DeckSpec[]? Decks = null);
 
 // Contributor extension point: implement IMouseAdapter to add a new mouse
 // protocol family (e.g. Corsair, SteelSeries, CompX, SinoWealth) without

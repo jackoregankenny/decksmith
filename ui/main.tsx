@@ -63,6 +63,13 @@ import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import "./workspaces.css";
 import "./library.css";
+import {
+  DeckHardwareShell,
+  DeckModelSelector,
+  getDeckModel,
+  type DeckModelId,
+} from "./DeckHardware";
+import { createPageFromPreset, deckPresets } from "./presets";
 import { Profiles } from "./Profiles";
 import "./profiles.css";
 import { useControls } from "./useControls";
@@ -132,6 +139,8 @@ const labels = {
 function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const [config, setConfig] = useState(initial);
   const [view, setView] = useState<WorkspaceView>("deck");
+  const [deckModelId, setDeckModelId] = useState<DeckModelId>("elgato-mk2");
+  const [dialReadout, setDialReadout] = useState<string>("");
   const autoMouseTried = useRef(false);
   const adaptedDesk = useRef(false);
   const [saved, save] = useState("Saved locally");
@@ -362,6 +371,20 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     const desk = accessories.desk;
     if (!desk || adaptedDesk.current) return;
     adaptedDesk.current = true;
+    const firstDeck = desk.decks?.[0];
+    if (firstDeck) {
+      const fam = firstDeck.family.toLowerCase();
+      if (fam === "ulanzi") setDeckModelId("ulanzi-d200x");
+      else if (fam === "mirajazz")
+        setDeckModelId(
+          firstDeck.dialCount === 3
+            ? "mirajazz-akp03"
+            : firstDeck.dialCount === 4
+              ? "mirajazz-n4"
+              : "mirajazz-akp153",
+        );
+      else if (fam === "ch57x") setDeckModelId("ch57x-3k1n");
+    }
     if (!desk.hasDeck && !status.deck && desk.mice.length > 0) {
       setView("mouse");
       if (
@@ -478,7 +501,14 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     open(null);
     notify("");
   };
+  const deckModel = getDeckModel(deckModelId);
+  const detectedDeckFamilies = (accessories.desk?.decks ?? []).map((d) =>
+    d.family.toLowerCase(),
+  );
   const noPhysicalDeck = accessories.desk?.hasDeck === false && !status.deck;
+  const activeDeckLabel =
+    accessories.desk?.decks?.[0]?.name ||
+    (deckModelId !== "elgato-mk2" ? deckModel.shortName : noPhysicalDeck ? "Deck (Sim)" : "Deck");
   const deckTab = (
     <button
       key="deck"
@@ -489,8 +519,10 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       onClick={() => openWorkspace("deck")}
     >
       <Grid2X2 size={15} />
-      {noPhysicalDeck ? "Deck (Sim)" : "Deck"}
-      {status.deck && <i className="wsDot" />}
+      {activeDeckLabel}
+      {(status.deck || (accessories.desk?.decks?.length ?? 0) > 0) && (
+        <i className="wsDot" />
+      )}
     </button>
   );
   const mouseTab = !mac && (
@@ -631,6 +663,18 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
               </>
             )}
             <div className="spacer" />
+            {!c.visible && (
+              <DeckModelSelector
+                value={deckModelId}
+                onChange={(nextId) => {
+                  setDeckModelId(nextId);
+                  setDialReadout("");
+                  const nextModel = getDeckModel(nextId);
+                  if (index >= nextModel.keyCount) select(0);
+                }}
+                detectedFamilies={detectedDeckFamilies}
+              />
+            )}
             <div className="mode row">
               <button aria-pressed={!sim} onClick={() => simulate(false)}>
                 <PenLine />
@@ -655,130 +699,169 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                 hover(-1);
             }}
           >
-            <div className="deck" aria-label="15 keys">
-              <div className="engraving">
-                <span className="deckmark">DECKSMITH</span>
-                <div className="spacer" />
-                <div className="vents" />
-                <i className={status.armed ? "lit" : ""} />
-              </div>
-              {page.keys.map((k, i) => (
-                <button
-                  data-key={i}
-                  key={i}
-                  aria-label={"Key " + (i + 1) + " " + k.label}
-                  aria-pressed={
-                    !sim &&
-                    (c.visible
-                      ? !!c.draft &&
-                        c.draft.gesture !== "layer" &&
-                        (c.draft.followPage || c.draft.page === active) &&
-                        c.draft.index === i
-                      : i === index)
+            <DeckHardwareShell
+              model={deckModel}
+              page={page}
+              armed={status.armed}
+              liveReadout={dialReadout}
+              onDialTurn={(dial, delta, nextVal) => {
+                const msg = `${dial.label} ${delta > 0 ? "+" : "−"} → ${nextVal}${dial.unit} (${dial.role})`;
+                setDialReadout(msg);
+                logEvent(`${deckModel.shortName} · ${dial.label}`, msg);
+              }}
+              onDialPress={(dial, muted) => {
+                const msg = muted
+                  ? `${dial.label} pressed → Mute / Reset`
+                  : `${dial.label} pressed → Active`;
+                setDialReadout(msg);
+                logEvent(`${deckModel.shortName} · ${dial.label}`, msg);
+              }}
+              onSideButton={(btn, idx) => {
+                if (btn.id === "prev" || btn.id === "next") {
+                  const curIdx = pages.findIndex((p) => p.id === active);
+                  if (curIdx >= 0 && pages.length > 1) {
+                    const nextIdx =
+                      (curIdx + (btn.id === "next" ? 1 : -1) + pages.length) %
+                      pages.length;
+                    selectPage(pages[nextIdx].id);
+                    const msg = `${btn.label} → Switched to ${pages[nextIdx].name}`;
+                    setDialReadout(msg);
+                    logEvent(`${deckModel.shortName} · ${btn.label}`, msg);
+                    return;
                   }
-                  draggable={
-                    !sim && (!c.visible || (!c.locked && !c.draft && !c.setup))
-                  }
-                  className={
-                    "key " +
-                    (empty(k) ? "empty " : "") +
-                    (pressed === i ? "flash " : "") +
-                    (over === i ? "over" : "")
-                  }
-                  title={
-                    empty(k)
-                      ? "Add an app, file, folder or action"
-                      : plan(k, { type: "key", index: i }, pages, targets)
-                          .summary
-                  }
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData(KEY_TYPE, String(i));
-                    e.dataTransfer.effectAllowed = "move";
-                    swapFrom(i);
-                  }}
-                  onDragOver={(e) => {
-                    if (!sim && !c.visible && canDrop(e)) {
+                }
+                const targetPage = pages[idx];
+                if (targetPage) {
+                  selectPage(targetPage.id);
+                  const msg = `${btn.label} → Page ${targetPage.name}`;
+                  setDialReadout(msg);
+                  logEvent(`${deckModel.shortName} · ${btn.label}`, msg);
+                } else {
+                  const msg = `${btn.label} pressed (${btn.hint})`;
+                  setDialReadout(msg);
+                  logEvent(`${deckModel.shortName} · ${btn.label}`, msg);
+                }
+              }}
+              renderKey={(i) => {
+                const k = page.keys[i];
+                return (
+                  <button
+                    data-key={i}
+                    key={i}
+                    aria-label={"Key " + (i + 1) + " " + k.label}
+                    aria-pressed={
+                      !sim &&
+                      (c.visible
+                        ? !!c.draft &&
+                          c.draft.gesture !== "layer" &&
+                          (c.draft.followPage || c.draft.page === active) &&
+                          c.draft.index === i
+                        : i === index)
+                    }
+                    draggable={
+                      !sim &&
+                      (!c.visible || (!c.locked && !c.draft && !c.setup))
+                    }
+                    className={
+                      "key " +
+                      (empty(k) ? "empty " : "") +
+                      (pressed === i ? "flash " : "") +
+                      (over === i ? "over" : "")
+                    }
+                    title={
+                      empty(k)
+                        ? "Add an app, file, folder or action"
+                        : plan(k, { type: "key", index: i }, pages, targets)
+                            .summary
+                    }
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(KEY_TYPE, String(i));
+                      e.dataTransfer.effectAllowed = "move";
+                      swapFrom(i);
+                    }}
+                    onDragOver={(e) => {
+                      if (!sim && !c.visible && canDrop(e)) {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect =
+                          e.dataTransfer.types.includes(KEY_TYPE)
+                            ? "move"
+                            : "copy";
+                        hover(i);
+                      }
+                    }}
+                    onDragLeave={() => hover(-1)}
+                    onDragEnd={() => {
+                      hover(-1);
+                      swapFrom(-1);
+                    }}
+                    onDrop={(e) => {
                       e.preventDefault();
-                      e.dataTransfer.dropEffect = e.dataTransfer.types.includes(
-                        KEY_TYPE,
-                      )
-                        ? "move"
-                        : "copy";
-                      hover(i);
-                    }
-                  }}
-                  onDragLeave={() => hover(-1)}
-                  onDragEnd={() => {
-                    hover(-1);
-                    swapFrom(-1);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    hover(-1);
-                    swapFrom(-1);
-                    if (sim || c.visible) {
-                      notify("Open the key editor to assign items.");
-                      return;
-                    }
-                    const data = e.dataTransfer.getData(KEY_TYPE);
-                    if (!data) {
-                      lib.drop(e, i);
-                      return;
-                    }
-                    if (/^(\d|1[0-4])$/.test(data)) {
-                      change(moveKey(config, page, +data, i));
+                      hover(-1);
+                      swapFrom(-1);
+                      if (sim || c.visible) {
+                        notify("Open the key editor to assign items.");
+                        return;
+                      }
+                      const data = e.dataTransfer.getData(KEY_TYPE);
+                      if (!data) {
+                        lib.drop(e, i);
+                        return;
+                      }
+                      if (/^(\d|1[0-4])$/.test(data)) {
+                        change(moveKey(config, page, +data, i));
+                        select(i);
+                      }
+                    }}
+                    onClick={() => {
                       select(i);
-                    }
-                  }}
-                  onClick={() => {
-                    select(i);
-                    if (sim) test(i);
-                    else if (c.visible) {
-                      if (c.draft && c.draft.gesture !== "layer")
-                        c.edit({ ...c.draft, page: active, index: i });
-                      else test(i);
-                    } else if (empty(k)) lib.panel(true);
-                    else lib.panel(false);
-                  }}
-                >
-                  <Display
-                    face={k}
-                    snapshot={accessories.data}
-                    image={k.targetId ? targets[k.targetId]?.icon : null}
-                    onFrame={
-                      status.deck || smoke
-                        ? (data) => frame(i, data)
-                        : undefined
-                    }
-                  />
-                  {over === i && swapping !== i && (
-                    <>
-                      {lib.dragged && (
-                        <span className="dragPreview" aria-hidden>
-                          <Display
-                            face={localFace({
-                              ...lib.dragged,
-                              kind: "app",
-                              path: "",
-                            })}
-                            image={lib.dragged.icon}
-                          />
+                      if (sim) test(i);
+                      else if (c.visible) {
+                        if (c.draft && c.draft.gesture !== "layer")
+                          c.edit({ ...c.draft, page: active, index: i });
+                        else test(i);
+                      } else if (empty(k)) lib.panel(true);
+                      else lib.panel(false);
+                    }}
+                  >
+                    <Display
+                      face={k}
+                      snapshot={accessories.data}
+                      image={k.targetId ? targets[k.targetId]?.icon : null}
+                      onFrame={
+                        status.deck || smoke
+                          ? (data) => frame(i, data)
+                          : undefined
+                      }
+                    />
+                    {over === i && swapping !== i && (
+                      <>
+                        {lib.dragged && (
+                          <span className="dragPreview" aria-hidden>
+                            <Display
+                              face={localFace({
+                                ...lib.dragged,
+                                kind: "app",
+                                path: "",
+                              })}
+                              image={lib.dragged.icon}
+                            />
+                          </span>
+                        )}
+                        <span className="dropHint">
+                          {swapping >= 0
+                            ? empty(k)
+                              ? "Move"
+                              : "Swap"
+                            : empty(k)
+                              ? "Add here"
+                              : "Replace…"}
                         </span>
-                      )}
-                      <span className="dropHint">
-                        {swapping >= 0
-                          ? empty(k)
-                            ? "Move"
-                            : "Swap"
-                          : empty(k)
-                            ? "Add here"
-                            : "Replace…"}
-                      </span>
-                    </>
-                  )}
-                </button>
-              ))}
-            </div>
+                      </>
+                    )}
+                  </button>
+                );
+              }}
+            />
           </div>
           {c.visible ? (
             c.pad ? (
@@ -1034,6 +1117,26 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
               )}
               {modal === "new" && (
                 <>
+                  <div className="presetSection">
+                    <span className="presetHeading">Starter templates</span>
+                    <div className="presetList">
+                      {deckPresets.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          className="presetCard"
+                          data-preset={preset.id}
+                          onClick={() => add(createPageFromPreset(preset))}
+                        >
+                          <div className="presetCardTop">
+                            <strong>{preset.name}</strong>
+                            <span>{preset.recommendedFor.slice(0, 2).join(" · ")}</span>
+                          </div>
+                          <small>{preset.description}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {!pages.some((p) => p.id === "system") && (
                     <button
                       className="soft"

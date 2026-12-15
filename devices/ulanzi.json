@@ -1,0 +1,52 @@
+{
+  "vendor": "Ulanzi",
+  "protocol": "ulanzi-hid-1024",
+  "notes": "Declarative USB HID catalog for Ulanzi D200 / D200H / D200X Creative Deck (VID 0x2207, PID 0x0019, 1024-byte vendor HID packets framed with 0x7C 0x7C).",
+  "devices": [
+    {
+      "id": "ulanzi-d200",
+      "name": "Ulanzi D200",
+      "vid": "0x2207",
+      "pid": "0x0019",
+      "packetSize": 1024,
+      "columns": 5,
+      "rows": 3,
+      "keyCount": 14,
+      "keyPixels": 196,
+      "dialCount": 0,
+      "sideButtonCount": 0,
+      "hasInfoStrip": true,
+      "notes": "13 LCD keys + 1 wide info key"
+    },
+    {
+      "id": "ulanzi-d200h",
+      "name": "Ulanzi D200H",
+      "vid": "0x2207",
+      "pid": "0x0019",
+      "packetSize": 1024,
+      "columns": 5,
+      "rows": 3,
+      "keyCount": 14,
+      "keyPixels": 196,
+      "dialCount": 0,
+      "sideButtonCount": 0,
+      "hasInfoStrip": true,
+      "notes": "13 LCD keys + 1 wide info key + USB-C hub"
+    },
+    {
+      "id": "ulanzi-d200x",
+      "name": "Ulanzi D200X Creative Deck",
+      "vid": "0x2207",
+      "pid": "0x0019",
+      "packetSize": 1024,
+      "columns": 5,
+      "rows": 3,
+      "keyCount": 14,
+      "keyPixels": 196,
+      "dialCount": 3,
+      "sideButtonCount": 2,
+      "hasInfoStrip": true,
+      "notes": "14 LCD keys, 3 pressable rotary dials, 2 side buttons, 5.5-inch 960x540 display, 8-in-1 hub"
+    }
+  ]
+}

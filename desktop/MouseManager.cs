@@ -8,6 +8,9 @@ internal sealed class MouseManager : IDisposable
 {
     private readonly LogitechMouse logitech = new();
     private readonly RazerMouse razer = new();
+    private readonly MirajazzDeck mirajazz = new();
+    private readonly UlanziDeck ulanzi = new();
+    private readonly Ch57xPad ch57x = new();
     private readonly IMouseAdapter[] adapters;
     private IMouseAdapter? active;
 
@@ -20,15 +23,37 @@ internal sealed class MouseManager : IDisposable
     public DetectedMouse[] ScanMice() =>
         adapters.SelectMany(a => a.ScanCandidates()).ToArray();
 
-    public DeskPresence ScanDeskPresence()
+    public DeckSpec[] ScanDecks()
     {
-        bool hasDeck = false;
+        var found = new List<DeckSpec>();
+        try { found.AddRange(mirajazz.ScanCandidates()); } catch { }
+        try { found.AddRange(ulanzi.ScanCandidates()); } catch { }
         try
         {
-            hasDeck = StreamDeck.EnumerateDevices(Hardware.StreamDeckMK2)
+            foreach (var pad in ch57x.ScanCandidates())
+            {
+                found.Add(new DeckSpec(
+                    pad.Id, pad.Name, pad.Vendor, "ch57x",
+                    Math.Max(1, Math.Min(pad.Keys, 4)),
+                    Math.Max(1, (int)Math.Ceiling(pad.Keys / 4.0)),
+                    pad.Keys, 0, pad.Knobs, 0, false, false));
+            }
+        }
+        catch { }
+        return found.ToArray();
+    }
+
+    public DeskPresence ScanDeskPresence()
+    {
+        bool hasMk2 = false;
+        try
+        {
+            hasMk2 = StreamDeck.EnumerateDevices(Hardware.StreamDeckMK2)
                 .Any(d => d.DevicePath.Contains("vid_0fd9&pid_0080", StringComparison.OrdinalIgnoreCase));
         }
         catch { }
+
+        var decks = ScanDecks();
 
         string[] keyboards = [];
         try
@@ -42,7 +67,7 @@ internal sealed class MouseManager : IDisposable
         }
         catch { }
 
-        return new(hasDeck, ScanMice(), keyboards, BluetoothBattery.Scan());
+        return new(hasMk2 || decks.Length > 0, ScanMice(), keyboards, BluetoothBattery.Scan(), decks);
     }
 
     public async Task<LogitechReading> ConnectAsync(string? candidateId = null, CancellationToken token = default)
@@ -126,5 +151,7 @@ internal sealed class MouseManager : IDisposable
     {
         active = null;
         foreach (var adapter in adapters) adapter.Dispose();
+        mirajazz.Dispose();
+        ulanzi.Dispose();
     }
 }

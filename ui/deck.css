@@ -202,3 +202,467 @@
   color: #d3d5db;
   opacity: 0.72;
 }
+
+/* Multi-deck hardware simulator chassis (Ulanzi D200X, Mirabox/Ajazz, CH57x) */
+.deckModelWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.deckModelSelect {
+  width: auto;
+  min-width: 152px;
+  max-width: 236px;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  font-size: 12px;
+  font-weight: 560;
+  border-radius: 9px;
+  background: #f5f5f3;
+  color: #303236;
+  box-shadow:
+    inset 0 0 0 1px #d7d7d3,
+    0 1px 2px #00000008;
+}
+.deckResetBtn {
+  min-height: 30px;
+  width: 30px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.deckResetBtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.canvas .deck.deckCustom {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--width) * 0.022);
+  padding: calc(var(--width) * 0.074) var(--inset) calc(var(--width) * 0.04);
+}
+.canvas .deck.deck-ulanzi-d200x {
+  --width: min(86cqw, 118cqh, 880px);
+}
+.canvas .deck.deck-mirajazz-akp03 {
+  --width: min(74cqw, 92cqh, 620px);
+}
+.canvas .deck.deck-mirajazz-n4 {
+  --width: min(86cqw, 126cqh, 860px);
+}
+.canvas .deck.deck-mirajazz-akp153 {
+  --width: min(88cqw, 148cqh, 940px);
+}
+.canvas .deck.deck-ch57x-3k1n {
+  --width: min(72cqw, 112cqh, 580px);
+  border-radius: calc(var(--width) * 0.075);
+}
+
+.deckBodyRow {
+  display: flex;
+  align-items: stretch;
+  gap: calc(var(--width) * 0.022);
+  min-width: 0;
+}
+.deckKeyGrid {
+  flex: 1;
+  display: grid;
+  gap: calc(var(--width) * 0.022);
+  min-width: 0;
+}
+
+.deckInfoTop {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.7fr auto;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #0b0d12 0%, #12151d 100%);
+  border: 1px solid #30343f;
+  box-shadow:
+    inset 0 1px 0 #ffffff12,
+    0 2px 6px #00000055;
+  color: #e6e8ee;
+}
+.deckInfoCell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.deckInfoCell + .deckInfoCell {
+  padding-left: 10px;
+  border-left: 1px solid #ffffff14;
+}
+.deckInfoLabel {
+  font: 600 9.5px Consolas, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7d8392;
+}
+.deckInfoCell strong {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f0f2f6;
+}
+.deckInfoClock strong {
+  font-family: Consolas, monospace;
+  color: #ff8c5a;
+}
+
+.deckStatusSlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  aspect-ratio: 1;
+  border-radius: 16%;
+  background: radial-gradient(circle at 50% 25%, #1d212c 0%, #0b0d12 85%);
+  border: 1px solid #2b2f3a;
+  box-shadow: inset 0 1px 0 #ffffff14;
+  color: #eef0f5;
+  padding: 6px;
+  text-align: center;
+}
+.deckStatusTag {
+  font: 600 9px Consolas, monospace;
+  letter-spacing: 0.12em;
+  color: #ff7943;
+}
+.deckStatusSlot strong {
+  font: 700 15px Consolas, monospace;
+  letter-spacing: -0.02em;
+}
+.deckStatusSlot small {
+  font-size: 10px;
+  color: #8f96a6;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deckInfoSide {
+  width: 15%;
+  min-width: 72px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #0b0d12 0%, #131620 100%);
+  border: 1px solid #2e323d;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: #e7e9ef;
+  box-shadow: inset 0 1px 0 #ffffff12;
+}
+.deckSideBadge {
+  font: 600 9px Consolas, monospace;
+  letter-spacing: 0.14em;
+  color: #ff7a45;
+}
+.deckInfoSide strong {
+  font: 700 14px Consolas, monospace;
+}
+.deckSideBar {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 54px;
+}
+.deckSideBar i {
+  display: block;
+  width: 7px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ff7a45 0%, #ff5b24 100%);
+  opacity: 0.88;
+}
+.deckInfoSide small {
+  font-size: 10px;
+  color: #8f95a3;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deckTouchStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #0a0c10;
+  border: 1px solid #2d313c;
+  box-shadow: inset 0 1px 0 #ffffff12;
+}
+.deckTouchCell {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.deckTouchMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: #9ba1b0;
+}
+.deckTouchMeta strong {
+  font-family: Consolas, monospace;
+  color: #f0f2f7;
+  font-size: 11px;
+}
+.deckTouchTrack {
+  height: 4px;
+  border-radius: 99px;
+  background: #232732;
+  overflow: hidden;
+}
+.deckTouchTrack i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff6c36, #ff9966);
+  transition: width 0.12s ease;
+}
+
+.deckEdgeButtons {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  width: 44px;
+  flex: none;
+}
+.deckEdgeBtn {
+  min-height: 46px;
+  padding: 0 4px;
+  border-radius: 10px;
+  font: 600 10px Consolas, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #cfd3dc;
+  background: linear-gradient(180deg, #2e3037 0%, #1d1f24 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 2px 4px #00000066,
+    0 0 0 1px #111215;
+}
+.deckEdgeBtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #393c45 0%, #24262d 100%);
+  color: white;
+}
+.deckEdgeBtn.flash {
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 0 0 1.5px var(--accent);
+  color: #ff9c73;
+}
+
+.deckDialRow {
+  display: grid;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid #ffffff12;
+}
+.deckDialUnit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 2px;
+  border-radius: 12px;
+  background: #17181c;
+  border: 1px solid #2a2c33;
+}
+.deckDialControlRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.deckDialStep {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: #9ba0ad;
+  background: #23252c;
+  box-shadow: inset 0 1px 0 #ffffff18;
+}
+.deckDialStep:hover:not(:disabled) {
+  background: #32353f;
+  color: white;
+}
+.deckDialStep svg {
+  width: 12px;
+  height: 12px;
+}
+.deckKnob {
+  width: 52px;
+  height: 52px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #474a54 0%, #1d1f25 65%, #111216 100%);
+  box-shadow:
+    inset 0 1px 2px #ffffff36,
+    0 0 0 2px #0a0b0d,
+    0 0 0 3px #363943,
+    0 6px 12px #00000088;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.deckKnob:hover:not(:disabled) {
+  background: radial-gradient(circle at 35% 28%, #525663 0%, #22242b 65%, #131418 100%);
+}
+.deckKnob.pressed {
+  transform: scale(0.93);
+  box-shadow:
+    inset 0 1px 2px #ffffff28,
+    0 0 0 2px var(--accent),
+    0 2px 6px #00000088;
+}
+.deckKnob.muted .deckKnobPip {
+  background: #676c79;
+  box-shadow: none;
+}
+.deckKnobCap {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #2f323a 0%, #191b20 75%);
+  border: 1px solid #ffffff16;
+  display: flex;
+  justify-content: center;
+  padding-top: 5px;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.deckKnobPip {
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 6px #ff5b2499;
+}
+.deckDialCaption {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+}
+.deckDialName {
+  color: #9ba0ad;
+  font-weight: 520;
+}
+.deckDialVal {
+  font-family: Consolas, monospace;
+  color: #f1f2f5;
+  font-size: 11px;
+}
+
+.deckBottomButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.deckBottomBtn {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #2b2d34 0%, #1b1d22 100%);
+  color: #d8dce6;
+  box-shadow:
+    inset 0 1px 0 #ffffff22,
+    0 2px 4px #00000060;
+  justify-content: space-between;
+}
+.deckBottomBtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #353841 0%, #23252c 100%);
+  color: white;
+}
+.deckBottomBtn small {
+  color: #8f95a4;
+  font-size: 10.5px;
+}
+.deckBottomBtn.flash {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+/* Premade starter page templates inside New page dialog */
+.presetSection {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.presetHeading {
+  font: 600 10.5px Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.presetList {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 256px;
+  overflow-y: auto;
+  padding: 1px 3px 2px 1px;
+}
+.presetCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 3px;
+  text-align: left;
+  white-space: normal;
+  padding: 10px 12px;
+  min-height: 0;
+  flex: none;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px #dfdfdc;
+}
+.presetCard:hover:not(:disabled) {
+  background: #f5f5f2;
+  box-shadow: inset 0 0 0 1px #c8c8c3;
+}
+.presetCardTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.presetCardTop strong {
+  font-size: 13px;
+  font-weight: 620;
+  color: #1f2023;
+  flex: none;
+}
+.presetCardTop span {
+  font-size: 11px;
+  color: #7b7c80;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.presetCard small {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

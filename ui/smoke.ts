@@ -31,6 +31,56 @@ async function capture(name: string) {
 export async function run(scenario?: string) {
   try {
     if (scenario) {
+      if (scenario === "ulanzi" || scenario === "mirajazz" || scenario === "presets") {
+        await until(
+          () =>
+            find('[data-ws="deck"]').getAttribute("aria-selected") === "true",
+          "Deck scenario did not stay on Deck workspace for " + scenario,
+        );
+        if (scenario === "ulanzi") {
+          await until(
+            () => !!document.querySelector('[data-deck-model="ulanzi-d200x"]'),
+            "Ulanzi D200X deck layout did not load",
+          );
+          await click('[data-dial-inc="d1"]');
+          await click('[data-dial-press="d2"]');
+          await until(
+            () => find(".entries").textContent.includes("Timeline"),
+            "Dial press did not log in activity",
+          );
+          await pause(120);
+          await capture("scenario-ulanzi");
+        } else if (scenario === "mirajazz") {
+          await until(
+            () => !!document.querySelector('[data-deck-model="mirajazz-akp03"]'),
+            "Mirajazz AKP03 deck layout did not load",
+          );
+          await click('[data-dial-inc="k1"]');
+          await click('[data-side-btn="m2"]');
+          await until(
+            () => find(".entries").textContent.includes("M2"),
+            "Side button did not log in activity",
+          );
+          await pause(120);
+          await capture("scenario-mirajazz");
+        } else if (scenario === "presets") {
+          await click(".newPage");
+          await until(
+            () => !!document.querySelector('[data-preset="video-editing"]'),
+            "Premade starter templates missing",
+          );
+          await pause(120);
+          await capture("scenario-presets");
+          await click('[data-preset="video-editing"]');
+          await until(
+            () => find("nav h1").textContent === "Video Editing",
+            "Video Editing preset page was not created",
+          );
+          await capture("scenario-presets-applied");
+        }
+        send("done", { error: "" });
+        return;
+      }
       await until(
         () =>
           find('[data-ws="mouse"]').getAttribute("aria-selected") === "true",

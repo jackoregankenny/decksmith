@@ -14,7 +14,12 @@ Decksmith’s goal is simple: **one fast, tiny, open-source desk controller so y
 
 ## Shipped today
 
-- **Elgato Stream Deck MK.2 & Stream Deck Pedal**: 15 live LCD keys, drag/reorder, 20 pages, per-app automatic pages, multi-step macros, local JSON status keys, and hardware-free simulator.
+- **Multi-deck support & interactive hardware simulator**:
+  - **Elgato Stream Deck MK.2 & Stream Deck Pedal**: 15 live LCD keys, drag/reorder, 20 pages, per-app automatic pages, multi-step macros, local JSON status keys, and hardware-free simulator.
+  - **Mirabox / Ajazz (`mirajazz` family)** *(protocol-tested, awaiting community physical reports)*: 31 models in [devices/mirajazz.json](devices/mirajazz.json) (Ajazz AKP153/AKP03/AKP05, Mirabox HSV293S/N1/N3/N4/M18, Soomfon, VSDinside, Fifine D6, Redragon SS-551/SS-552, Mars Gaming, Womier D15, TreasLin N3) via 512B/1024B CRT HID protocol ([MirajazzDeck.cs](desktop/MirajazzDeck.cs)).
+  - **Ulanzi Creative Decks (D200 / D200H / D200X)** *(protocol-tested, awaiting community physical reports)*: [devices/ulanzi.json](devices/ulanzi.json) + `0x7C 0x7C` 1024B HID ZIP/PNG protocol with 14 LCD keys, 3 pressable rotary dials, 2 side buttons, and 5.5" status strip ([UlanziDeck.cs](desktop/UlanziDeck.cs)).
+  - **CH57x AliExpress mini macro pads & SayoDevice catalog** *(protocol-tested, awaiting community physical reports)*: [devices/macropads.json](devices/macropads.json) + `ch57x-keyboard-tool`-compatible 65-byte HID key/media/knob/LED programmer ([Ch57xPad.cs](desktop/Ch57xPad.cs)).
+  - **Interactive hardware simulator & premade starter templates**: switch the live Deck canvas between Stream Deck MK.2, Ulanzi D200X, Ajazz AKP153, Ajazz AKP03/Mirabox N3, Mirabox N4, and CH57x Mini Pad (with scrollable/pressable dials & side buttons), and spin up Video Editing, Coding & Dev, Streaming & Studio, Audio & Media, or Desk Productivity starter pages in 1 click ([presets/README.md](presets/README.md)).
 - **Logitech HID++ 2.0 mice (G HUB + Options+ replacement)** (verified on **G502 X PLUS**; self-describing discovery for G / Pro / MX / Ergo over USB, Lightspeed, Bolt, and Unifying):
   - Live battery % (`0x1004` / `0x1000` / `0x1001` voltage curve), charging & external power status, plus lightweight local **battery history sparkline & drain/charge rate estimate**.
   - Dynamic hardware capability discovery (`0x0001`), firmware version, sensor DPI range/steps (`0x2201`), extended polling rates (`0x8060` / `0x8061` up to 8000 Hz), and live arbitrary DPI switching.
@@ -56,17 +61,17 @@ A huge amount of great hardware ships with heavy, buggy, account-gated companion
 
 ---
 
-## Affordable LCD decks & OEM macro pads (Queued)
+## Affordable LCD decks & OEM macro pads
 
 Great inexpensive hardware often ships with rough or sketchy vendor configurators—and most rebrands share just a few open-source-documented USB HID protocols, so one clean adapter unlocks dozens of devices:
 
-| Hardware family | Popular models & rebrands | Protocol / open-source reference |
-| --- | --- | --- |
-| **Mirabox / Ajazz (`mirajazz` family)** | **Ajazz** AKP153 / AKP03 / AKP05, **Mirabox** HSV293S / N1 / N3 / N4 / M18, **Soomfon** Stream Controller / SE / CN003, **VSDinside** N4 / M18, **Fifine** D6, **Redragon** SS-551 / SS-552, **Mars Gaming** MSD-ONE / TWO / Pro, **Womier** D15, **TreasLin** N3 | Single reverse-engineered USB HID protocol family ([`mirajazz`](https://github.com/4ndv/mirajazz) / OpenDeck, 512B & 1024B packets) |
-| **Ulanzi Creative Decks** | **Ulanzi** D200, D200H, D200X (14 LCD keys, 3 rotary dials, 5.5" display, USB-C hub) | USB HID `2207:0019` (`0x7C 0x7C` framed 1024B packets + ZIP/PNG icon bundles) |
-| **CH57x / AliExpress mini macro pads** | Generic 3-key / 4-key / 6-key / 12-key + rotary knob USB/BLE pads (`1189:8890`, `1189:8840`, etc.) | Open-source [`ch57x-keyboard-tool`](https://github.com/kriomant/ch57x-keyboard-tool) HID protocol (replaces sketchy unsigned vendor `.exe` tools) |
-| **SayoDevice mini pads** | SayoDevice O3C / O3C++ (3-key Hall-effect + knob + tiny OLED screen) | USB HID rapid-trigger & keymap protocol |
-| **Loupedeck / Razer Stream Controller** | Loupedeck Live, Live S, CT, Razer Stream Controller | Serial / WebSocket / HID open protocol (OpenDeck / Loupedeck community drivers) |
+| Hardware family | Popular models & rebrands | Protocol / open-source reference | Status |
+| --- | --- | --- | --- |
+| **Mirabox / Ajazz (`mirajazz` family)** | **Ajazz** AKP153 / AKP03 / AKP05, **Mirabox** HSV293S / N1 / N3 / N4 / M18, **Soomfon** CN001 / SE / CN003, **VSDinside** N4 / M18, **Fifine** D6, **Redragon** SS-551 / SS-552, **Mars Gaming** MSD-ONE / TWO / Pro, **Womier** D15, **TreasLin** N3 | Single reverse-engineered USB HID protocol family ([`mirajazz`](https://github.com/4ndv/mirajazz) / OpenDeck, 512B & 1024B packets, [devices/mirajazz.json](devices/mirajazz.json)) | **Implemented + Simulated (hardware verification welcome)** |
+| **Ulanzi Creative Decks** | **Ulanzi** D200, D200H, D200X (14 LCD keys, 3 rotary dials, 2 side buttons, 5.5" display, USB-C hub) | USB HID `2207:0019` (`0x7C 0x7C` framed 1024B packets + ZIP/PNG icon bundles, [devices/ulanzi.json](devices/ulanzi.json)) | **Implemented + Simulated (hardware verification welcome)** |
+| **CH57x / AliExpress mini macro pads** | Generic 3-key / 4-key / 6-key / 12-key + rotary knob USB/BLE pads (`1189:8890`, `1189:8840`, `1189:8842`, `1189:8850`) | Open-source [`ch57x-keyboard-tool`](https://github.com/kriomant/ch57x-keyboard-tool) 65-byte HID protocol ([devices/macropads.json](devices/macropads.json)) | **Implemented + Simulated (hardware verification welcome)** |
+| **SayoDevice mini pads** | SayoDevice O3C / O3C++ (3-key Hall-effect + knob + tiny OLED screen) | USB HID rapid-trigger & keymap protocol (cataloged in [devices/macropads.json](devices/macropads.json)) | Cataloged · Protocol next |
+| **Loupedeck / Razer Stream Controller** | Loupedeck Live, Live S, CT, Razer Stream Controller | Serial / WebSocket / HID open protocol (OpenDeck / Loupedeck community drivers) | Queued |
 
 ---
 

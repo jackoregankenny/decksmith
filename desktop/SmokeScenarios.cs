@@ -28,6 +28,25 @@ sealed partial class Editor
                 ],
                 Keyboards: ["Wooting 60HE+", "MX Mechanical Mini"],
                 Bluetooth: [new("MX Mechanical Mini", 91)]),
+            "ulanzi" => new(
+                HasDeck: true,
+                Mice: [],
+                Keyboards: [],
+                Bluetooth: [],
+                Decks:
+                [
+                    new("ulanzi:2207:0019:sim01", "Ulanzi D200X", "Ulanzi", "ulanzi", 5, 3, 14, 196, 3, 2, true, true)
+                ]),
+            "mirajazz" => new(
+                HasDeck: true,
+                Mice: [],
+                Keyboards: [],
+                Bluetooth: [],
+                Decks:
+                [
+                    new("mirajazz:0300:1001:sim01", "Ajazz AKP03 / Mirabox N3", "Mirabox / Ajazz", "mirajazz", 3, 2, 6, 60, 3, 3, false, true)
+                ]),
+            "presets" => new(HasDeck: true, Mice: [], Keyboards: [], Bluetooth: []),
             _ => new(true, [], [], [])
         };
         Send(new { type = "desk", desk = presence });
