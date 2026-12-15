@@ -56,6 +56,20 @@ A huge amount of great hardware ships with heavy, buggy, account-gated companion
 
 ---
 
+## Affordable LCD decks & OEM macro pads (Queued)
+
+Great inexpensive hardware often ships with rough or sketchy vendor configurators—and most rebrands share just a few open-source-documented USB HID protocols, so one clean adapter unlocks dozens of devices:
+
+| Hardware family | Popular models & rebrands | Protocol / open-source reference |
+| --- | --- | --- |
+| **Mirabox / Ajazz (`mirajazz` family)** | **Ajazz** AKP153 / AKP03 / AKP05, **Mirabox** HSV293S / N1 / N3 / N4 / M18, **Soomfon** Stream Controller / SE / CN003, **VSDinside** N4 / M18, **Fifine** D6, **Redragon** SS-551 / SS-552, **Mars Gaming** MSD-ONE / TWO / Pro, **Womier** D15, **TreasLin** N3 | Single reverse-engineered USB HID protocol family ([`mirajazz`](https://github.com/4ndv/mirajazz) / OpenDeck, 512B & 1024B packets) |
+| **Ulanzi Creative Decks** | **Ulanzi** D200, D200H, D200X (14 LCD keys, 3 rotary dials, 5.5" display, USB-C hub) | USB HID `2207:0019` (`0x7C 0x7C` framed 1024B packets + ZIP/PNG icon bundles) |
+| **CH57x / AliExpress mini macro pads** | Generic 3-key / 4-key / 6-key / 12-key + rotary knob USB/BLE pads (`1189:8890`, `1189:8840`, etc.) | Open-source [`ch57x-keyboard-tool`](https://github.com/kriomant/ch57x-keyboard-tool) HID protocol (replaces sketchy unsigned vendor `.exe` tools) |
+| **SayoDevice mini pads** | SayoDevice O3C / O3C++ (3-key Hall-effect + knob + tiny OLED screen) | USB HID rapid-trigger & keymap protocol |
+| **Loupedeck / Razer Stream Controller** | Loupedeck Live, Live S, CT, Razer Stream Controller | Serial / WebSocket / HID open protocol (OpenDeck / Loupedeck community drivers) |
+
+---
+
 ## Later down the line ("Not yet")
 
 Ideas we like and want to keep visible, intentionally deferred until core mouse, deck, and lighting support is rock-solid:
@@ -66,7 +80,6 @@ Ideas we like and want to keep visible, intentionally deferred until core mouse,
 - **Per-app Windows audio mixer**: bind MIDI faders, Stream Deck keys, or mouse scroll to individual application volumes (Discord, Spotify, browser, game).
 - **Native macOS & Linux hardware backends**: `IOHIDManager` / `IORegistry` on macOS and `evdev` / `hidraw` / `UPower` on Linux.
 - **Additional Elgato Stream Deck models**: Mini, XL, Plus (dials + touch strip), Neo.
-- **Ulanzi Creative Decks (D200 / D200H / D200X)**: 14 LCD keys, 3 pressable rotary dials, and 5.5" status screen (`VID 0x2207 / PID 0x0019`, open-source `0x7C 0x7C` framed USB HID protocol) — replacing Ulanzi Studio with native Decksmith support.
 
 ---
 
