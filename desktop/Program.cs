@@ -55,6 +55,9 @@ sealed partial class Editor : Form
     LogitechReading? simulatedMouse;
     string? simulatedMouseId;
     BatteryHistorySnapshot? simulatedBatteryHistory;
+    FileSystemWatcher? wwwrootWatch;
+    DateTime lastHotReloadUtc;
+    bool hotReloading;
     public int Result { get; private set; }
 
     public Editor(LaunchMode mode)
@@ -153,6 +156,7 @@ sealed partial class Editor : Form
                 mapped.Clear();
             };
             web.Navigate(Origin + "index.html");
+            if (!smoke) StartHotReloadWatch();
             if (smoke)
             {
                 await Task.Delay(90000);
@@ -216,15 +220,35 @@ sealed partial class Editor : Form
                     await AcceptItems(command, msg, e);
                     return;
                 case "init":
-                    primary.Initialize();
-                    live.Set(false);
-                    ResetAccessories();
+                    bool preserveAccessories = hotReloading;
+                    hotReloading = false;
+                    if (!preserveAccessories)
+                    {
+                        primary.Initialize();
+                        live.Set(false);
+                        ResetAccessories();
+                    }
                     Send(new { type = "load", data = store.Read(), smoke, scenario });
                     Status();
                     if (!smoke)
                     {
                         var presence = await Task.Run(mouse.ScanDeskPresence);
                         if (!IsDisposed) Send(new { type = "desk", desk = presence });
+                        if (preserveAccessories && !IsDisposed && (lights.State != null || reading != null))
+                        {
+                            Send(new
+                            {
+                                type = "accessories",
+                                device = reading != null ? "mouse" : "light",
+                                light = lights.State,
+                                mouse = reading,
+                                activeMouseId = mouse.ActiveCandidateId,
+                                batteryHistory = mouseBatteryHistory,
+                                bluetooth,
+                                completed = true,
+                                error = (string?)null
+                            });
+                        }
                     }
                     else if (scenario != null)
                     {
@@ -361,8 +385,43 @@ sealed partial class Editor : Form
             }
         }
     }
+    void StartHotReloadWatch()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (!Directory.Exists(root)) return;
+        try
+        {
+            wwwrootWatch = new FileSystemWatcher(root, ".hotreload")
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.FileName,
+                EnableRaisingEvents = true
+            };
+            FileSystemEventHandler trigger = (_, _) =>
+            {
+                var now = DateTime.UtcNow;
+                if ((now - lastHotReloadUtc).TotalMilliseconds < 350) return;
+                lastHotReloadUtc = now;
+                try
+                {
+                    BeginInvoke(() =>
+                    {
+                        if (IsDisposed || view.CoreWebView2 == null) return;
+                        hotReloading = true;
+                        view.CoreWebView2.Reload();
+                    });
+                }
+                catch (InvalidOperationException) { }
+            };
+            wwwrootWatch.Changed += trigger;
+            wwwrootWatch.Created += trigger;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        wwwrootWatch?.Dispose();
+        wwwrootWatch = null;
         CloseTray();
         live.Dispose();
         ResetAccessories();

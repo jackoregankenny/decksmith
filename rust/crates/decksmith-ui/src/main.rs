@@ -52,6 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let active_ui_dir = Arc::new(RwLock::new(initial_ui_dir));
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    let proxy_watch = event_loop.create_proxy();
 
     let window = WindowBuilder::new()
         .with_title("Decksmith")
@@ -61,7 +62,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let ui_dir_proto = Arc::clone(&active_ui_dir);
     let ui_dir_ipc = Arc::clone(&active_ui_dir);
+    let ui_dir_watch = Arc::clone(&active_ui_dir);
     let endpoint_ipc = endpoint.clone();
+    let endpoint_watch = endpoint.clone();
+
+    // Watch the daemon's active overlay pointer file so external CLI hot updates
+    // (e.g. `npm run dev:live` calling `decksmithd --apply-overlay`) automatically
+    // hot-reload an open `decksmith-ui` window without restarting or polling HID.
+    thread::spawn(move || {
+        let active_pointer = default_runtime_pointer_path();
+        let mut last_bytes = fs::read(&active_pointer).ok();
+        loop {
+            thread::sleep(Duration::from_millis(750));
+            let current = fs::read(&active_pointer).ok();
+            if current != last_bytes && current.is_some() {
+                last_bytes = current;
+                if let Ok(DaemonResponse::Status { runtime, .. }) =
+                    query_daemon(&endpoint_watch, &DaemonRequest::Status)
+                {
+                    let next_dir = PathBuf::from(&runtime.ui_dir);
+                    if let Ok(mut guard) = ui_dir_watch.write() {
+                        *guard = next_dir.clone();
+                    }
+                    let _ = proxy_watch.send_event(UserEvent::EmitMessage(serde_json::json!({
+                        "type": "runtime",
+                        "runtime": runtime
+                    })));
+                    let _ = proxy_watch.send_event(UserEvent::HotReload(next_dir));
+                }
+            }
+        }
+    });
 
     let (ipc_tx, ipc_rx) = mpsc::channel::<String>();
     let worker_initial_desk = initial_desk.clone();
@@ -200,6 +231,7 @@ fn serve_static_asset(root: &Path, raw_path: &str) -> Response<std::borrow::Cow<
         Ok(bytes) => Response::builder()
             .status(StatusCode::OK)
             .header("Content-Type", mime_type_for(&target))
+            .header("Cache-Control", "no-store")
             .body(std::borrow::Cow::Owned(bytes))
             .unwrap(),
         Err(_) => Response::builder()
@@ -207,6 +239,50 @@ fn serve_static_asset(root: &Path, raw_path: &str) -> Response<std::borrow::Cow<
             .body(std::borrow::Cow::Borrowed(b"Not found".as_slice()))
             .unwrap(),
     }
+}
+
+fn default_runtime_pointer_path() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) {
+            return PathBuf::from(local_app_data)
+                .join("Decksmith")
+                .join("runtime")
+                .join("active.json");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("Decksmith")
+                .join("runtime")
+                .join("active.json");
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        if let Some(xdg_data) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+            return PathBuf::from(xdg_data)
+                .join("decksmith")
+                .join("runtime")
+                .join("active.json");
+        }
+        if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+            return PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join("decksmith")
+                .join("runtime")
+                .join("active.json");
+        }
+    }
+    std::env::temp_dir()
+        .join("Decksmith")
+        .join("runtime")
+        .join("active.json")
 }
 
 fn mime_type_for(path: &Path) -> &'static str {
