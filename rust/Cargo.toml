@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/decksmith-protocol",
+    "crates/decksmith-devices",
+    "crates/decksmith-updater",
+    "crates/decksmithd",
+    "crates/decksmith-ui",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/jackoregankenny/decksmith"
+authors = ["Decksmith Contributors"]
+
+[workspace.dependencies]
+decksmith-protocol = { path = "crates/decksmith-protocol" }
+decksmith-devices = { path = "crates/decksmith-devices" }
+decksmith-updater = { path = "crates/decksmith-updater" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.10"
+hex = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+hidapi = "2"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

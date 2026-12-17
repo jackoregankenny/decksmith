@@ -1,0 +1,228 @@
+//! `decksmith-ui` — thin, ephemeral cross-platform OS WebView shell (`tao` + `wry`).
+//!
+//! Uses WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux.
+//! Connects to `decksmithd` over local IPC, resolves the active hot-swappable
+//! UI overlay directory, serves it via a sandboxed custom protocol, and EXITS
+//! COMPLETELY (0 MB UI RAM) when the window is closed — leaving only the
+//! ~5–10 MB `decksmithd` background daemon running.
+
+use std::fs;
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, RwLock};
+use std::thread;
+use std::time::Duration;
+
+use decksmith_protocol::{DaemonRequest, DaemonResponse, DeskPresence, default_ipc_endpoint};
+#[cfg(not(windows))]
+use interprocess::local_socket::{GenericFilePath, ToFsName};
+#[cfg(windows)]
+use interprocess::local_socket::{GenericNamespaced, ToNsName};
+use interprocess::local_socket::{Name, Stream, prelude::*};
+use tao::dpi::LogicalSize;
+use tao::event::{Event, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::window::WindowBuilder;
+use wry::WebViewBuilder;
+use wry::http::{Response, StatusCode};
+
+enum UserEvent {
+    HotReload(PathBuf),
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let endpoint = default_ipc_endpoint();
+    ensure_daemon_running(&endpoint);
+
+    let (initial_ui_dir, initial_desk) = match query_daemon(&endpoint, &DaemonRequest::Status) {
+        Ok(DaemonResponse::Status { runtime, desk }) => (PathBuf::from(runtime.ui_dir), desk),
+        _ => (fallback_ui_dir(), DeskPresence::default()),
+    };
+
+    let active_ui_dir = Arc::new(RwLock::new(initial_ui_dir));
+    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    let proxy = event_loop.create_proxy();
+
+    let window = WindowBuilder::new()
+        .with_title("Decksmith")
+        .with_inner_size(LogicalSize::new(1280.0, 820.0))
+        .with_min_inner_size(LogicalSize::new(940.0, 650.0))
+        .build(&event_loop)?;
+
+    let ui_dir_proto = Arc::clone(&active_ui_dir);
+    let ui_dir_ipc = Arc::clone(&active_ui_dir);
+    let endpoint_ipc = endpoint.clone();
+
+    let desk_json = serde_json::to_string(&initial_desk).unwrap_or_else(|_| "{}".into());
+    let init_script = format!(
+        r#"window.__DECKSMITH_DAEMON_DESK__ = {desk_json};
+window.decksmithDaemon = {{
+  request: (cmd) => window.ipc.postMessage(JSON.stringify(cmd))
+}};"#
+    );
+
+    let webview = WebViewBuilder::new()
+        .with_initialization_script(&init_script)
+        .with_custom_protocol("decksmith".into(), move |_id, request| {
+            let root = ui_dir_proto
+                .read()
+                .map(|g| g.clone())
+                .unwrap_or_else(|_| fallback_ui_dir());
+            serve_static_asset(&root, request.uri().path())
+        })
+        .with_ipc_handler(move |msg| {
+            if let Ok(req) = serde_json::from_str::<DaemonRequest>(msg.body()) {
+                if let Ok(DaemonResponse::HotUpdateApplied { runtime }) =
+                    query_daemon(&endpoint_ipc, &req)
+                {
+                    let next_dir = PathBuf::from(runtime.ui_dir);
+                    if let Ok(mut guard) = ui_dir_ipc.write() {
+                        *guard = next_dir.clone();
+                    }
+                    let _ = proxy.send_event(UserEvent::HotReload(next_dir));
+                }
+            }
+        })
+        .with_url("decksmith://localhost/index.html")
+        .build(&window)?;
+
+    event_loop.run(move |event, _, control_flow| {
+        *control_flow = ControlFlow::Wait;
+        match event {
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                // Exit UI process completely so UI RAM drops to 0 MB while `decksmithd` stays live.
+                *control_flow = ControlFlow::Exit;
+            }
+            Event::UserEvent(UserEvent::HotReload(_next_dir)) => {
+                // Hot-swap UI in-place without restarting `decksmithd` or dropping HID devices.
+                let _ = webview.load_url("decksmith://localhost/index.html");
+            }
+            _ => {}
+        }
+    });
+}
+
+fn serve_static_asset(root: &Path, raw_path: &str) -> Response<std::borrow::Cow<'static, [u8]>> {
+    let trimmed = raw_path.trim_start_matches('/');
+    let rel_str = if trimmed.is_empty() {
+        "index.html"
+    } else {
+        trimmed
+    };
+
+    let mut clean = PathBuf::new();
+    for comp in Path::new(rel_str).components() {
+        match comp {
+            Component::Normal(part) => clean.push(part),
+            _ => {
+                return Response::builder()
+                    .status(StatusCode::FORBIDDEN)
+                    .body(std::borrow::Cow::Borrowed(b"Forbidden".as_slice()))
+                    .unwrap();
+            }
+        }
+    }
+
+    let target = root.join(clean);
+    match fs::read(&target) {
+        Ok(bytes) => Response::builder()
+            .status(StatusCode::OK)
+            .header("Content-Type", mime_type_for(&target))
+            .body(std::borrow::Cow::Owned(bytes))
+            .unwrap(),
+        Err(_) => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(std::borrow::Cow::Borrowed(b"Not found".as_slice()))
+            .unwrap(),
+    }
+}
+
+fn mime_type_for(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "woff2" => "font/woff2",
+        "ico" => "image/x-icon",
+        _ => "application/octet-stream",
+    }
+}
+
+fn fallback_ui_dir() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for ancestor in dir.ancestors().take(5) {
+                for sub in ["wwwroot", "dist"] {
+                    let p = ancestor.join(sub);
+                    if p.join("index.html").is_file() {
+                        return p;
+                    }
+                }
+            }
+        }
+    }
+    PathBuf::from("dist")
+}
+
+fn ensure_daemon_running(endpoint: &str) {
+    if query_daemon(endpoint, &DaemonRequest::Ping).is_ok() {
+        return;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let daemon_bin = dir.join(if cfg!(windows) {
+                "decksmithd.exe"
+            } else {
+                "decksmithd"
+            });
+            if daemon_bin.is_file() {
+                let _ = Command::new(daemon_bin)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn();
+                for _ in 0..15 {
+                    thread::sleep(Duration::from_millis(60));
+                    if query_daemon(endpoint, &DaemonRequest::Ping).is_ok() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn socket_name(endpoint: &str) -> io::Result<Name<'_>> {
+    #[cfg(windows)]
+    {
+        let stripped = endpoint.strip_prefix(r"\\.\pipe\").unwrap_or(endpoint);
+        stripped.to_ns_name::<GenericNamespaced>()
+    }
+    #[cfg(not(windows))]
+    {
+        endpoint.to_fs_name::<GenericFilePath>()
+    }
+}
+
+fn query_daemon(endpoint: &str, req: &DaemonRequest) -> io::Result<DaemonResponse> {
+    let name = socket_name(endpoint)?;
+    let mut stream = Stream::connect(name)?;
+    let mut line = serde_json::to_string(req)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    line.push('\n');
+    stream.write_all(line.as_bytes())?;
+    stream.flush()?;
+
+    let mut reader = BufReader::new(stream);
+    let mut reply = String::new();
+    reader.read_line(&mut reply)?;
+    serde_json::from_str(reply.trim())
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}

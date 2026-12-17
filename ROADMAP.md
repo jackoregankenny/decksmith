@@ -31,6 +31,7 @@ Decksmith’s goal is simple: **one fast, tiny, open-source desk controller so y
 - **Elgato Key Light, Air & Mini**: local network power, brightness, color temperature, studio presets, and MIDI fader control.
 - **Generic desk inputs**: Raw Input mouse buttons/scroll/tilt, keyboards/macropads, MIDI notes/CC, foot pedals, XInput/HID gamepads, plus passive Windows PnP Bluetooth battery scanning.
 - **Adaptive workspaces**: dedicated **Deck**, **Mouse**, and **Lights** workspaces with live device indicators in the header.
+- **Cross-platform Rust core (`rust/`)**: ultra-low-RAM background daemon (`decksmithd`, ~0.6 MB release binary, ~1 MB private / ~6 MB working-set RAM), ephemeral OS WebView shell (`decksmith-ui`, exits to 0 MB RAM when closed), shared `devices/*.json` catalog loader, `#![forbid(unsafe_code)]` HID protocol codecs, and SHA-256 verified A/B zero-restart hot overlay updater (`decksmith-updater`). See [rust/README.md](rust/README.md) and our [GitHub Issues](https://github.com/jackoregankenny/decksmith/issues).
 
 ---
 

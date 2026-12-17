@@ -6,3 +6,4 @@ out/
 *.user
 *.WebView2/
 .scratch/
+rust/target/
