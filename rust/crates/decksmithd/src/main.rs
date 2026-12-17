@@ -1,24 +1,32 @@
 //! `decksmithd` — ultra-low-RAM cross-platform hardware daemon for Decksmith.
 //!
-//! Runs quietly in the background (~5–10 MB RAM) across Linux, macOS, and
-//! Windows, managing passive hardware discovery, HID protocol adapters,
-//! hot-reloadable `devices/*.json` catalogs, and A/B hot UI runtime overlays.
+//! Runs quietly in the background (~1 MB private / ~6 MB working set) across
+//! Linux, macOS, and Windows, managing passive hardware discovery, live HID
+//! mouse/deck sessions, persistent local profiles & battery curves, hot-reloadable
+//! `devices/*.json` catalogs, and A/B hot UI runtime overlays.
+
+#![forbid(unsafe_code)]
 
 mod ipc;
+mod poller;
 mod service;
+mod store;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use decksmith_protocol::{DaemonRequest, default_ipc_endpoint};
 
+use crate::poller::BackgroundPoller;
 use crate::service::{DaemonService, locate_bundled_dirs};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let endpoint = arg_value(&args, "--endpoint").unwrap_or_else(default_ipc_endpoint);
     let runtime_dir = arg_value(&args, "--runtime-dir").map(PathBuf::from);
+    let data_dir = arg_value(&args, "--data-dir").map(PathBuf::from);
 
     if args.iter().any(|a| a == "--help" || a == "-h") {
         print_usage();
@@ -27,7 +35,7 @@ fn main() -> ExitCode {
 
     if args.iter().any(|a| a == "--scan") {
         let (ui_dir, devices_dir) = locate_bundled_dirs();
-        match DaemonService::new(runtime_dir, ui_dir, devices_dir) {
+        match DaemonService::new(runtime_dir, data_dir, ui_dir, devices_dir) {
             Ok(svc) => {
                 let (resp, _) = svc.handle_request(DaemonRequest::Status);
                 println!("{}", serde_json::to_string_pretty(&resp).unwrap());
@@ -47,6 +55,9 @@ fn main() -> ExitCode {
             "scan" => DaemonRequest::ScanDesk,
             "reload" => DaemonRequest::ReloadCatalogs,
             "rollback" => DaemonRequest::RollbackOverlay,
+            "profile" => DaemonRequest::GetProfile,
+            "mouse-connect" => DaemonRequest::ConnectMouse { candidate_id: None },
+            "mouse-disconnect" => DaemonRequest::DisconnectMouse,
             "shutdown" => DaemonRequest::Shutdown,
             other => {
                 eprintln!("decksmithd: unknown client command '{other}'");
@@ -89,13 +100,18 @@ fn main() -> ExitCode {
     }
 
     let (ui_dir, devices_dir) = locate_bundled_dirs();
-    let svc = match DaemonService::new(runtime_dir, ui_dir, devices_dir) {
+    let svc = match DaemonService::new(runtime_dir, data_dir, ui_dir, devices_dir) {
         Ok(s) => Arc::new(s),
         Err(err) => {
             eprintln!("decksmithd: failed to initialize runtime overlay: {err}");
             return ExitCode::FAILURE;
         }
     };
+
+    let poll_svc = Arc::clone(&svc);
+    let _poller = BackgroundPoller::start(Duration::from_secs(60), move || {
+        poll_svc.poll_background_tick();
+    });
 
     let rt = svc.runtime_state();
     eprintln!(
@@ -133,9 +149,9 @@ fn print_usage() {
         "decksmithd — Decksmith cross-platform background daemon\n\
          \n\
          USAGE:\n\
-           decksmithd [--endpoint <path>] [--runtime-dir <dir>]\n\
+           decksmithd [--endpoint <path>] [--runtime-dir <dir>] [--data-dir <dir>]\n\
            decksmithd --scan\n\
-           decksmithd --client <ping|status|scan|reload|rollback|shutdown>\n\
+           decksmithd --client <ping|status|scan|reload|rollback|profile|mouse-connect|mouse-disconnect|shutdown>\n\
            decksmithd --apply-overlay <bundle.zip> --sha256 <hex> [--version <ver>]"
     );
 }

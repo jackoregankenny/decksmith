@@ -46,6 +46,19 @@ export type DeskPresence = {
   bluetooth: { name: string; battery: number }[];
   decks?: DetectedDeck[];
 };
+export type RuntimeInfo = {
+  daemonVersion: string;
+  activeSlot: string;
+  uiVersion: string;
+  catalogVersion: string;
+  catalogCounts?: {
+    razer: number;
+    mirajazz: number;
+    ulanzi: number;
+    macropads: number;
+  };
+  uptimeSecs?: number;
+};
 export type Message =
   | ({
       type: "accessories";
@@ -55,6 +68,7 @@ export type Message =
       completed: boolean;
     } & Accessories)
   | { type: "desk"; desk: DeskPresence }
+  | { type: "runtime"; runtime: RuntimeInfo }
   | { type: "devicesChanged" }
   | { type: "snapshot"; data: Snapshot }
   | { type: "controllers"; items: ControllerInfo[] }
@@ -88,10 +102,33 @@ type Webview = {
   addEventListener: (s: string, l: Listener) => void | (() => void);
   removeEventListener: (s: string, l: Listener) => void;
 };
-export const mac = (window as Window & { decksmithMac?: Webview }).decksmithMac;
-export const host =
-  mac ??
-  (window as Window & { chrome?: { webview?: Webview } }).chrome?.webview;
+export type RustDaemonBridge = {
+  request: (cmd: { cmd: string; [key: string]: unknown }) => void;
+};
+type DaemonWindow = Window & {
+  decksmithMac?: Webview;
+  decksmithDaemon?: RustDaemonBridge;
+  __DECKSMITH_DAEMON_DESK__?: Partial<DeskPresence>;
+  __DECKSMITH_DAEMON_RUNTIME__?: RuntimeInfo;
+  chrome?: { webview?: Webview };
+};
+const win = window as DaemonWindow;
+export const mac = win.decksmithMac;
+export const host = mac ?? win.chrome?.webview;
+export const rustDaemon = win.decksmithDaemon;
+export const hasHost = Boolean(host || rustDaemon);
+export const initialDaemonDesk: DeskPresence | null =
+  win.__DECKSMITH_DAEMON_DESK__
+    ? {
+        hasDeck: Boolean(win.__DECKSMITH_DAEMON_DESK__.hasDeck),
+        mice: win.__DECKSMITH_DAEMON_DESK__.mice ?? [],
+        keyboards: win.__DECKSMITH_DAEMON_DESK__.keyboards ?? [],
+        bluetooth: win.__DECKSMITH_DAEMON_DESK__.bluetooth ?? [],
+        decks: win.__DECKSMITH_DAEMON_DESK__.decks ?? [],
+      }
+    : null;
+export const initialDaemonRuntime: RuntimeInfo | null =
+  win.__DECKSMITH_DAEMON_RUNTIME__ ?? null;
 export function send(type: string, data: object = {}) {
   host?.postMessage({ type, ...data });
 }

@@ -1,19 +1,30 @@
 //! Core daemon state coordinator for `decksmithd`.
-//! Owns the hot-reloadable `DeviceCatalogs`, `OverlayManager`, passive desk
-//! scanner, and runtime telemetry. Thread-safe and completely decoupled from UI.
+//! Owns the hot-reloadable `DeviceCatalogs`, `OverlayManager`, persistent
+//! `ProfileStore` & `BatteryHistoryStore`, live on-demand mouse session,
+//! local-LAN Key Light client, passive desk scanner, and runtime telemetry.
 
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
-use std::time::Instant;
+use std::sync::{Mutex, RwLock};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use decksmith_devices::keylight::{self, DEFAULT_PORT, KeyLightState};
+use decksmith_devices::live_mouse::LiveMouseSession;
 use decksmith_devices::scan_desk_presence;
 use decksmith_protocol::catalog::DeviceCatalogs;
-use decksmith_protocol::{DaemonRequest, DaemonResponse, DeskPresence, RuntimeState};
+use decksmith_protocol::{
+    BatterySample, DaemonRequest, DaemonResponse, DeskPresence, KeyLightReading, MouseReading,
+    RuntimeState,
+};
 use decksmith_updater::{OverlayManager, UpdaterError, default_runtime_dir};
+
+use crate::store::{BatteryHistoryStore, ProfileStore, default_data_dir};
 
 pub struct DaemonService {
     started_at: Instant,
+    profiles: ProfileStore,
     state: RwLock<InnerState>,
+    mouse: Mutex<Option<LiveMouseSession>>,
+    battery_store: Mutex<BatteryHistoryStore>,
 }
 
 struct InnerState {
@@ -25,10 +36,12 @@ struct InnerState {
 impl DaemonService {
     pub fn new(
         runtime_dir: Option<PathBuf>,
+        data_dir: Option<PathBuf>,
         fallback_ui: PathBuf,
         fallback_devices: PathBuf,
     ) -> Result<Self, UpdaterError> {
         let root = runtime_dir.unwrap_or_else(default_runtime_dir);
+        let data = data_dir.unwrap_or_else(default_data_dir);
         let overlay = OverlayManager::new(root, fallback_ui, fallback_devices)?;
         let resolved = overlay.resolve();
         let catalogs = DeviceCatalogs::load_from_dir(&resolved.devices_dir).unwrap_or_default();
@@ -36,11 +49,14 @@ impl DaemonService {
 
         Ok(Self {
             started_at: Instant::now(),
+            profiles: ProfileStore::new(&data),
             state: RwLock::new(InnerState {
                 overlay,
                 catalogs,
                 last_desk,
             }),
+            mouse: Mutex::new(None),
+            battery_store: Mutex::new(BatteryHistoryStore::new(&data)),
         })
     }
 
@@ -70,6 +86,57 @@ impl DaemonService {
             guard.last_desk = desk.clone();
         }
         desk
+    }
+
+    /// Quiet periodic tick run by `BackgroundPoller`: polls connected mouse
+    /// battery (if an explicit session is open) and persists new samples to
+    /// `battery-history.json` even while `decksmith-ui` is closed.
+    pub fn poll_background_tick(&self) {
+        let reading = {
+            let guard = match self.mouse.lock() {
+                Ok(g) => g,
+                Err(_) => return,
+            };
+            match guard.as_ref() {
+                Some(session) => session.read().ok(),
+                None => None,
+            }
+        };
+        if let Some(r) = reading {
+            self.record_mouse_battery(&r);
+        }
+    }
+
+    fn record_mouse_battery(&self, reading: &MouseReading) {
+        if let Some(pct) = reading.battery {
+            let ts = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            if let Ok(mut store) = self.battery_store.lock() {
+                store.record(
+                    &reading.id,
+                    BatterySample {
+                        ts,
+                        pct,
+                        charging: reading.charging,
+                    },
+                );
+            }
+        }
+    }
+
+    fn mouse_response(&self, reading: MouseReading) -> DaemonResponse {
+        self.record_mouse_battery(&reading);
+        let history = self
+            .battery_store
+            .lock()
+            .ok()
+            .map(|s| s.snapshot(&reading.id));
+        DaemonResponse::MouseState {
+            mouse: Some(reading),
+            battery_history: history,
+        }
     }
 
     pub fn handle_request(&self, req: DaemonRequest) -> (DaemonResponse, bool) {
@@ -169,6 +236,193 @@ impl DaemonService {
                     ),
                 }
             }
+            DaemonRequest::GetProfile => match self.profiles.load() {
+                Ok(data) => (DaemonResponse::Profile { data }, false),
+                Err(err) => (
+                    DaemonResponse::Error {
+                        message: err.to_string(),
+                    },
+                    false,
+                ),
+            },
+            DaemonRequest::SaveProfile { data } => match self.profiles.save(&data) {
+                Ok(()) => (DaemonResponse::ProfileSaved, false),
+                Err(err) => (
+                    DaemonResponse::Error {
+                        message: err.to_string(),
+                    },
+                    false,
+                ),
+            },
+            DaemonRequest::ConnectMouse { candidate_id } => {
+                let catalogs = self
+                    .state
+                    .read()
+                    .expect("daemon state lock poisoned")
+                    .catalogs
+                    .clone();
+                let preferred_pid = candidate_id.as_deref().and_then(parse_candidate_pid);
+                let prefer_razer = candidate_id
+                    .as_deref()
+                    .is_some_and(|c| c.starts_with("razer:"));
+
+                let session_res = if prefer_razer {
+                    LiveMouseSession::connect_razer(&catalogs, preferred_pid)
+                } else {
+                    LiveMouseSession::connect_logitech(preferred_pid)
+                        .or_else(|_| LiveMouseSession::connect_razer(&catalogs, preferred_pid))
+                };
+
+                match session_res {
+                    Ok(session) => match session.read() {
+                        Ok(reading) => {
+                            if let Ok(mut guard) = self.mouse.lock() {
+                                *guard = Some(session);
+                            }
+                            (self.mouse_response(reading), false)
+                        }
+                        Err(err) => (
+                            DaemonResponse::Error {
+                                message: err.to_string(),
+                            },
+                            false,
+                        ),
+                    },
+                    Err(err) => (
+                        DaemonResponse::Error {
+                            message: err.to_string(),
+                        },
+                        false,
+                    ),
+                }
+            }
+            DaemonRequest::SetMouseDpi { dpi } => {
+                let res = {
+                    let guard = self.mouse.lock().expect("mouse lock poisoned");
+                    match guard.as_ref() {
+                        Some(session) => session.set_dpi(dpi),
+                        None => {
+                            return (
+                                DaemonResponse::Error {
+                                    message: "Connect a mouse first.".to_string(),
+                                },
+                                false,
+                            );
+                        }
+                    }
+                };
+                match res {
+                    Ok(reading) => (self.mouse_response(reading), false),
+                    Err(err) => (
+                        DaemonResponse::Error {
+                            message: err.to_string(),
+                        },
+                        false,
+                    ),
+                }
+            }
+            DaemonRequest::SetMousePolling { hz } => {
+                let res = {
+                    let guard = self.mouse.lock().expect("mouse lock poisoned");
+                    match guard.as_ref() {
+                        Some(session) => session.set_polling_hz(hz),
+                        None => {
+                            return (
+                                DaemonResponse::Error {
+                                    message: "Connect a mouse first.".to_string(),
+                                },
+                                false,
+                            );
+                        }
+                    }
+                };
+                match res {
+                    Ok(reading) => (self.mouse_response(reading), false),
+                    Err(err) => (
+                        DaemonResponse::Error {
+                            message: err.to_string(),
+                        },
+                        false,
+                    ),
+                }
+            }
+            DaemonRequest::DisconnectMouse => {
+                if let Ok(mut guard) = self.mouse.lock() {
+                    *guard = None;
+                }
+                (
+                    DaemonResponse::MouseState {
+                        mouse: None,
+                        battery_history: None,
+                    },
+                    false,
+                )
+            }
+            DaemonRequest::GetBatteryHistory { device_id } => {
+                let history = self
+                    .battery_store
+                    .lock()
+                    .map(|s| s.snapshot(&device_id))
+                    .unwrap_or_default();
+                (
+                    DaemonResponse::BatteryHistory { device_id, history },
+                    false,
+                )
+            }
+            DaemonRequest::KeyLightRead { host } => {
+                let (addr, port) = split_host_port(&host);
+                match keylight::get_state(addr, port) {
+                    Ok(st) => (
+                        DaemonResponse::KeyLightState {
+                            light: KeyLightReading {
+                                host,
+                                on: st.on,
+                                brightness: st.brightness,
+                                temperature_kelvin: st.temperature_kelvin,
+                            },
+                        },
+                        false,
+                    ),
+                    Err(err) => (
+                        DaemonResponse::Error {
+                            message: err.to_string(),
+                        },
+                        false,
+                    ),
+                }
+            }
+            DaemonRequest::KeyLightSet {
+                host,
+                on,
+                brightness,
+                temperature_kelvin,
+            } => {
+                let (addr, port) = split_host_port(&host);
+                let target = KeyLightState {
+                    on,
+                    brightness,
+                    temperature_kelvin,
+                };
+                match keylight::set_state(addr, port, target) {
+                    Ok(st) => (
+                        DaemonResponse::KeyLightState {
+                            light: KeyLightReading {
+                                host,
+                                on: st.on,
+                                brightness: st.brightness,
+                                temperature_kelvin: st.temperature_kelvin,
+                            },
+                        },
+                        false,
+                    ),
+                    Err(err) => (
+                        DaemonResponse::Error {
+                            message: err.to_string(),
+                        },
+                        false,
+                    ),
+                }
+            }
             DaemonRequest::Shutdown => (
                 DaemonResponse::Pong {
                     version: env!("CARGO_PKG_VERSION").to_string(),
@@ -179,6 +433,20 @@ impl DaemonService {
     }
 }
 
+fn parse_candidate_pid(candidate_id: &str) -> Option<u16> {
+    let part = candidate_id.split(':').nth(1)?;
+    u16::from_str_radix(part.trim_start_matches("0x"), 16).ok()
+}
+
+fn split_host_port(raw: &str) -> (&str, u16) {
+    if let Some((host, port_str)) = raw.rsplit_once(':') {
+        if let Ok(port) = port_str.parse::<u16>() {
+            return (host, port);
+        }
+    }
+    (raw, DEFAULT_PORT)
+}
+
 /// Discovers bundled `ui` (`dist/` or `wwwroot/`) and `devices/` folders relative
 /// to the executable or working directory so `decksmithd` works identically in
 /// source checkouts and packaged installs.
@@ -187,7 +455,6 @@ pub fn locate_bundled_dirs() -> (PathBuf, PathBuf) {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             roots.push(dir.to_path_buf());
-            // When running inside `rust/target/{debug,release}`, walk up to repo root.
             for ancestor in dir.ancestors().take(5) {
                 roots.push(ancestor.to_path_buf());
             }

@@ -53,7 +53,19 @@ import {
   type Page,
   type Midi,
 } from "./model";
-import { mac, host, listen, send, type Status, type Message } from "./bridge";
+import {
+  mac,
+  host,
+  rustDaemon,
+  initialDaemonDesk,
+  initialDaemonRuntime,
+  listen,
+  send,
+  type Status,
+  type Message,
+  type RuntimeInfo,
+} from "./bridge";
+import { DeskOverviewStrip, EmptyDeckBanner } from "./DeskHome";
 import { IconPicker } from "./icons";
 import { Display } from "./Display";
 import { useLibrary, canDrop } from "./useLibrary";
@@ -140,6 +152,10 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const [config, setConfig] = useState(initial);
   const [view, setView] = useState<WorkspaceView>("deck");
   const [deckModelId, setDeckModelId] = useState<DeckModelId>("elgato-mk2");
+  const [pickedDeckModel, setPickedDeckModel] = useState(false);
+  const [runtime, setRuntime] = useState<RuntimeInfo | null>(
+    () => initialDaemonRuntime,
+  );
   const [dialReadout, setDialReadout] = useState<string>("");
   const autoMouseTried = useRef(false);
   const adaptedDesk = useRef(false);
@@ -361,14 +377,19 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       case "saved":
         save("Saved locally");
         break;
+      case "runtime":
+        setRuntime(m.runtime);
+        break;
     }
   }
+  const effectiveDesk = accessories.desk ?? initialDaemonDesk;
+  const deckModel = getDeckModel(deckModelId);
   useLayoutEffect(() => listen(message));
   useEffect(() => {
     if (!smoke) send("ready");
   }, [smoke]);
   useEffect(() => {
-    const desk = accessories.desk;
+    const desk = effectiveDesk;
     if (!desk || adaptedDesk.current) return;
     adaptedDesk.current = true;
     const firstDeck = desk.decks?.[0];
@@ -384,6 +405,13 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
               : "mirajazz-akp153",
         );
       else if (fam === "ch57x") setDeckModelId("ch57x-3k1n");
+    } else if (
+      !smoke &&
+      !desk.hasDeck &&
+      !status.deck &&
+      desk.mice.length === 0
+    ) {
+      setDeckModelId("ulanzi-d200x");
     }
     if (!desk.hasDeck && !status.deck && desk.mice.length > 0) {
       setView("mouse");
@@ -398,7 +426,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         accessories.request("mouse", "connect");
       }
     }
-  }, [accessories.desk, status.deck, smoke]);
+  }, [effectiveDesk, status.deck, smoke]);
   useEffect(() => {
     learning(false);
   }, [index, active, status.midi]);
@@ -455,11 +483,16 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       }
       if (!sim && e.key.startsWith("Arrow")) {
         e.preventDefault();
+        const cols = deckModel.columns;
         const next =
           index +
-          ({ ArrowDown: 5, ArrowUp: -5, ArrowLeft: -1, ArrowRight: 1 }[e.key] ??
-            0);
-        if (next >= 0 && next < 15) {
+          ({
+            ArrowDown: cols,
+            ArrowUp: -cols,
+            ArrowLeft: -1,
+            ArrowRight: 1,
+          }[e.key] ?? 0);
+        if (next >= 0 && next < deckModel.keyCount) {
           select(next);
           document
             .querySelector<HTMLButtonElement>('[data-key="' + next + '"]')
@@ -501,14 +534,31 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     open(null);
     notify("");
   };
-  const deckModel = getDeckModel(deckModelId);
-  const detectedDeckFamilies = (accessories.desk?.decks ?? []).map((d) =>
+  const detectedDeckFamilies = (effectiveDesk?.decks ?? []).map((d) =>
     d.family.toLowerCase(),
   );
-  const noPhysicalDeck = accessories.desk?.hasDeck === false && !status.deck;
+  const noPhysicalDeck = effectiveDesk?.hasDeck === false && !status.deck;
   const activeDeckLabel =
-    accessories.desk?.decks?.[0]?.name ||
-    (deckModelId !== "elgato-mk2" ? deckModel.shortName : noPhysicalDeck ? "Deck (Sim)" : "Deck");
+    effectiveDesk?.decks?.[0]?.name ||
+    (noPhysicalDeck
+      ? pickedDeckModel
+        ? deckModel.shortName
+        : "Control Pad"
+      : deckModelId !== "elgato-mk2"
+        ? deckModel.shortName
+        : "Deck");
+  function selectDeckModel(nextId: DeckModelId, userPicked = true) {
+    setDeckModelId(nextId);
+    if (userPicked) setPickedDeckModel(true);
+    setDialReadout("");
+    const nextModel = getDeckModel(nextId);
+    if (index >= nextModel.keyCount) select(0);
+  }
+  function reloadCatalogs() {
+    if (rustDaemon) rustDaemon.request({ cmd: "reloadCatalogs" });
+    if (host) send("reloadCatalogs");
+    notify("Device catalogs reloaded");
+  }
   const deckTab = (
     <button
       key="deck"
@@ -520,7 +570,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     >
       <Grid2X2 size={15} />
       {activeDeckLabel}
-      {(status.deck || (accessories.desk?.decks?.length ?? 0) > 0) && (
+      {(status.deck || (effectiveDesk?.decks?.length ?? 0) > 0) && (
         <i className="wsDot" />
       )}
     </button>
@@ -536,9 +586,9 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     >
       <Mouse size={15} />
       {accessories.data.mouse?.name ||
-        (accessories.desk && accessories.desk.mice.length > 1
-          ? `Mice (${accessories.desk.mice.length})`
-          : accessories.desk?.mice[0]?.name || "Mouse")}
+        (effectiveDesk && effectiveDesk.mice.length > 1
+          ? `Mice (${effectiveDesk.mice.length})`
+          : effectiveDesk?.mice[0]?.name || "Mouse")}
       {accessories.data.mouse && (
         <i
           className={
@@ -666,12 +716,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
             {!c.visible && (
               <DeckModelSelector
                 value={deckModelId}
-                onChange={(nextId) => {
-                  setDeckModelId(nextId);
-                  setDialReadout("");
-                  const nextModel = getDeckModel(nextId);
-                  if (index >= nextModel.keyCount) select(0);
-                }}
+                onChange={(nextId) => selectDeckModel(nextId, true)}
                 detectedFamilies={detectedDeckFamilies}
               />
             )}
@@ -692,6 +737,12 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
               </button>
             </div>
           </nav>
+          {noPhysicalDeck && !smoke && !c.visible && (
+            <EmptyDeckBanner
+              model={deckModel}
+              onSelectModel={(nextId) => selectDeckModel(nextId, true)}
+            />
+          )}
           <div
             className="canvas"
             onDragLeave={(e) => {
@@ -1242,96 +1293,122 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
             </p>
           )}
           {modal === "devices" && !mac && (
-            <DeviceTabs state={accessories}>
-              <div className="deviceBlock">
-                <div className="row">
-                  <Keyboard />
-                  Stream Deck MK.2
-                  <div className="spacer" />
-                  <small>{status.deck ? "Connected" : "Disconnected"}</small>
-                </div>
-                <p>
-                  Connecting writes key images. Quit OpenDeck and other deck
-                  software first.
-                </p>
-                <button
-                  className="soft"
-                  onClick={() => {
-                    notify("");
-                    send("deck");
-                  }}
-                >
-                  {status.deck ? "Disconnect" : "Connect MK.2"}
-                </button>
-              </div>
-              <div className="deviceBlock">
-                <div className="row">
-                  <Piano />
-                  MIDI input
-                  <div className="spacer" />
-                  <button title="Refresh ports" onClick={() => send("scan")}>
-                    <RefreshCw />
+            <>
+              <DeskOverviewStrip
+                desk={effectiveDesk}
+                mouseName={accessories.data.mouse?.name}
+                mouseBattery={accessories.data.mouse?.battery}
+                mouseCharging={Boolean(accessories.data.mouse?.charging)}
+                lightConnected={Boolean(accessories.data.light)}
+                lightOn={accessories.data.light?.on}
+                lightBrightness={accessories.data.light?.brightness}
+                bluetooth={accessories.data.bluetooth}
+                deckConnected={status.deck}
+                runtime={runtime}
+                onJump={(ws) => {
+                  close();
+                  openWorkspace(ws);
+                }}
+                onReloadCatalogs={reloadCatalogs}
+              />
+              <DeviceTabs state={accessories}>
+                <div className="deviceBlock">
+                  <div className="row">
+                    <Keyboard />
+                    Decks &amp; Pads
+                    <div className="spacer" />
+                    <small>
+                      {status.deck
+                        ? "MK.2 connected"
+                        : effectiveDesk?.decks?.[0]?.name || "Disconnected"}
+                    </small>
+                  </div>
+                  <p>
+                    Supports Ulanzi D200X, Mirabox / Ajazz, CH57x macro pads,
+                    and Stream Deck MK.2. Quit vendor deck software before
+                    connecting.
+                  </p>
+                  <button
+                    className="soft"
+                    onClick={() => {
+                      notify("");
+                      send("deck");
+                    }}
+                  >
+                    {status.deck ? "Disconnect" : "Connect MK.2"}
                   </button>
                 </div>
-                {status.midi ? (
-                  <p>{status.midi}</p>
-                ) : (
-                  <select
-                    aria-label="MIDI device"
-                    value={port}
-                    onChange={(e) => choose(+e.target.value)}
+                <div className="deviceBlock">
+                  <div className="row">
+                    <Piano />
+                    MIDI input
+                    <div className="spacer" />
+                    <button title="Refresh ports" onClick={() => send("scan")}>
+                      <RefreshCw />
+                    </button>
+                  </div>
+                  {status.midi ? (
+                    <p>{status.midi}</p>
+                  ) : (
+                    <select
+                      aria-label="MIDI device"
+                      value={port}
+                      onChange={(e) => choose(+e.target.value)}
+                    >
+                      {ports.length ? (
+                        ports.map((p, i) => (
+                          <option key={i} value={i}>
+                            {p}
+                          </option>
+                        ))
+                      ) : (
+                        <option>No MIDI inputs found</option>
+                      )}
+                    </select>
+                  )}
+                  <button
+                    className="soft"
+                    disabled={!status.midi && !ports.length}
+                    onClick={() => {
+                      notify("");
+                      send("midi", { index: port, name: ports[port] });
+                    }}
                   >
-                    {ports.length ? (
-                      ports.map((p, i) => (
-                        <option key={i} value={i}>
-                          {p}
-                        </option>
-                      ))
-                    ) : (
-                      <option>No MIDI inputs found</option>
-                    )}
-                  </select>
-                )}
+                    {status.midi ? "Disconnect MIDI" : "Connect MIDI"}
+                  </button>
+                </div>
+                <div className="row">
+                  <Footprints />
+                  {status.controller?.name ?? "Pedals & buttons"}
+                  <div className="spacer" />
+                  <button
+                    className="soft"
+                    onClick={() => {
+                      close();
+                      controls(true);
+                    }}
+                  >
+                    Controllers
+                  </button>
+                </div>
+                <p>
+                  Inputs start in preview. Enable live actions to let them
+                  control Windows and connected accessories.
+                </p>
                 <button
-                  className="soft"
-                  disabled={!status.midi && !ports.length}
-                  onClick={() => {
-                    notify("");
-                    send("midi", { index: port, name: ports[port] });
-                  }}
+                  className={status.armed ? "danger" : "primary"}
+                  disabled={!connected || learn || !!c.learning}
+                  onClick={() =>
+                    status.armed
+                      ? send("arm", { enabled: false })
+                      : open("arm")
+                  }
                 >
-                  {status.midi ? "Disconnect MIDI" : "Connect MIDI"}
+                  <Zap />
+                  {status.armed ? "Disable live actions" : "Enable live actions"}
                 </button>
-              </div>
-              <div className="row">
-                <Footprints />
-                {status.controller?.name ?? "Pedals & buttons"}
-                <div className="spacer" />
-                <button
-                  className="soft"
-                  onClick={() => {
-                    close();
-                    controls(true);
-                  }}
-                >
-                  Controllers
-                </button>
-              </div>
-              <p>
-                Inputs start in preview. Enable live actions to let them control
-                Windows and connected accessories.
-              </p>
-              <button
-                className={status.armed ? "danger" : "primary"}
-                disabled={!connected || learn || !!c.learning}
-                onClick={() =>
-                  status.armed ? send("arm", { enabled: false }) : open("arm")
-                }
-              >
-                <Zap />
-                {status.armed ? "Disable live actions" : "Enable live actions"}
-              </button>
-            </DeviceTabs>
+              </DeviceTabs>
+            </>
           )}
           {modal === "arm" && (
             <>
@@ -1385,7 +1462,10 @@ const stop = listen((m) => {
     root.render(<div className="fatal">{m.error}</div>);
 });
 if (host) send("init");
-else
+else if (rustDaemon) {
+  root.render(<App initial={withVirtualPad(starter())} smoke={false} />);
+  rustDaemon.request({ cmd: "status" });
+} else
   root.render(
     <div className="fatal">
       Open the Decksmith Windows app to use the editor.

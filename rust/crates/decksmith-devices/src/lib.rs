@@ -9,6 +9,9 @@
 pub mod battery_history;
 pub mod ch57x;
 pub mod hidpp;
+pub mod keylight;
+pub mod live_deck;
+pub mod live_mouse;
 pub mod mirajazz;
 pub mod razer;
 pub mod ulanzi;

@@ -739,6 +739,222 @@
   box-shadow: inset 0 0 0 1px #0002;
   flex: none;
 }
+
+/* Desk Home: Empty-deck simulation strip, Connected Hardware overview & Runtime badge */
+.deskBanner {
+  margin: 0 clamp(24px, 2.8vw, 52px) 6px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 11px;
+  background: #fbfbfa;
+  border: 1px solid #e1e1dd;
+  box-shadow: 0 1px 2px #00000008;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  flex: none;
+}
+.deskBannerText {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #54565b;
+  min-width: 0;
+}
+.deskBannerText strong {
+  color: #202124;
+  font-weight: 600;
+}
+.deskBannerDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff5b24;
+  box-shadow: 0 0 0 3px #ff5b241a;
+  flex: none;
+}
+.deskBannerPills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.deskBannerPills button {
+  min-height: 25px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 540;
+  color: #4f5156;
+  background: #f1f0ec;
+  border: 1px solid #e1e1dd;
+}
+.deskBannerPills button:hover:not(:disabled) {
+  background: #e8e7e2;
+  color: #202124;
+}
+.deskBannerPills button.active,
+.deskBannerPills button[aria-pressed="true"] {
+  background: #202124;
+  border-color: #202124;
+  color: #fbfbfa;
+  box-shadow: 0 1px 3px #00000024;
+}
+.deskBannerPills button.active:hover:not(:disabled),
+.deskBannerPills button[aria-pressed="true"]:hover:not(:disabled) {
+  background: #2e3035;
+  color: #fbfbfa;
+}
+
+.deskOverviewCard {
+  background: #fbfbfa;
+  border: 1px solid #e1e1dd;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+  box-shadow: 0 1px 2px #00000008;
+}
+.deskOverviewHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.deskOverviewCount {
+  font: 600 10.5px Consolas, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b6d72;
+}
+.deskOverviewGrid {
+  display: grid;
+  gap: 6px;
+}
+.deskOverviewRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #202124;
+  min-width: 0;
+}
+.deskOverviewRow svg {
+  color: #6e7075;
+  flex: none;
+}
+.deskOverviewName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.deskOverviewBt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 2px;
+}
+.deskOverviewPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #f0efeb;
+  border: 1px solid #e3e2de;
+  color: #4b4d52;
+  font: 600 10.5px Consolas, monospace;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.deskOverviewPill.live {
+  background: #ff5b2416;
+  border-color: #ff5b2440;
+  color: #b73b10;
+}
+.deskOverviewActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 2px;
+}
+.deskOverviewActions button {
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #f1f0ec;
+  border: 1px solid #e1e1dd;
+  font-size: 11.5px;
+  font-weight: 540;
+  color: #202124;
+  gap: 5px;
+}
+.deskOverviewActions button:hover:not(:disabled) {
+  background: #e7e6e1;
+  border-color: #d6d5d0;
+  color: #131416;
+}
+.deskOverviewActions button svg {
+  color: #5a5c61;
+}
+
+.runtimeBadge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid #ecece8;
+}
+.runtimeBadgeMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #f1f0ec;
+  border: 1px solid #e1e1dd;
+  font: 600 10.5px Consolas, monospace;
+  letter-spacing: 0.03em;
+  color: #3d3f44;
+}
+.runtimeLed {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2f9e66;
+  box-shadow: 0 0 6px #2f9e6680;
+  flex: none;
+}
+.runtimeReloadBtn {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  font-size: 11.5px;
+  font-weight: 540;
+  color: #37393e;
+  gap: 5px;
+}
+.runtimeReloadBtn:hover:not(:disabled) {
+  background: #f4f4f2;
+  border-color: #cfcfca;
+  color: #202124;
+}
+
+@media (max-height: 760px) {
+  .deskBanner {
+    padding: 5px 8px 5px 10px;
+    margin-bottom: 4px;
+  }
+}
 @media (max-width: 960px) {
   .msHeroSurface,
   .msEmptyStage,
