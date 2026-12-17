@@ -283,7 +283,7 @@ sealed partial class Editor : Form
                     if (!Visible) Show();
                     var name = TextOf("name") switch
                     {
-                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" or "accessories" or "mouse" or "lights" or "scenario-razer" or "scenario-multi" or "scenario-mx" or "scenario-ulanzi" or "scenario-mirajazz" or "scenario-presets" or "scenario-presets-applied" => TextOf("name"),
+                        "apps" or "editor" or "compact" or "controls" or "system" or "pedals" or "macropad" or "padsetup" or "simple" or "accessories" or "mouse" or "lights" or "scenario-razer" or "scenario-multi" or "scenario-mx" or "scenario-ulanzi" or "scenario-mirajazz" or "scenario-presets" or "scenario-presets-applied" or "scenario-desk" or "scenario-desk-dark" or "scenario-lights-dark" => TextOf("name"),
                         _ => "activity"
                     };
                     var folder = Directory.CreateDirectory(".scratch");

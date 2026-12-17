@@ -1,0 +1,1010 @@
+/* Obsidian Studio Dark Mode — active ONLY when html[data-theme="dark"] is set */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  color: #eceef2;
+  --line: #282a31;
+  --panel: #16171b;
+  --muted: #8f939e;
+  --accent: #ff622b;
+  --field: #1e2026;
+}
+
+html[data-theme="dark"] body {
+  background: #131418;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] * {
+  scrollbar-color: #363945 transparent;
+}
+
+html[data-theme="dark"] ::selection {
+  background: #ff622b;
+  color: #ffffff;
+}
+
+/* Base typography & controls */
+:where(html[data-theme="dark"]) h1,
+:where(html[data-theme="dark"]) h2,
+:where(html[data-theme="dark"]) h3,
+:where(html[data-theme="dark"]) strong {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] button:hover:not(:disabled),
+html[data-theme="dark"] .upload:hover {
+  background-color: #ffffff0e;
+  color: #f4f6fa;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] .pick,
+html[data-theme="dark"] .shortcut {
+  background: #1d1f25;
+  box-shadow:
+    inset 0 0 0 1px #323540,
+    0 1px 2px #00000040;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] input::placeholder {
+  color: #6b6f7c;
+}
+
+html[data-theme="dark"] select option {
+  background: #1b1d23;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .soft,
+html[data-theme="dark"] .upload,
+html[data-theme="dark"] .danger {
+  background: #23252c;
+  box-shadow:
+    inset 0 0 0 1px #323540,
+    0 1px 3px #00000048;
+  color: #e6e8ef;
+}
+
+html[data-theme="dark"] button.soft:hover:not(:disabled),
+html[data-theme="dark"] .upload:hover {
+  background: #2b2e37;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] button.primary {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px #ffffff38,
+    0 2px 8px #00000055;
+}
+
+html[data-theme="dark"] button.primary:not(:disabled):hover {
+  background: #ff7442;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] button.danger,
+html[data-theme="dark"] .error {
+  color: #ff6e54;
+}
+
+html[data-theme="dark"] button.danger:hover:not(:disabled) {
+  background: #352122;
+  color: #ff8670;
+}
+
+/* Header & top workspace switcher */
+html[data-theme="dark"] header {
+  background: #16171b;
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .brand {
+  color: #f4f5f8;
+}
+
+html[data-theme="dark"] .wsTabs {
+  background: #22242a;
+}
+
+html[data-theme="dark"] .wsTabs button {
+  color: #9397a3;
+}
+
+html[data-theme="dark"] .wsTabs button:hover:not(:disabled) {
+  color: #eceef2;
+  background: #ffffff0a;
+}
+
+html[data-theme="dark"] .wsTabs button[aria-selected="true"] {
+  background: #2e3139;
+  color: #f4f5f8;
+  box-shadow:
+    0 1px 3px #00000048,
+    inset 0 1px 0 #ffffff12;
+}
+
+html[data-theme="dark"] .deviceName {
+  color: #d6d9e0;
+}
+
+html[data-theme="dark"] .deviceName svg {
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .deviceName .status,
+html[data-theme="dark"] .activity small {
+  color: #b4b8c4;
+  background: #24262d;
+}
+
+html[data-theme="dark"] .status i {
+  background: #6c707c;
+}
+
+html[data-theme="dark"] .deviceName .status.live {
+  color: #ff8e64;
+  background: #ff622b24;
+}
+
+html[data-theme="dark"] .status.live i {
+  background: #ff622b;
+}
+
+html[data-theme="dark"] .saved:not(.error) svg {
+  color: #46c886;
+}
+
+html[data-theme="dark"] header .controllerToggle[aria-pressed="true"],
+html[data-theme="dark"] header .controllerToggle[aria-pressed="true"]:hover {
+  background: #ff622b24;
+  color: #ff9c75;
+  box-shadow: inset 0 0 0 1px #ff622b58;
+}
+
+html[data-theme="dark"] header button.following {
+  color: #ff8559;
+}
+
+/* Main workspace canvas, nav & mode toggles */
+html[data-theme="dark"] .workspace {
+  background: radial-gradient(
+    ellipse at 42% 24%,
+    #1c1d22 10%,
+    #15161b 78%,
+    #131418
+  );
+}
+
+html[data-theme="dark"] .workspace:before {
+  opacity: 0.04;
+  mix-blend-mode: soft-light;
+}
+
+html[data-theme="dark"] nav button[title="Page settings"] {
+  box-shadow: 0 0 0 1px #ffffff24;
+  color: #9ea2ae;
+}
+
+html[data-theme="dark"] .mode {
+  background: #22242a;
+  box-shadow:
+    inset 0 0.5px 2px #00000066,
+    0 1px #ffffff0a;
+}
+
+html[data-theme="dark"] .mode button {
+  color: #9397a3;
+}
+
+html[data-theme="dark"] .mode [aria-pressed="true"] {
+  background: #2f323b;
+  color: #f4f5f8;
+  box-shadow:
+    0 1px 3px #00000055,
+    inset 0 1px #ffffff12;
+}
+
+html[data-theme="dark"] .deckModelSelect {
+  background: #22242b;
+  color: #e6e8ee;
+  box-shadow:
+    inset 0 0 0 1px #323540,
+    0 1px 2px #00000044;
+}
+
+/* Page shelf & thumbnails */
+html[data-theme="dark"] .tabs button {
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .tabs button:hover:not(:disabled) {
+  color: #d8dbe3;
+  background: #26283088;
+}
+
+html[data-theme="dark"] .tabs button[aria-pressed="true"] {
+  color: #f4f5f8;
+}
+
+html[data-theme="dark"] .thumbnail {
+  background: #262830;
+  box-shadow:
+    0 1px 3px #00000055,
+    inset 0 0 0 1px #ffffff10;
+}
+
+html[data-theme="dark"] .tabs [aria-pressed="true"] .thumbnail {
+  outline-color: #eceef2;
+}
+
+html[data-theme="dark"] .newPage div {
+  border-color: #3a3d49;
+  color: #8f939e;
+}
+
+/* Activity bar */
+html[data-theme="dark"] .activity {
+  background: #15161a;
+  border-top-color: #282a31;
+}
+
+html[data-theme="dark"] .entries {
+  color: #b4b8c4;
+}
+
+html[data-theme="dark"] .entry b {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .undoDrop {
+  color: #cfd3de;
+}
+
+html[data-theme="dark"] .undoDrop button,
+html[data-theme="dark"] .activity .row .undoDrop button {
+  background: #ff622b24;
+  color: #ff946b;
+}
+
+/* Right inspector aside, key editor & library */
+html[data-theme="dark"] aside,
+html[data-theme="dark"] .wsAside {
+  background: #16171b;
+  border-left-color: var(--line);
+}
+
+html[data-theme="dark"] .panelTabs button {
+  color: #8c909c;
+}
+
+html[data-theme="dark"] .panelTabs button[aria-pressed="true"] {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] label,
+html[data-theme="dark"] .label {
+  color: #9a9ea9;
+}
+
+html[data-theme="dark"] .swatches button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px #16171b,
+    0 0 0 4.5px #f0f2f6;
+}
+
+html[data-theme="dark"] .step {
+  background: #1d1f25;
+  border-color: #2b2e37;
+}
+
+html[data-theme="dark"] .step > .row {
+  color: #9a9ea9;
+}
+
+html[data-theme="dark"] .step .targetRow {
+  background: #23252d;
+  box-shadow:
+    0 1px 2px #00000044,
+    inset 0 0 0 1px #323540;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] kbd {
+  background: #262830;
+  color: #eceef2;
+  box-shadow:
+    inset 0 0 0 1px #383b47,
+    0 1px 1px #00000066;
+}
+
+html[data-theme="dark"] .mods button,
+html[data-theme="dark"] .mods select {
+  background: #25272f;
+  color: #a6aab6;
+}
+
+html[data-theme="dark"] .mods [aria-pressed="true"] {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .add {
+  border-color: #363945;
+  color: #b4b8c4;
+}
+
+html[data-theme="dark"] .add:hover:not(:disabled) {
+  background: #ffffff0a;
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .choices button {
+  background: #22242c;
+  color: #d8dbe4;
+}
+
+html[data-theme="dark"] .choices button:hover:not(:disabled) {
+  background: #2b2e38;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] footer small {
+  color: #8a8e99;
+}
+
+html[data-theme="dark"] .sourceIntro p,
+html[data-theme="dark"] .libraryHint {
+  color: #9498a4;
+}
+
+html[data-theme="dark"] .sourceIntro b {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .appItem {
+  color: #d6d9e0;
+}
+
+html[data-theme="dark"] .appItem .appIcon {
+  color: #9ba0ae;
+}
+
+/* Controllers & pedals panel */
+html[data-theme="dark"] .viewChoice {
+  color: #9a9ea9;
+}
+
+html[data-theme="dark"] .controls .viewChoice .mode button[aria-pressed="true"] {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .controls .scanControls {
+  color: #c2c6d2;
+}
+
+html[data-theme="dark"] .controls .scanControls:hover {
+  color: #ff8559;
+}
+
+html[data-theme="dark"] .controls .mapHeading span {
+  background: #252730;
+  color: #b6bac6;
+}
+
+html[data-theme="dark"] .layerTag {
+  background: #ff622b26;
+  color: #ff946b;
+}
+
+html[data-theme="dark"] .mapRow {
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .mapRow > svg {
+  color: #6d717d;
+}
+
+html[data-theme="dark"] .pedalMark {
+  background: #23252d;
+  border-color: #323540;
+  box-shadow:
+    0 1px 1px #00000055,
+    inset 0 1px #ffffff12;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .pedalMark.down {
+  background: #ff622b2e;
+  color: #ff946b;
+}
+
+html[data-theme="dark"] .controlStrip button {
+  background: #1d1f26;
+  border-color: #2e313c;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .controlStrip button:hover:not(:disabled) {
+  background: #252831;
+  border-color: #424656;
+}
+
+html[data-theme="dark"]
+  .controlStrip
+  button:is([aria-pressed="true"], .linking, .linkTarget):not(:disabled) {
+  color: #ff946b;
+  background: #ff622b22;
+  border-color: var(--accent);
+}
+
+html[data-theme="dark"] .pageJump {
+  box-shadow: 0 0 0 1px #ffffff26;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23b4b8c4' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M3 6L8 11L13 6'/%3E%3C/svg%3E")
+    center no-repeat;
+}
+
+/* Dialogs, presets, profiles & icon picker */
+html[data-theme="dark"] dialog {
+  background: #1a1b20;
+  border-color: #2e313a;
+  box-shadow: 0 28px 70px #000000b8;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] dialog::backdrop {
+  background: #07080aa6;
+}
+
+html[data-theme="dark"] .deviceBlock {
+  border-bottom-color: #282a32;
+}
+
+html[data-theme="dark"] .stagePill,
+html[data-theme="dark"] .profilePill {
+  background: #25272f;
+  color: #cfd3de;
+}
+
+html[data-theme="dark"] .stagePill:hover:not(:disabled),
+html[data-theme="dark"] .profilePill:hover:not(:disabled) {
+  background: #2f323d;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .chip {
+  background: #24262e;
+  color: #c8ccd8;
+}
+
+html[data-theme="dark"] .mouseInspector {
+  border-top-color: #282a32;
+}
+
+html[data-theme="dark"] .mouseInspector summary {
+  color: #d8dbe4;
+}
+
+html[data-theme="dark"] .icons button[title]:not(.key):has(svg:only-child) {
+  background: #24262e;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .icons button[title]:not(.key):has(svg:only-child):hover {
+  background: #2f323d;
+}
+
+html[data-theme="dark"] .presetCard {
+  background: #21232a;
+  box-shadow: inset 0 0 0 1px #2f323c;
+}
+
+html[data-theme="dark"] .presetCard:hover:not(:disabled) {
+  background: #282b34;
+  box-shadow: inset 0 0 0 1px #404452;
+}
+
+html[data-theme="dark"] .presetCardTop strong {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .presetCardTop span {
+  color: #9397a3;
+}
+
+html[data-theme="dark"] .profilesToggle input {
+  background: #363945;
+}
+
+html[data-theme="dark"] .profileRules {
+  background: #1d1f25;
+  border-color: #2c2f39;
+}
+
+html[data-theme="dark"] .profileRules .editing .profileEdit {
+  background: #ff622b22;
+}
+
+/* Alerts & shared workspace cards (Mouse Studio, Lights Studio, Desk Hub) */
+html[data-theme="dark"] .wsAlert {
+  background: #361d19;
+  color: #ff9c8a;
+  border-color: #5c2d25;
+}
+
+html[data-theme="dark"] .msSubPill {
+  background: #ffffff12;
+  color: #b4b8c4;
+}
+
+html[data-theme="dark"] .msMicroLabel,
+html[data-theme="dark"] .msMicroRight {
+  color: #8b8f9c;
+}
+
+html[data-theme="dark"] .msSurface,
+html[data-theme="dark"] .dhCard,
+html[data-theme="dark"] .lsSurface,
+html[data-theme="dark"] .wsCard,
+html[data-theme="dark"] .msEmptyStage,
+html[data-theme="dark"] .wsEmptyHero {
+  background: #1b1c21;
+  border-color: #2a2c34;
+  box-shadow:
+    0 1px 2px #00000044,
+    0 12px 30px -18px #00000090;
+}
+
+html[data-theme="dark"] .msHardwareStage:not(.live) {
+  background: radial-gradient(circle at 50% 35%, #24262d 0%, #17181d 85%);
+  border-color: #2d303a;
+  box-shadow: inset 0 1px 0 #ffffff10;
+}
+
+html[data-theme="dark"] .msMetric + .msMetric {
+  border-left-color: #262830;
+}
+
+html[data-theme="dark"] .msMetricValue {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .msMetric.critical .msMetricValue {
+  color: #ff6b50;
+}
+
+html[data-theme="dark"] .msUnit,
+html[data-theme="dark"] .msMetricSub {
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .msHairBar {
+  background: #2a2c34;
+}
+
+html[data-theme="dark"] .msSpark,
+html[data-theme="dark"] .msSparkEmpty,
+html[data-theme="dark"] .msInlineBand {
+  border-top-color: #262830;
+}
+
+html[data-theme="dark"] .msSparkEmpty,
+html[data-theme="dark"] .msSparkStat {
+  color: #9a9ea9;
+}
+
+html[data-theme="dark"] .msDetentRail,
+html[data-theme="dark"] .msSegTrack,
+html[data-theme="dark"] .msDpiStage {
+  background: #22242b;
+  border-color: #2e313b;
+}
+
+html[data-theme="dark"] .msDetent {
+  color: #b4b8c4;
+}
+
+html[data-theme="dark"] .msDetent:hover:not(:disabled) {
+  background: #ffffff0c;
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .msLedDot {
+  background: #484b56;
+}
+
+html[data-theme="dark"] .msDetentTag {
+  color: #888c98;
+}
+
+html[data-theme="dark"] .msDetent.active {
+  background: #121317;
+  color: #f4f5f8;
+  box-shadow:
+    0 4px 14px #00000070,
+    inset 0 0 0 1px #383b47;
+}
+
+html[data-theme="dark"] .msDetent.active:hover:not(:disabled) {
+  background: #181a20;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .msRange::-webkit-slider-runnable-track {
+  background: #30333e;
+}
+
+html[data-theme="dark"] .msRange::-webkit-slider-thumb {
+  background: #f0f2f6;
+  border-color: #1b1c21;
+}
+
+html[data-theme="dark"] .msSegmentGroup {
+  background: #22242b;
+}
+
+html[data-theme="dark"] .msSegBtn {
+  color: #9a9ea9;
+}
+
+html[data-theme="dark"] .msSegBtn.active {
+  background: #30333d;
+  color: #f4f5f8;
+  box-shadow:
+    0 1px 3px #00000055,
+    inset 0 1px 0 #ffffff12;
+}
+
+html[data-theme="dark"] .msSegVendor {
+  color: #8a8e9a;
+}
+
+html[data-theme="dark"] .msControlRow,
+html[data-theme="dark"] .msLedgerRow,
+html[data-theme="dark"] .msButtonRow,
+html[data-theme="dark"] .msSpecRow,
+html[data-theme="dark"] td {
+  border-color: #262830;
+}
+
+html[data-theme="dark"] .msControlRow strong,
+html[data-theme="dark"] .msAsideBlock h3,
+html[data-theme="dark"] .msSpecList dd,
+html[data-theme="dark"] .msDeviceList {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .msControlRow small,
+html[data-theme="dark"] .msStageField,
+html[data-theme="dark"] .msSelectField,
+html[data-theme="dark"] .msCaption,
+html[data-theme="dark"] .msSpecList dt,
+html[data-theme="dark"] .msSpecCaps {
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .msSpecCaps {
+  border-top-color: #262830;
+}
+
+html[data-theme="dark"] .msLedgerRow {
+  color: #d2d5df;
+}
+
+html[data-theme="dark"] .msKeycap {
+  background: #22242b;
+  color: #d8dbe4;
+  box-shadow:
+    inset 0 -1px 0 #111216,
+    0 0 0 1px #333642;
+}
+
+html[data-theme="dark"] .msEmptyCopy p,
+html[data-theme="dark"] .wsEmptyCopy p {
+  color: #a2a6b2;
+}
+
+/* Lights Studio */
+html[data-theme="dark"] .lightPreviewOrb.off {
+  background: #25272f;
+  color: #8c909c;
+}
+
+html[data-theme="dark"] .lightSliderRow span {
+  color: #c6cad6;
+}
+
+html[data-theme="dark"] .sceneBtn {
+  background: #22242b;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .sceneBtn:hover:not(:disabled) {
+  background: #2a2d36;
+  color: #ffffff;
+}
+
+/* Desk Home banner & overview strip */
+html[data-theme="dark"] .deskBanner {
+  background: #1d1f26;
+  border-color: #2c2f39;
+}
+
+html[data-theme="dark"] .deskBannerText {
+  color: #a2a6b2;
+}
+
+html[data-theme="dark"] .deskBannerText strong {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .deskBannerPills button {
+  background: #252730;
+  border-color: #323542;
+  color: #c4c8d4;
+}
+
+html[data-theme="dark"] .deskBannerPills button:hover:not(:disabled) {
+  background: #2f323e;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .deskBannerPills button.active,
+html[data-theme="dark"] .deskBannerPills button[aria-pressed="true"] {
+  background: #eceef2;
+  border-color: #eceef2;
+  color: #141519;
+}
+
+html[data-theme="dark"] .deskOverviewCard {
+  background: #1e2027;
+  border-color: #2c2f39;
+}
+
+html[data-theme="dark"] .deskOverviewCount {
+  color: #9397a3;
+}
+
+html[data-theme="dark"] .deskOverviewRow {
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .deskOverviewRow svg {
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .deskOverviewPill {
+  background: #252730;
+  border-color: #323542;
+  color: #c4c8d4;
+}
+
+html[data-theme="dark"] .deskOverviewPill.live {
+  background: #ff622b24;
+  border-color: #ff622b58;
+  color: #ff946b;
+}
+
+html[data-theme="dark"] .deskOverviewActions button {
+  background: #252730;
+  border-color: #323542;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .deskOverviewActions button:hover:not(:disabled) {
+  background: #2f323e;
+  border-color: #404454;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .deskOverviewActions button svg {
+  color: #9ea2ae;
+}
+
+html[data-theme="dark"] .runtimeBadge {
+  border-top-color: #282a32;
+}
+
+html[data-theme="dark"] .runtimeBadgeMeta {
+  background: #252730;
+  border-color: #323542;
+  color: #cfd3de;
+}
+
+html[data-theme="dark"] .runtimeReloadBtn {
+  background: #23252d;
+  border-color: #343744;
+  color: #e2e5ee;
+}
+
+html[data-theme="dark"] .runtimeReloadBtn:hover:not(:disabled) {
+  background: #2d303a;
+  border-color: #434756;
+  color: #ffffff;
+}
+
+/* Desk Peripheral Hub (.dh*) dark studio overrides */
+html[data-theme="dark"] .dhCardTitleWrap h2,
+html[data-theme="dark"] .dhMetricVal,
+html[data-theme="dark"] .dhLightStat strong,
+html[data-theme="dark"] .dhDeckMeta strong,
+html[data-theme="dark"] .dhPowerName,
+html[data-theme="dark"] .dhBtPct,
+html[data-theme="dark"] .dhSpecRow dd {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .dhCardSub,
+html[data-theme="dark"] .dhMetricMeta,
+html[data-theme="dark"] .dhDeckMeta small,
+html[data-theme="dark"] .dhEmptyLedger,
+html[data-theme="dark"] .dhQuickCopy small,
+html[data-theme="dark"] .dhSpecRow dt {
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .dhMetric.critical .dhMetricVal,
+html[data-theme="dark"] .dhBtPct.critical {
+  color: #ff6b50;
+}
+
+html[data-theme="dark"] .dhStatePill {
+  background: #252730;
+  color: #b6bac6;
+}
+
+html[data-theme="dark"] .dhStatePill i {
+  background: #6c707c;
+}
+
+html[data-theme="dark"] .dhStatePill.live {
+  background: #ff622b24;
+  color: #ff946b;
+}
+
+html[data-theme="dark"] .dhStatePill.ready {
+  background: #2f9e6624;
+  color: #5cd899;
+}
+
+html[data-theme="dark"] .dhMouseThumb:not(.live) {
+  background: radial-gradient(circle at 50% 30%, #262830 0%, #17181d 85%);
+  border-color: #2f323d;
+  box-shadow: inset 0 1px 0 #ffffff10;
+}
+
+html[data-theme="dark"] .dhMouseThumb:not(.live) .dhMouseBody {
+  fill: #2e313a;
+  stroke: #ffffff1c;
+}
+
+html[data-theme="dark"] .dhMouseThumb:not(.live) .dhMouseSeam {
+  stroke: #14151a;
+}
+
+html[data-theme="dark"] .dhMouseThumb:not(.live) .dhMouseWheel {
+  fill: #4c505d;
+}
+
+html[data-theme="dark"] .dhSwitcher,
+html[data-theme="dark"] .dhDeckPreviewWrap {
+  background: #21232a;
+  border-color: #2d303a;
+}
+
+html[data-theme="dark"] .dhMouseMetrics,
+html[data-theme="dark"] .dhConnectStrip,
+html[data-theme="dark"] .dhLightStats,
+html[data-theme="dark"] .dhCardFoot {
+  border-top-color: #262830;
+}
+
+html[data-theme="dark"] .dhMetric + .dhMetric {
+  border-left-color: #262830;
+}
+
+html[data-theme="dark"] .dhBar,
+html[data-theme="dark"] .dhBtBarWrap {
+  background: #2a2c34;
+}
+
+html[data-theme="dark"] .dhDpiBtn {
+  background: #24262e;
+  border-color: #323542;
+  color: #c2c6d2;
+}
+
+html[data-theme="dark"] .dhDpiBtn:hover:not(:disabled) {
+  background: #2e313c;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhDpiBtn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhLightSwatch {
+  background: #24262e;
+  border-color: #323540;
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .dhLightSwatch.on {
+  color: #241e16;
+  border-color: #ffffff66;
+}
+
+html[data-theme="dark"] .dhPowerBtn,
+html[data-theme="dark"] .dhJumpBtn {
+  background: #24262e;
+  border-color: #323540;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .dhPowerBtn:hover:not(:disabled),
+html[data-theme="dark"] .dhJumpBtn:hover:not(:disabled) {
+  background: #2e313b;
+  border-color: #404454;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhPowerBtn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhPowerBtn.on:hover:not(:disabled) {
+  background: #ff7442;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhPowerRow,
+html[data-theme="dark"] .dhSpecRow {
+  border-bottom-color: #262830;
+}
+
+html[data-theme="dark"] .dhPowerLeft svg {
+  color: #8f939e;
+}
+
+html[data-theme="dark"] .dhQuickItem {
+  background: #21232a;
+  border-color: #2e313a;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .dhQuickItem:hover:not(:disabled) {
+  background: #292c35;
+  border-color: #3d414e;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhQuickItem svg:first-child {
+  color: #a6aab6;
+}
+
+html[data-theme="dark"] .dhQuickItem svg:last-child {
+  color: #6d717d;
+}
+
+html[data-theme="dark"] .dhSlotBadge {
+  background: #24262e;
+  border-color: #323542;
+  color: #d6d9e0;
+}
+
+@media (max-width: 960px) {
+  html[data-theme="dark"] .msMetric + .msMetric,
+  html[data-theme="dark"] .dhMetric + .dhMetric {
+    border-left-color: transparent;
+    border-top-color: #262830;
+  }
+}

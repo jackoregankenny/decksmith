@@ -47,8 +47,26 @@ sealed partial class Editor
                     new("mirajazz:0300:1001:sim01", "Ajazz AKP03 / Mirabox N3", "Mirabox / Ajazz", "mirajazz", 3, 2, 6, 60, 3, 3, false, true)
                 ]),
             "presets" => new(HasDeck: true, Mice: [], Keyboards: [], Bluetooth: []),
+            "desk" => new(
+                HasDeck: true,
+                Mice:
+                [
+                    new("logi:C547:sim01", "G502 X PLUS", "Logitech", "Lightspeed Receiver"),
+                    new("logi:B034:sim02", "MX Master 3S", "Logitech", "Bolt Receiver"),
+                    new("razer:00C1:sim01", "Razer Viper V3 Pro (Wireless)", "Razer", "HyperSpeed / USB")
+                ],
+                Keyboards: ["Wooting 60HE+", "MX Mechanical Mini"],
+                Bluetooth: [new("MX Mechanical Mini", 91), new("AirPods Max", 18)],
+                Decks:
+                [
+                    new("ulanzi:2207:0019:sim01", "Ulanzi D200X", "Ulanzi", "ulanzi", 5, 3, 14, 196, 3, 2, true, true)
+                ]),
             _ => new(true, [], [], [])
         };
+        if (name == "desk")
+        {
+            simulatedLight = new("192.168.1.42", true, 68, 4200);
+        }
         Send(new { type = "desk", desk = presence });
         if (presence.Mice.Length > 0)
         {

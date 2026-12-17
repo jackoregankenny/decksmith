@@ -86,6 +86,7 @@ Ideas we like and want to keep visible, intentionally deferred until core mouse,
 - **Per-app Windows audio mixer**: bind MIDI faders, Stream Deck keys, or mouse scroll to individual application volumes (Discord, Spotify, browser, game).
 - **Native macOS & Linux hardware backends**: `IOHIDManager` / `IORegistry` on macOS and `evdev` / `hidraw` / `UPower` on Linux.
 - **Additional Elgato Stream Deck models**: Mini, XL, Plus (dials + touch strip), Neo.
+- **Fan & thermal control (Linux `hwmon`, GPU NVAPI/AMD, USB fan/AIO hubs)**: user-mode temperature readouts and fan curves for supported GPUs, Linux `hwmon`, and USB fan/AIO controllers—deferred while Decksmith stays strictly kernel-driver-free and focused on peripheral management first.
 
 ---
 

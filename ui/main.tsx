@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { DeviceTabs, useAccessories } from "./Accessories";
 import { MouseWorkspace } from "./MouseWorkspace";
 import { LightsWorkspace } from "./LightsWorkspace";
+import { DeskWorkspace } from "./DeskWorkspace";
 import {
   useEffect,
   useLayoutEffect,
@@ -21,7 +22,9 @@ import {
   Download,
   Ellipsis,
   Keyboard,
+  LayoutGrid,
   Lightbulb,
+  Moon,
   Mouse,
   PenLine,
   Footprints,
@@ -31,6 +34,7 @@ import {
   Plug,
   Plus,
   RefreshCw,
+  Sun,
   Trash2,
   Upload,
   X,
@@ -75,6 +79,7 @@ import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import "./workspaces.css";
 import "./library.css";
+import "./theme.css";
 import {
   DeckHardwareShell,
   DeckModelSelector,
@@ -123,7 +128,10 @@ function Dialog({
     </dialog>
   );
 }
-type WorkspaceView = "deck" | "mouse" | "lights";
+type WorkspaceView = "desk" | "deck" | "mouse" | "lights";
+function compactMouseLabel(name: string) {
+  return name.replace(/\s*\((?:Wireless|Wired)\)\s*$/i, "").trim();
+}
 type Entry = { source: string; summary: string; time: string; live: boolean };
 type Modal =
   | "profiles"
@@ -151,6 +159,24 @@ const labels = {
 function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const [config, setConfig] = useState(initial);
   const [view, setView] = useState<WorkspaceView>("deck");
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (smoke) return "light";
+    try {
+      return localStorage.getItem("decksmith-theme") === "dark"
+        ? "dark"
+        : "light";
+    } catch {
+      return "light";
+    }
+  });
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    if (!smoke) {
+      try {
+        localStorage.setItem("decksmith-theme", theme);
+      } catch {}
+    }
+  }, [theme, smoke]);
   const [deckModelId, setDeckModelId] = useState<DeckModelId>("elgato-mk2");
   const [pickedDeckModel, setPickedDeckModel] = useState(false);
   const [runtime, setRuntime] = useState<RuntimeInfo | null>(
@@ -559,6 +585,19 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     if (host) send("reloadCatalogs");
     notify("Device catalogs reloaded");
   }
+  const deskTab = !mac && (
+    <button
+      key="desk"
+      role="tab"
+      data-ws="desk"
+      aria-selected={view === "desk"}
+      aria-pressed={view === "desk"}
+      onClick={() => openWorkspace("desk")}
+    >
+      <LayoutGrid size={15} />
+      Desk
+    </button>
+  );
   const deckTab = (
     <button
       key="deck"
@@ -585,10 +624,13 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       onClick={() => openWorkspace("mouse")}
     >
       <Mouse size={15} />
-      {accessories.data.mouse?.name ||
-        (effectiveDesk && effectiveDesk.mice.length > 1
+      {accessories.data.mouse?.name
+        ? compactMouseLabel(accessories.data.mouse.name)
+        : effectiveDesk && effectiveDesk.mice.length > 1
           ? `Mice (${effectiveDesk.mice.length})`
-          : effectiveDesk?.mice[0]?.name || "Mouse")}
+          : effectiveDesk?.mice[0]?.name
+            ? compactMouseLabel(effectiveDesk.mice[0].name)
+            : "Mouse"}
       {accessories.data.mouse && (
         <i
           className={
@@ -639,8 +681,8 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         <span className="divider" aria-hidden />
         <div className="wsTabs row" role="tablist" aria-label="Devices">
           {noPhysicalDeck
-            ? [mouseTab, lightsTab, deckTab]
-            : [deckTab, mouseTab, lightsTab]}
+            ? [deskTab, mouseTab, lightsTab, deckTab]
+            : [deskTab, deckTab, mouseTab, lightsTab]}
         </div>
         <button className="deviceName" onClick={devices} title="Manage devices">
           <span className={"status " + (status.armed ? "live" : "")}>
@@ -672,6 +714,22 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         >
           <Grid2X2 />
           Controllers
+        </button>
+        <button
+          data-theme-toggle
+          title={
+            theme === "dark"
+              ? "Switch to warm stone theme"
+              : "Switch to obsidian dark theme"
+          }
+          aria-label={
+            theme === "dark"
+              ? "Switch to warm stone theme"
+              : "Switch to obsidian dark theme"
+          }
+          onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+        >
+          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
         <button className="soft" onClick={devices}>
           <Plug />
@@ -1054,6 +1112,20 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           )}
         </aside>
       </main>
+      {view === "desk" && (
+        <DeskWorkspace
+          accessories={accessories}
+          desk={effectiveDesk}
+          runtime={runtime}
+          activePage={page}
+          deckConnected={status.deck}
+          deckModel={deckModel}
+          onOpenWorkspace={openWorkspace}
+          onOpenControllers={() => controls(true)}
+          onOpenDevices={devices}
+          onReloadCatalogs={reloadCatalogs}
+        />
+      )}
       {view === "mouse" && (
         <MouseWorkspace
           state={accessories}

@@ -1,0 +1,696 @@
+/* Lights Studio Workspace — Matte-Industrial Design Language
+   Matches MouseWorkspace (.msSurface, .msHeroSurface, .msMetricsStrip, .msMicroLabel)
+   with obsidian softbox hardware stage, custom tactile hairline sliders, and full dark mode. */
+
+.lsWorkspace {
+  --ls-surface: #fbfbfa;
+  --ls-surface-border: #e1e1dd;
+  --ls-hairline: #e7e7e3;
+  --ls-hairline-soft: #ebebea;
+  --ls-ink: #1c1d20;
+  --ls-ink-secondary: #4c4e54;
+  --ls-ink-muted: #76787d;
+  --ls-pill-bg: #f1f0ec;
+  --ls-pill-border: #e4e4e0;
+  --ls-pill-hover: #e7e6e1;
+  --ls-pill-active-bg: #1f2024;
+  --ls-pill-active-ink: #fafaf9;
+  --ls-track-bg: #e2e2dd;
+  --ls-thumb-bg: #1f2024;
+  --ls-thumb-ring: #fafaf9;
+  --ls-scene-bg: #f4f3ef;
+  --ls-scene-border: #e5e4df;
+  --ls-scene-hover: #ecebe6;
+  --ls-scene-active-bg: #ffffff;
+  --ls-scene-active-border: #202124;
+}
+
+/* Header power toggle */
+.lsPowerBtn {
+  min-height: 35px;
+  padding: 0 13px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 580;
+  gap: 7px;
+  background: #ffffff;
+  color: #202124;
+  box-shadow:
+    inset 0 0 0 1px #dcdcd9,
+    0 1px 3px #0000000f;
+}
+.lsPowerBtn:hover:not(:disabled) {
+  background: #f3f3f0;
+  color: #121316;
+}
+.lsPowerBtn.on {
+  background: #1f2024;
+  color: #fafaf9;
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 2px 6px #00000024;
+}
+.lsPowerBtn.on:hover:not(:disabled) {
+  background: #2e3037;
+  color: #ffffff;
+}
+.lsPowerLed {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a5a7ad;
+  flex: none;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+
+/* Obsidian Studio Panel Hardware Stage */
+.lsHardwareStage {
+  position: relative;
+  width: 168px;
+  height: 214px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 34%, #2a2c33 0%, #17181c 76%);
+  border: 1px solid #2f3138;
+  box-shadow:
+    inset 0 1px 0 #ffffff1a,
+    0 14px 28px -16px #00000070;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  isolation: isolate;
+}
+.lsStageGlow {
+  position: absolute;
+  width: 152px;
+  height: 152px;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  filter: blur(36px);
+  pointer-events: none;
+  transition:
+    opacity 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.22s ease;
+  z-index: 0;
+}
+.lsStageVignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    transparent 45%,
+    #0c0d1055 100%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+.lsPanelSvg {
+  position: relative;
+  z-index: 1;
+  display: block;
+}
+
+/* Hero metrics enhancements */
+.lsPowerValue {
+  align-items: center;
+  gap: 8px;
+}
+.lsStatusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c5c6c2;
+  flex: none;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+.lsTempHairBar {
+  position: relative;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    #ff9d47 0%,
+    #ffd29d 35%,
+    #fff6ea 65%,
+    #c8e3ff 100%
+  );
+  box-shadow: inset 0 0 0 0.5px #0000001a;
+  margin-top: 5px;
+}
+.lsTempHairPip {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1f2024;
+  border: 1.5px solid #fbfbfa;
+  box-shadow: 0 1px 2px #00000040;
+  transform: translate(-50%, -50%);
+  transition: left 0.12s ease-out;
+}
+.lsHeroFooter {
+  padding-top: 14px;
+  border-top: 1px solid var(--ls-hairline-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lsHeroFooterMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ls-ink-secondary);
+  font-weight: 500;
+}
+.lsHeroSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 1px #00000024;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+
+/* Control cards & header bars */
+.lsControlHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lsControlHeading {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.lsControlValue {
+  font-size: 15px;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  color: var(--ls-ink);
+}
+.lsControlActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lsStepBtn {
+  min-height: 27px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 560;
+  background: var(--ls-pill-bg);
+  border: 1px solid var(--ls-pill-border);
+  color: var(--ls-ink-secondary);
+  gap: 4px;
+}
+.lsStepBtn:hover:not(:disabled) {
+  background: var(--ls-pill-hover);
+  color: var(--ls-ink);
+}
+
+/* Custom Tactile Hairline Slider */
+.lsSlider {
+  position: relative;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.lsSlider[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.lsTrack {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ls-track-bg);
+  overflow: hidden;
+}
+.lsTrack.spectrum {
+  background: linear-gradient(
+    90deg,
+    #ff9d47 0%,
+    #ffd29d 35%,
+    #fff6ea 65%,
+    #c8e3ff 100%
+  );
+  box-shadow: inset 0 0 0 1px #00000014;
+}
+.lsTrackFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.lsThumb {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #3a3d45 0%, #1d1e22 68%);
+  border: 2px solid var(--ls-thumb-ring);
+  box-shadow:
+    0 0 0 1px #00000024,
+    0 2px 6px #00000038;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.14s ease;
+}
+.lsSlider:hover:not([aria-disabled="true"]) .lsThumb {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+.lsSlider.dragging .lsThumb {
+  transform: translate(-50%, -50%) scale(1.16);
+  box-shadow:
+    0 0 0 1px #00000030,
+    0 3px 10px #00000048;
+}
+.lsSlider:focus-visible .lsThumb {
+  box-shadow:
+    0 0 0 2px var(--ls-thumb-ring),
+    0 0 0 4px var(--accent),
+    0 2px 6px #00000038;
+}
+.lsThumbCore {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  transition:
+    background-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+/* Brightness preset stops & Kelvin calibrated ticks */
+.lsStopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--ls-hairline-soft);
+}
+.lsStopPills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  background: var(--ls-pill-bg);
+  border: 1px solid var(--ls-pill-border);
+  padding: 3px;
+  border-radius: 9px;
+  gap: 2px;
+}
+.lsStopPill {
+  min-height: 27px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font: 600 11.5px Consolas, monospace;
+  letter-spacing: 0.02em;
+  color: var(--ls-ink-secondary);
+}
+.lsStopPill:hover:not(:disabled) {
+  background: #ffffff99;
+  color: var(--ls-ink);
+}
+.lsStopPill.active {
+  background: var(--ls-pill-active-bg);
+  color: var(--ls-pill-active-ink);
+  box-shadow: 0 1px 3px #00000024;
+}
+.lsStopPill.active:hover:not(:disabled) {
+  background: #2b2d34;
+  color: #ffffff;
+}
+.lsScaleTicks {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 10px Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--ls-ink-muted);
+  margin-top: -6px;
+}
+
+/* Disconnected Empty State */
+.lsConnectForm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.lsIpInput {
+  max-width: 230px;
+  font-family: Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+.lsConnectBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  flex: none;
+}
+
+/* Right Studio Inspector */
+.lsMiniBadge {
+  background: linear-gradient(155deg, #2b2d34, #16171b);
+  padding: 6px;
+}
+.lsMiniSoftbox {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  border: 1px solid #ffffff20;
+  background: linear-gradient(145deg, #32353d, #202228);
+  display: block;
+  transition:
+    background 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+.lsMiniBadge.lit .lsMiniSoftbox {
+  border-color: #ffffff80;
+}
+
+.lsSceneList {
+  display: grid;
+  gap: 7px;
+}
+.lsSceneCard {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--ls-scene-bg);
+  border: 1px solid var(--ls-scene-border);
+  justify-content: flex-start;
+  gap: 11px;
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s,
+    scale 0.14s;
+}
+.lsSceneCard:hover:not(:disabled) {
+  background: var(--ls-scene-hover);
+  border-color: #d4d3ce;
+}
+.lsSceneCard.active {
+  background: var(--ls-scene-active-bg);
+  border-color: var(--ls-scene-active-border);
+  box-shadow:
+    0 1px 2px #0000000a,
+    0 6px 16px -10px #00000028;
+}
+.lsSceneCard.active:hover:not(:disabled) {
+  background: var(--ls-scene-active-bg);
+}
+.lsSceneDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 1px #00000026;
+  transition: box-shadow 0.18s ease;
+}
+.lsSceneBody {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.lsSceneBody strong {
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--ls-ink);
+}
+.lsSceneKelvin {
+  font: 600 11px Consolas, monospace;
+  letter-spacing: 0.03em;
+  color: var(--ls-ink-muted);
+  flex: none;
+}
+.lsSceneActivePip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+  flex: none;
+}
+
+/* Hairline Hardware Specs Ledger */
+.lsSpecList {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  font-size: 12.5px;
+}
+.lsSpecList dt,
+.lsSpecList dd {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ls-hairline-soft);
+}
+.lsSpecList dt:last-of-type,
+.lsSpecList dd:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.lsSpecList dt:first-of-type,
+.lsSpecList dd:first-of-type {
+  padding-top: 0;
+}
+.lsSpecList dt {
+  color: var(--ls-ink-muted);
+}
+.lsSpecList dd {
+  margin: 0;
+  color: var(--ls-ink);
+  font-weight: 520;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lsSpecMono {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Dark Mode — Matte Obsidian (#1b1c20 cards, #292b32 hairlines, #eceef2 text)
+   ========================================================================== */
+html[data-theme="dark"] .lsWorkspace {
+  --ls-surface: #1b1c20;
+  --ls-surface-border: #292b32;
+  --ls-hairline: #292b32;
+  --ls-hairline-soft: #262830;
+  --ls-ink: #eceef2;
+  --ls-ink-secondary: #b6bac5;
+  --ls-ink-muted: #848894;
+  --ls-pill-bg: #22242a;
+  --ls-pill-border: #2d3039;
+  --ls-pill-hover: #2a2d35;
+  --ls-pill-active-bg: #eceef2;
+  --ls-pill-active-ink: #141518;
+  --ls-track-bg: #2a2d36;
+  --ls-thumb-bg: #eceef2;
+  --ls-thumb-ring: #1b1c20;
+  --ls-scene-bg: #1f2026;
+  --ls-scene-border: #292b32;
+  --ls-scene-hover: #262830;
+  --ls-scene-active-bg: #24262e;
+  --ls-scene-active-border: #eceef2;
+}
+
+html[data-theme="dark"] .lsWorkspace .msSurface,
+html[data-theme="dark"] .lsWorkspace .msEmptyStage {
+  background: #1b1c20;
+  border-color: #292b32;
+  box-shadow:
+    0 1px 2px #00000040,
+    0 14px 32px -18px #00000090;
+}
+
+html[data-theme="dark"] .lsWorkspace .msSubPill {
+  background: #23252c;
+  color: #a4a8b4;
+  border: 1px solid #2e313a;
+}
+
+html[data-theme="dark"] .lsWorkspace .msMicroLabel,
+html[data-theme="dark"] .lsWorkspace .msMicroRight,
+html[data-theme="dark"] .lsWorkspace .msMetricSub,
+html[data-theme="dark"] .lsWorkspace .msUnit,
+html[data-theme="dark"] .lsWorkspace .msCaption {
+  color: #848894;
+}
+
+html[data-theme="dark"] .lsWorkspace .msMetric + .msMetric {
+  border-left-color: #292b32;
+}
+
+html[data-theme="dark"] .lsWorkspace .msMetricValue,
+html[data-theme="dark"] .lsWorkspace .msEmptyCopy h2,
+html[data-theme="dark"] .lsWorkspace .msAsideBlock h3,
+html[data-theme="dark"] .lsWorkspace nav h1,
+html[data-theme="dark"] .lsWorkspace .inspectHeader h2 {
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .lsWorkspace .msEmptyCopy p {
+  color: #a6aab5;
+}
+
+html[data-theme="dark"] .lsWorkspace .msHairBar {
+  background: #292b32;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsTempHairPip {
+  background: #eceef2;
+  border-color: #1b1c20;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsStatusDot {
+  background: #464954;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsPowerBtn {
+  background: #22242a;
+  color: #eceef2;
+  box-shadow:
+    inset 0 0 0 1px #31343e,
+    0 1px 3px #00000040;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsPowerBtn:hover:not(:disabled) {
+  background: #2a2d35;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsPowerBtn.on {
+  background: #eceef2;
+  color: #141518;
+  box-shadow:
+    inset 0 1px 0 #ffffff80,
+    0 2px 8px #00000050;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsPowerBtn.on:hover:not(:disabled) {
+  background: #ffffff;
+  color: #111215;
+}
+
+html[data-theme="dark"] .lsWorkspace nav button:not(.lsPowerBtn) {
+  color: #c2c6d1;
+}
+
+html[data-theme="dark"] .lsWorkspace nav button:not(.lsPowerBtn):hover:not(:disabled) {
+  background: #ffffff12;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsStopPill:hover:not(:disabled) {
+  background: #2c2f38;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsStopPill.active:hover:not(:disabled) {
+  background: #ffffff;
+  color: #141518;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsTrack.spectrum {
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsThumb {
+  background: radial-gradient(circle at 38% 32%, #ffffff 0%, #d4d7df 75%);
+  border-color: #1b1c20;
+  box-shadow:
+    0 0 0 1px #ffffff30,
+    0 2px 8px #00000080;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsSceneCard:hover:not(:disabled) {
+  border-color: #3a3d47;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsSceneDot {
+  box-shadow: inset 0 0 0 1px #ffffff28;
+}
+
+html[data-theme="dark"] .lsWorkspace .wsAside {
+  background: #17181c;
+  border-left-color: #292b32;
+}
+
+html[data-theme="dark"] .lsWorkspace .inspectHeader,
+html[data-theme="dark"] .lsWorkspace .msAsideBlock {
+  border-bottom-color: #292b32;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsIpInput {
+  background: #141519;
+  color: #eceef2;
+  box-shadow:
+    inset 0 0 0 1px #2e313a,
+    0 1px 2px #00000040;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsConnectBtn {
+  background: #eceef2;
+  color: #141518;
+  box-shadow: 0 2px 8px #00000050;
+}
+
+html[data-theme="dark"] .lsWorkspace .lsConnectBtn:hover:not(:disabled) {
+  background: #ffffff;
+  color: #111215;
+}
+
+html[data-theme="dark"] .lsWorkspace .wsAlert {
+  background: #2c1715;
+  border-color: #5c2720;
+  color: #ff9c8a;
+}
+
+@media (max-width: 960px) {
+  .lsConnectForm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lsIpInput {
+    max-width: none;
+  }
+  html[data-theme="dark"] .lsWorkspace .msMetric + .msMetric {
+    border-left-color: transparent;
+    border-top-color: #292b32;
+  }
+}

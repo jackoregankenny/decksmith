@@ -14,6 +14,10 @@ import {
 import type { useAccessories } from "./Accessories";
 import type { BatteryHistorySnapshot, MouseProfileInfo } from "./Widgets";
 
+function shortMouseName(name: string) {
+  return name.replace(/\s*\((?:Wireless|Wired)\)\s*$/i, "").trim();
+}
+
 function formatDuration(minutes: number) {
   if (minutes < 60) return `${minutes}m`;
   const h = Math.floor(minutes / 60);
@@ -531,7 +535,7 @@ export function MouseWorkspace({
                       disabled={feedback.mouse.pending || isCurrent}
                       onClick={() => request("mouse", "connect", item.id)}
                     >
-                      {item.name}
+                      {shortMouseName(item.name)}
                       <span className="msSegVendor">{item.vendor}</span>
                     </button>
                   );
@@ -554,13 +558,14 @@ export function MouseWorkspace({
                 connected={false}
               />
               <div className="msEmptyCopy">
-                <span className="msMicroLabel">ZERO VENDOR BLOATWARE</span>
+                <span className="msMicroLabel">DIRECT HID CONTROL</span>
                 <h2>Your mouse, without G HUB, Options+ or Synapse</h2>
                 <p>
-                  Inspect live battery &amp; drain curves, set any hardware DPI,
-                  switch polling rates up to 8000 Hz, toggle MX SmartShift &amp;
-                  Easy-Switch, and edit onboard memory profiles—directly over
-                  user-mode HID.
+                  A calm, lightweight replacement for Logitech G HUB, Options+,
+                  and Razer Synapse. Track live battery curves, tune hardware
+                  DPI and polling up to 8000 Hz, toggle MX SmartShift and
+                  Easy-Switch, and edit onboard profiles directly over user-mode
+                  HID.
                 </p>
                 <div className="row wrapRow" style={{ gap: 10, marginTop: 4 }}>
                   <button
@@ -570,8 +575,8 @@ export function MouseWorkspace({
                   >
                     <Mouse size={15} />
                     {feedback.mouse.pending
-                      ? "Scanning Logitech & Razer…"
-                      : "Connect Logitech or Razer mouse"}
+                      ? "Scanning for mice…"
+                      : "Scan & connect mouse"}
                   </button>
                   <button className="soft" onClick={openControllers}>
                     <Grid2X2 size={15} />
@@ -1070,7 +1075,11 @@ export function MouseWorkspace({
                 ? `${(details.vendor || "LOGITECH").toUpperCase()} · ${details.transport.toUpperCase()}`
                 : "MOUSE INSPECTOR"}
             </small>
-            <h2>{mouse?.name || "No mouse connected"}</h2>
+            <h2 title={mouse?.name || undefined}>
+              {mouse?.name
+                ? shortMouseName(mouse.name)
+                : "No mouse connected"}
+            </h2>
           </div>
         </div>
 

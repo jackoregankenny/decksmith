@@ -196,10 +196,10 @@ header {
   border-bottom: 1px solid var(--line);
   height: 66px;
   flex: none;
-  padding: 0 26px;
+  padding: 0 20px;
 }
 header.row {
-  gap: 13px;
+  gap: 10px;
 }
 .brand {
   font-weight: 730;
@@ -254,6 +254,8 @@ header.row {
 }
 .saved {
   gap: 7px;
+  white-space: nowrap;
+  flex: none;
 }
 .saved:not(.error) svg {
   color: #448362;
@@ -262,7 +264,7 @@ header button {
   min-height: 38px;
 }
 header .saved {
-  padding-right: 20px;
+  padding-right: 14px;
   border-right: 1px solid var(--line);
 }
 main {

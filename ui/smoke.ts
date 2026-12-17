@@ -31,6 +31,35 @@ async function capture(name: string) {
 export async function run(scenario?: string) {
   try {
     if (scenario) {
+      if (scenario === "desk") {
+        await click('[data-ws="desk"]');
+        await until(
+          () => document.body.textContent.includes("G502 X PLUS"),
+          "Desk hub missing live mouse card",
+        );
+        await until(
+          () => document.body.textContent.includes("4200 K"),
+          "Desk hub missing live light card",
+        );
+        await pause(140);
+        await capture("scenario-desk");
+        await click("[data-theme-toggle]");
+        await until(
+          () => document.documentElement.dataset.theme === "dark",
+          "Dark studio theme toggle failed",
+        );
+        await pause(140);
+        await capture("scenario-desk-dark");
+        await click('[data-ws="lights"]');
+        await until(
+          () => document.body.textContent.includes("Quick presets"),
+          "Dark Lights Studio missing presets",
+        );
+        await pause(140);
+        await capture("scenario-lights-dark");
+        send("done", { error: "" });
+        return;
+      }
       if (scenario === "ulanzi" || scenario === "mirajazz" || scenario === "presets") {
         await until(
           () =>
