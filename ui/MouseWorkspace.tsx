@@ -1,20 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import {
   Battery,
   BatteryCharging,
   BatteryWarning,
-  Bluetooth,
   Grid2X2,
-  Keyboard,
   Mouse,
   Plug,
   RefreshCw,
   Save,
 } from "lucide-react";
+import { InputLedger, deskInputs } from "./DeskHome";
 import type { useAccessories } from "./Accessories";
 import type { BatteryHistorySnapshot, MouseProfileInfo } from "./Widgets";
 
-function shortMouseName(name: string) {
+export function shortMouseName(name: string) {
   return name.replace(/\s*\((?:Wireless|Wired)\)\s*$/i, "").trim();
 }
 
@@ -42,14 +41,16 @@ function BatterySparkline({
     return (
       <div className="msSparkEmpty">
         <span className="msMicroLabel">BATTERY TREND</span>
-        <span>Recording locally — curve appears after the next change or 15 min</span>
+        <span>
+          Recording locally — curve appears after the next change or 15 min
+        </span>
       </div>
     );
   }
 
   const w = 540;
   const h = 52;
-  const padX = 4;
+  const padX = 7;
   const padY = 6;
   const minT = points[0].at;
   const maxT = Math.max(minT + 1, points[points.length - 1].at);
@@ -66,12 +67,13 @@ function BatterySparkline({
   const area = `${line} L${last.x.toFixed(1)},${(h - padY).toFixed(1)} L${coords[0].x.toFixed(1)},${(h - padY).toFixed(1)} Z`;
   const lowY = h - padY - 0.15 * (h - padY * 2);
   const stroke = charging
-    ? "#2f9e66"
+    ? "var(--charge)"
     : last.p.percent <= 15
-      ? "#d94126"
-      : "#ff5b24";
+      ? "var(--critical)"
+      : "var(--accent)";
   const spanMin = Math.max(1, Math.round((maxT - minT) / 60));
 
+  const gradId = useId();
   return (
     <div className="msSpark">
       <div className="msSparkHead">
@@ -87,11 +89,12 @@ function BatterySparkline({
       <svg
         viewBox={`0 0 ${w} ${h}`}
         className="msSparkSvg"
+        preserveAspectRatio="none"
         role="img"
         aria-label={`Battery history from ${points[0].percent}% to ${last.p.percent}%`}
       >
         <defs>
-          <linearGradient id="msBattGrad" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={stroke} stopOpacity="0.18" />
             <stop offset="100%" stopColor={stroke} stopOpacity="0.0" />
           </linearGradient>
@@ -101,11 +104,12 @@ function BatterySparkline({
           y1={lowY}
           x2={w - padX}
           y2={lowY}
-          stroke="#d9412630"
+          stroke="var(--critical)"
+          strokeOpacity="0.38"
           strokeDasharray="3 4"
           strokeWidth="1"
         />
-        <path d={area} fill="url(#msBattGrad)" />
+        <path d={area} fill={`url(#${gradId})`} />
         <path
           d={line}
           fill="none"
@@ -114,26 +118,56 @@ function BatterySparkline({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        <circle cx={last.x} cy={last.y} r="6" fill={stroke} opacity="0.18" />
         <circle cx={last.x} cy={last.y} r="3" fill={stroke} />
       </svg>
     </div>
   );
 }
 
-// Sculpted industrial-design top-down hardware illustration matching Decksmith's matte Stream Deck finish.
-function MouseSilhouette({
+type MouseFormFactor = "g502" | "mx" | "esports";
+
+function resolveMouseForm(
+  model?: string | null,
+  vendor?: string | null,
+): MouseFormFactor {
+  const m = (model ?? "").toLowerCase();
+  if (/mx\s*master|mx\s*anywhere|ergo|vertical|lift/.test(m)) return "mx";
+  if (/g502|basilisk|naga|g604/.test(m)) return "g502";
+  if (
+    /viper|superlight|g\s*pro|deathadder|cobra|orochi|pulsar|lamzu|wlmouse/.test(
+      m,
+    ) ||
+    vendor === "Razer"
+  )
+    return "esports";
+  return vendor === "Logitech" ? "g502" : "esports";
+}
+
+export function MouseSilhouette({
   activeDpi,
   charging,
   connected,
   vendor,
+  model,
   freeSpin,
 }: {
   activeDpi: number | null;
   charging: boolean;
   connected: boolean;
-  vendor?: string;
+  vendor?: string | null;
+  model?: string | null;
   freeSpin?: boolean;
 }) {
+  const uid = useId();
+  const bodyId = `${uid}-body`;
+  const gripId = `${uid}-grip`;
+  const rimId = `${uid}-rim`;
+  const wheelId = `${uid}-wheel`;
+  const steelId = `${uid}-steel`;
+  const dropId = `${uid}-drop`;
+
+  const form = resolveMouseForm(model, vendor);
   const led = !connected
     ? "#4a4d54"
     : charging
@@ -151,131 +185,403 @@ function MouseSilhouette({
           ? 2
           : 1;
 
+  const badgeText = /mx\s/i.test(model ?? "")
+    ? "MX"
+    : /g502/i.test(model ?? "")
+      ? "G502"
+      : (vendor || "HID").toUpperCase();
+
   return (
     <div className={"msHardwareStage" + (connected ? " live" : "")} aria-hidden>
       <div className="msStageGlow" style={{ background: led }} />
       <svg viewBox="0 0 180 264" width="136" height="200" className="msSvg">
         <defs>
-          <linearGradient id="msBodyGrad" x1="0.15" y1="0" x2="0.85" y2="1">
-            <stop offset="0%" stopColor="#35373d" />
-            <stop offset="45%" stopColor="#232429" />
-            <stop offset="100%" stopColor="#16171a" />
+          <radialGradient id={bodyId} cx="42%" cy="28%" r="72%">
+            <stop stopColor="#4c5059" />
+            <stop offset="52%" stopColor="#2f3239" />
+            <stop offset="88%" stopColor="#1f2127" />
+            <stop offset="100%" stopColor="#141519" />
+          </radialGradient>
+          <linearGradient id={gripId} x1="0" y1="0" x2="1" y2="0.2">
+            <stop stopColor="#14151a" />
+            <stop offset="55%" stopColor="#262930" />
+            <stop offset="100%" stopColor="#1b1d22" />
           </linearGradient>
-          <linearGradient id="msRimGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
-            <stop offset="50%" stopColor="#ffffff" stopOpacity="0.06" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.4" />
+          <linearGradient id={rimId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.28" />
+            <stop offset="48%" stopColor="#ffffff" stopOpacity="0.07" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.45" />
           </linearGradient>
-          <linearGradient id="msWheelGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#1c1d21" />
-            <stop offset="50%" stopColor="#464952" />
-            <stop offset="100%" stopColor="#1a1b1f" />
+          <linearGradient id={wheelId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#18191d" />
+            <stop offset="48%" stopColor="#6f7480" />
+            <stop offset="100%" stopColor="#16171b" />
           </linearGradient>
-          <filter id="msDrop" x="-20%" y="-10%" width="140%" height="130%">
-            <feDropShadow dx="0" dy="14" stdDeviation="10" floodColor="#000000" floodOpacity="0.34" />
+          <linearGradient id={steelId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#52565f" />
+            <stop offset="35%" stopColor="#cfd4de" />
+            <stop offset="65%" stopColor="#aeb4c0" />
+            <stop offset="100%" stopColor="#464a53" />
+          </linearGradient>
+          <filter id={dropId} x="-22%" y="-12%" width="144%" height="134%">
+            <feDropShadow
+              dx="0"
+              dy="12"
+              stdDeviation="9"
+              floodColor="#000000"
+              floodOpacity="0.45"
+            />
           </filter>
         </defs>
 
-        {/* Sculpted outer shell */}
-        <path
-          d="M52 24 C74 12, 114 13, 134 30 C152 46, 157 94, 152 158 C147 212, 124 244, 90 246 C56 248, 34 218, 30 166 C27 136, 22 122, 22 104 C22 86, 29 76, 33 60 C37 40, 42 30, 52 24 Z"
-          fill="url(#msBodyGrad)"
-          stroke="url(#msRimGrad)"
-          strokeWidth="1.5"
-          filter="url(#msDrop)"
-        />
-
-        {/* Subtle matte ergonomic contour & button split */}
-        <path
-          d="M90 15 L90 104"
-          stroke="#0e0f12"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M35 98 Q90 112 150 94"
-          fill="none"
-          stroke="#0e0f12"
-          strokeWidth="1.6"
-        />
-        <path
-          d="M35 99.5 Q90 113.5 150 95.5"
-          fill="none"
-          stroke="#ffffff"
-          strokeOpacity="0.06"
-          strokeWidth="1"
-        />
-
-        {/* Subtle shoulder & thumb sculptural buttons (monochrome hardware finish) */}
-        <rect x="41" y="42" width="10" height="17" rx="3" fill="#2c2e34" stroke="#ffffff18" strokeWidth="0.9" />
-        <rect x="41" y="63" width="10" height="17" rx="3" fill="#2c2e34" stroke="#ffffff14" strokeWidth="0.9" />
-        <rect x="26" y="88" width="7.5" height="22" rx="3" fill="#2f3138" stroke="#ffffff18" strokeWidth="0.9" />
-        <rect x="26" y="114" width="7.5" height="20" rx="3" fill="#2b2d33" stroke="#ffffff14" strokeWidth="0.9" />
-        <path
-          d="M23.5 138 L33.5 138 L33.5 156 L25 153 Z"
-          fill="#26282e"
-          stroke="#ffffff14"
-          strokeWidth="0.9"
-        />
-
-        {/* Scroll wheel well + machined metal wheel */}
-        <rect
-          x="79"
-          y="31"
-          width="22"
-          height="46"
-          rx="10"
-          fill="#101114"
-          stroke="#ffffff12"
-          strokeWidth="1"
-        />
-        <rect
-          x="83"
-          y="35"
-          width="14"
-          height="38"
-          rx="6"
-          fill="url(#msWheelGrad)"
-          stroke="#6b6f7b44"
-          strokeWidth="1"
-        />
-        {!freeSpin && (
-          <g stroke="#0e0f12" strokeWidth="1.4" opacity="0.7">
-            <line x1="85" y1="42" x2="95" y2="42" />
-            <line x1="85" y1="48" x2="95" y2="48" />
-            <line x1="85" y1="54" x2="95" y2="54" />
-            <line x1="85" y1="60" x2="95" y2="60" />
-            <line x1="85" y1="66" x2="95" y2="66" />
-          </g>
+        {form === "mx" && (
+          <>
+            {/* Sculpted MX Master 3S graphite body with ergonomic thumb saddle */}
+            <path
+              d="M90 18 C132 18 148 44 150 104 C152 174 140 236 92 244 C64 247 45 233 32 208 C22 190 13 174 17 152 C21 134 29 118 32 94 C35 58 46 18 90 18 Z"
+              fill={`url(#${bodyId})`}
+              stroke={`url(#${rimId})`}
+              strokeWidth="1.5"
+              filter={`url(#${dropId})`}
+            />
+            {/* Sculpted matte thumb rest with subtle diagonal grip ribs */}
+            <path
+              d="M34 110 C45 122 46 150 40 176 C35 194 42 214 55 227 L32 208 C21 190 14 174 18 152 C22 135 28 124 34 110 Z"
+              fill={`url(#${gripId})`}
+              stroke="#0e0f13"
+              strokeWidth="1"
+            />
+            <g stroke="#ffffff" strokeOpacity="0.06" strokeWidth="1">
+              <line x1="22" y1="154" x2="36" y2="148" />
+              <line x1="20" y1="164" x2="37" y2="157" />
+              <line x1="21" y1="174" x2="37" y2="167" />
+              <line x1="24" y1="184" x2="38" y2="177" />
+            </g>
+            {/* Clean LMB / RMB split */}
+            <path
+              d="M90 18 L90 96"
+              stroke="#0e0f12"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M35 94 Q90 106 148 92"
+              fill="none"
+              stroke="#0e0f12"
+              strokeWidth="1.4"
+            />
+            {/* Iconic machined stainless-steel MagSpeed scroll wheel */}
+            <rect
+              x="79"
+              y="32"
+              width="22"
+              height="46"
+              rx="10"
+              fill="#0f1014"
+              stroke="#ffffff14"
+              strokeWidth="1"
+            />
+            <rect
+              x="83"
+              y="36"
+              width="14"
+              height="38"
+              rx="6"
+              fill={`url(#${steelId})`}
+            />
+            {!freeSpin && (
+              <g stroke="#2a2d34" strokeWidth="1" opacity="0.55">
+                <line x1="85" y1="43" x2="95" y2="43" />
+                <line x1="85" y1="49" x2="95" y2="49" />
+                <line x1="85" y1="55" x2="95" y2="55" />
+                <line x1="85" y1="61" x2="95" y2="61" />
+                <line x1="85" y1="67" x2="95" y2="67" />
+              </g>
+            )}
+            {/* SmartShift mode toggle button */}
+            <rect
+              x="86"
+              y="84"
+              width="8"
+              height="14"
+              rx="4"
+              fill="#22242b"
+              stroke="#ffffff1f"
+              strokeWidth="0.9"
+            />
+            {/* Iconic horizontal stainless-steel thumb wheel + side buttons */}
+            <rect
+              x="27"
+              y="92"
+              width="9"
+              height="26"
+              rx="3"
+              fill={`url(#${steelId})`}
+              stroke="#121317"
+              strokeWidth="1"
+            />
+            <g stroke="#2a2d34" strokeWidth="0.9" opacity="0.6">
+              <line x1="29" y1="98" x2="34" y2="98" />
+              <line x1="29" y1="103" x2="34" y2="103" />
+              <line x1="29" y1="108" x2="34" y2="108" />
+              <line x1="29" y1="113" x2="34" y2="113" />
+            </g>
+            <rect
+              x="31"
+              y="123"
+              width="6.5"
+              height="14"
+              rx="2.5"
+              fill="#22242b"
+              stroke="#ffffff1c"
+              strokeWidth="0.9"
+            />
+            <rect
+              x="30"
+              y="139"
+              width="6.5"
+              height="14"
+              rx="2.5"
+              fill="#22242b"
+              stroke="#ffffff1c"
+              strokeWidth="0.9"
+            />
+            {/* Single discreet hardware status LED */}
+            <circle
+              cx="90"
+              cy="112"
+              r="2.1"
+              fill={led}
+              opacity={connected ? 0.95 : 0.35}
+            />
+          </>
         )}
 
-        {/* Delicate status LED arc */}
-        <path
-          d="M62 126 Q90 135 118 125"
-          fill="none"
-          stroke={led}
-          strokeOpacity={connected ? "0.9" : "0.25"}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
+        {form === "g502" && (
+          <>
+            {/* Angular sculpted G502 X PLUS silhouette with crisp thumb wing */}
+            <path
+              d="M90 16 L122 20 C142 26 151 54 152 104 C153 166 146 226 112 242 C96 249 74 246 58 232 L26 206 C15 196 14 182 21 162 L27 136 C30 118 28 96 31 64 C35 30 56 16 90 16 Z"
+              fill={`url(#${bodyId})`}
+              stroke={`url(#${rimId})`}
+              strokeWidth="1.5"
+              filter={`url(#${dropId})`}
+            />
+            {/* Angular rubberized thumb wing */}
+            <path
+              d="M35 88 L46 106 L41 166 L54 222 L26 204 C17 195 16 182 22 162 L28 134 Z"
+              fill={`url(#${gripId})`}
+              stroke="#0f1014"
+              strokeWidth="1"
+            />
+            {/* Sharp geometric LMB / RMB split + diagonal facet lines */}
+            <path
+              d="M90 16 L90 98"
+              stroke="#0c0d10"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M34 94 L82 108 L90 100 L102 108 L150 92"
+              fill="none"
+              stroke="#0c0d10"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M46 107 L84 126 L134 106"
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity="0.06"
+              strokeWidth="1"
+            />
+            {/* Index-edge G7 / G8 DPI triggers + side buttons + sniper paddle */}
+            <g fill="#23252c" stroke="#ffffff22" strokeWidth="1">
+              <path d="M36 42 L44 40 L43 58 L35 60 Z" />
+              <path d="M35 63 L43 61 L42 78 L34 80 Z" />
+              <rect x="27" y="104" width="7.5" height="20" rx="2.5" />
+              <rect x="26" y="127" width="7.5" height="18" rx="2.5" />
+              <path d="M23 156 L32 152 L31 172 L21 168 Z" />
+            </g>
+            {/* Recessed scroll wheel + wheel-mode release */}
+            <rect
+              x="79"
+              y="30"
+              width="22"
+              height="46"
+              rx="9"
+              fill="#0e0f13"
+              stroke="#ffffff14"
+              strokeWidth="1"
+            />
+            <rect
+              x="83"
+              y="34"
+              width="14"
+              height="38"
+              rx="5.5"
+              fill={`url(#${wheelId})`}
+            />
+            {!freeSpin && (
+              <g stroke="#0e0f12" strokeWidth="1.2" opacity="0.65">
+                <line x1="85" y1="41" x2="95" y2="41" />
+                <line x1="85" y1="47" x2="95" y2="47" />
+                <line x1="85" y1="53" x2="95" y2="53" />
+                <line x1="85" y1="59" x2="95" y2="59" />
+                <line x1="85" y1="65" x2="95" y2="65" />
+              </g>
+            )}
+            <rect
+              x="86"
+              y="81"
+              width="8"
+              height="12"
+              rx="3"
+              fill="#22242b"
+              stroke="#ffffff1c"
+              strokeWidth="0.9"
+            />
+            {/* Sleek angular Lightforce accent strip (straight architectural chevron, not a smiley) */}
+            <path
+              d="M58 118 L86 128 L124 114"
+              fill="none"
+              stroke={led}
+              strokeOpacity={connected ? 0.85 : 0.22}
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* 3 crisp stacked DPI micro-LED bars along left ridge */}
+            <rect
+              x="44"
+              y="132"
+              width="7"
+              height="2.2"
+              rx="1"
+              fill={dpiDots >= 3 ? led : "#363943"}
+            />
+            <rect
+              x="44"
+              y="138"
+              width="7"
+              height="2.2"
+              rx="1"
+              fill={dpiDots >= 2 ? led : "#363943"}
+            />
+            <rect
+              x="44"
+              y="144"
+              width="7"
+              height="2.2"
+              rx="1"
+              fill={dpiDots >= 1 ? led : "#363943"}
+            />
+          </>
+        )}
 
-        {/* 3 hardware DPI micro-LEDs */}
-        <circle cx="80" cy="147" r="2.2" fill={dpiDots >= 1 ? led : "#363840"} />
-        <circle cx="90" cy="148.5" r="2.2" fill={dpiDots >= 2 ? led : "#363840"} />
-        <circle cx="100" cy="147" r="2.2" fill={dpiDots >= 3 ? led : "#363840"} />
+        {form === "esports" && (
+          <>
+            {/* Ultralight symmetrical esports silhouette (Viper V3 Pro / Superlight) */}
+            <path
+              d="M90 18 C128 18 144 40 142 94 C140 124 146 154 141 194 C135 230 116 246 90 246 C64 246 45 230 39 194 C34 154 40 124 38 94 C36 40 52 18 90 18 Z"
+              fill={`url(#${bodyId})`}
+              stroke={`url(#${rimId})`}
+              strokeWidth="1.5"
+              filter={`url(#${dropId})`}
+            />
+            {/* Subtle trigger comfort-groove highlights */}
+            <path
+              d="M54 32 C62 28 74 27 77 32 L76 88 C66 90 54 88 50 82 Z"
+              fill="#ffffff"
+              fillOpacity="0.03"
+            />
+            <path
+              d="M126 32 C118 28 106 27 103 32 L104 88 C114 90 126 88 130 82 Z"
+              fill="#ffffff"
+              fillOpacity="0.03"
+            />
+            {/* Minimal clean LMB / RMB split */}
+            <path
+              d="M90 18 L90 96"
+              stroke="#0d0e11"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+            <path
+              d="M38 92 Q90 102 142 92"
+              fill="none"
+              stroke="#0d0e11"
+              strokeWidth="1.3"
+            />
+            {/* Flush side buttons on left waist */}
+            <rect
+              x="34"
+              y="102"
+              width="5.5"
+              height="21"
+              rx="2.5"
+              fill="#22242b"
+              stroke="#ffffff20"
+              strokeWidth="0.9"
+            />
+            <rect
+              x="34"
+              y="127"
+              width="5.5"
+              height="19"
+              rx="2.5"
+              fill="#22242b"
+              stroke="#ffffff20"
+              strokeWidth="0.9"
+            />
+            {/* Tactile rubberized esports scroll wheel */}
+            <rect
+              x="80"
+              y="32"
+              width="20"
+              height="44"
+              rx="9"
+              fill="#0e0f13"
+              stroke="#ffffff14"
+              strokeWidth="1"
+            />
+            <rect
+              x="83.5"
+              y="36"
+              width="13"
+              height="36"
+              rx="5.5"
+              fill={`url(#${wheelId})`}
+            />
+            <g stroke="#0d0e11" strokeWidth="1.2" opacity="0.65">
+              <line x1="85.5" y1="43" x2="94.5" y2="43" />
+              <line x1="85.5" y1="49" x2="94.5" y2="49" />
+              <line x1="85.5" y1="55" x2="94.5" y2="55" />
+              <line x1="85.5" y1="61" x2="94.5" y2="61" />
+              <line x1="85.5" y1="67" x2="94.5" y2="67" />
+            </g>
+            {/* Status LED */}
+            <circle
+              cx="90"
+              cy="86"
+              r="2.2"
+              fill={led}
+              opacity={connected ? 0.95 : 0.3}
+            />
+          </>
+        )}
 
-        {/* Subtle monogram engraving */}
+        {/* Restrained studio heel mark */}
         <text
           x="90"
-          y="214"
+          y="218"
           textAnchor="middle"
           fill="#ffffff"
-          fillOpacity="0.16"
-          fontSize="8.5"
+          fillOpacity="0.28"
+          fontSize="8"
           fontFamily="Consolas, monospace"
-          letterSpacing="2.2"
+          letterSpacing="2.4"
         >
-          {(vendor || "MOUSE").toUpperCase()}
+          {badgeText}
         </text>
       </svg>
     </div>
@@ -444,6 +750,10 @@ export function MouseWorkspace({
     if (mouse?.dpi != null) setDpi(String(mouse.dpi));
   }, [mouse?.dpi]);
 
+  const inputs = deskInputs(
+    desk?.keyboards ?? [],
+    bluetooth ?? desk?.bluetooth ?? [],
+  );
   const details = mouse?.details ?? null;
   const activeProfile = details?.profiles?.find((p) => p.active) ?? null;
   const dpiMin = details?.dpiMin ?? 100;
@@ -451,6 +761,12 @@ export function MouseWorkspace({
   const dpiStep = details?.dpiStep ?? 50;
   const sliderMax = Math.min(dpiMax, 6400);
   const parsedDpi = Number(dpi);
+  const sliderValue = Math.min(
+    sliderMax,
+    Math.max(dpiMin, parsedDpi || dpiMin),
+  );
+  const sliderFraction =
+    (sliderValue - dpiMin) / Math.max(1, sliderMax - dpiMin);
   const dpiValid =
     Number.isInteger(parsedDpi) &&
     (details?.dpiList
@@ -459,30 +775,27 @@ export function MouseWorkspace({
         parsedDpi <= dpiMax &&
         (parsedDpi - dpiMin) % dpiStep === 0);
 
-  const batteryTone =
-    mouse?.charging
-      ? "good"
-      : mouse?.battery != null && mouse.battery <= 15
-        ? "critical"
-        : mouse?.battery != null && mouse.battery <= 35
-          ? "warn"
-          : "good";
+  const batteryTone = mouse?.charging
+    ? "good"
+    : mouse?.battery != null && mouse.battery <= 15
+      ? "critical"
+      : mouse?.battery != null && mouse.battery <= 35
+        ? "warn"
+        : "good";
 
   const visibleButtons = activeProfile
     ? layer === "normal"
       ? activeProfile.buttons
       : activeProfile.shiftButtons
-    : details?.extraControls ?? [];
+    : (details?.extraControls ?? []);
 
   return (
     <main className="deviceWorkspace">
       <div className="workspace wsCanvasWrap">
         <nav className="row msNav">
           <div className="msTitleGroup">
-            <h1>{mouse?.name || "Mouse"}</h1>
-            {details && (
-              <span className="msSubPill">{details.transport}</span>
-            )}
+            <h1>{mouse?.name ? shortMouseName(mouse.name) : "Mouse"}</h1>
+            {details && <span className="msSubPill">{details.transport}</span>}
           </div>
           <div className="spacer" />
           {mouse ? (
@@ -517,7 +830,11 @@ export function MouseWorkspace({
         <div className="wsScroll">
           {/* Compact multi-mouse switcher strip (only when 2+ supported mice detected) */}
           {desk && desk.mice.length > 1 && (
-            <div className="msMultiBar" role="region" aria-label="Detected mice">
+            <div
+              className="msMultiBar"
+              role="region"
+              aria-label="Detected mice"
+            >
               <span className="msMicroLabel">
                 {desk.mice.length} mice detected
               </span>
@@ -531,12 +848,12 @@ export function MouseWorkspace({
                       key={item.id}
                       type="button"
                       data-mouse-pick={item.id}
+                      aria-pressed={isCurrent}
                       className={"msSegBtn" + (isCurrent ? " active" : "")}
                       disabled={feedback.mouse.pending || isCurrent}
                       onClick={() => request("mouse", "connect", item.id)}
                     >
                       {shortMouseName(item.name)}
-                      <span className="msSegVendor">{item.vendor}</span>
                     </button>
                   );
                 })}
@@ -556,16 +873,16 @@ export function MouseWorkspace({
                 activeDpi={null}
                 charging={false}
                 connected={false}
+                vendor={desk?.mice[0]?.vendor}
+                model={desk?.mice[0]?.name}
               />
               <div className="msEmptyCopy">
                 <span className="msMicroLabel">DIRECT HID CONTROL</span>
-                <h2>Your mouse, without G HUB, Options+ or Synapse</h2>
+                <h2>Connect a mouse</h2>
                 <p>
-                  A calm, lightweight replacement for Logitech G HUB, Options+,
-                  and Razer Synapse. Track live battery curves, tune hardware
-                  DPI and polling up to 8000 Hz, toggle MX SmartShift and
-                  Easy-Switch, and edit onboard profiles directly over user-mode
-                  HID.
+                  Connect a Logitech or Razer mouse to check battery history and
+                  adjust sensitivity, polling or onboard profiles where
+                  supported.
                 </p>
                 <div className="row wrapRow" style={{ gap: 10, marginTop: 4 }}>
                   <button
@@ -594,6 +911,7 @@ export function MouseWorkspace({
                   charging={!!mouse.charging}
                   connected
                   vendor={details?.vendor}
+                  model={mouse.name}
                   freeSpin={details?.wheel?.smartShiftMode === "Free-spin"}
                 />
 
@@ -738,10 +1056,12 @@ export function MouseWorkspace({
                         min={dpiMin}
                         max={sliderMax}
                         step={dpiStep}
-                        value={Math.min(
-                          sliderMax,
-                          Math.max(dpiMin, parsedDpi || dpiMin),
-                        )}
+                        value={sliderValue}
+                        style={
+                          {
+                            "--progress": `${sliderFraction * 100}%`,
+                          } as CSSProperties
+                        }
                         onChange={(e) => setDpi(e.target.value)}
                       />
                       <input
@@ -998,9 +1318,7 @@ export function MouseWorkspace({
                           <button
                             key={p.index}
                             type="button"
-                            className={
-                              "msSegBtn" + (p.active ? " active" : "")
-                            }
+                            className={"msSegBtn" + (p.active ? " active" : "")}
                             disabled={
                               feedback.mouse.pending || !p.enabled || p.active
                             }
@@ -1076,9 +1394,7 @@ export function MouseWorkspace({
                 : "MOUSE INSPECTOR"}
             </small>
             <h2 title={mouse?.name || undefined}>
-              {mouse?.name
-                ? shortMouseName(mouse.name)
-                : "No mouse connected"}
+              {mouse?.name ? shortMouseName(mouse.name) : "No mouse connected"}
             </h2>
           </div>
         </div>
@@ -1132,9 +1448,7 @@ export function MouseWorkspace({
                 {details.profileCount != null && (
                   <>
                     <dt>Onboard</dt>
-                    <dd>
-                      {details.profileCount} profiles · 5 DPI stages
-                    </dd>
+                    <dd>{details.profileCount} profiles · 5 DPI stages</dd>
                   </>
                 )}
                 {details.buttonCount != null && (
@@ -1145,47 +1459,23 @@ export function MouseWorkspace({
                 )}
               </dl>
               {details.features.length > 0 && (
-                <div className="msSpecCaps">
-                  {details.features.join(" · ")}
-                </div>
+                <div className="msSpecCaps">{details.features.join(" · ")}</div>
               )}
             </section>
           )}
 
-          {desk && desk.keyboards.length > 0 && (
+          {inputs.length > 0 && (
             <section className="msAsideBlock">
-              <h3>
-                <Keyboard size={14} /> Desk keyboards
-              </h3>
-              <ul className="msDeviceList">
-                {desk.keyboards.map((kb) => (
-                  <li key={kb}>{kb}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {bluetooth && bluetooth.length > 0 && (
-            <section className="msAsideBlock">
-              <h3>
-                <Bluetooth size={14} /> Bluetooth batteries
-              </h3>
-              <ul className="msDeviceList">
-                {bluetooth.map((b) => (
-                  <li key={b.name} className="msBtRow">
-                    <span>{b.name}</span>
-                    <strong>{b.battery}%</strong>
-                  </li>
-                ))}
-              </ul>
+              <h3>Keyboards &amp; Bluetooth</h3>
+              <InputLedger inputs={inputs} />
             </section>
           )}
 
           <section className="msAsideBlock">
             <h3>Button automation</h3>
             <p className="msCaption">
-              Bind Back, Forward, Middle click, scroll or tilt from any mouse to
-              shortcuts, Key Light controls, or Deck pages.
+              Assign mouse buttons and wheel gestures to shortcuts, lighting
+              controls or pad pages.
             </p>
             <button className="soft fullBtn" onClick={openControllers}>
               <Grid2X2 size={14} />

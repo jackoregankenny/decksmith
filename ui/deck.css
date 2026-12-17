@@ -214,7 +214,7 @@
   width: auto;
   min-width: 152px;
   max-width: 236px;
-  height: 32px;
+  height: 36px;
   padding: 0 28px 0 10px;
   font-size: 12px;
   font-weight: 560;
@@ -244,10 +244,10 @@
   padding: calc(var(--width) * 0.074) var(--inset) calc(var(--width) * 0.04);
 }
 .canvas .deck.deck-ulanzi-d200x {
-  --width: min(86cqw, 118cqh, 880px);
+  --width: min(86cqw, 111cqh, 880px);
 }
 .canvas .deck.deck-mirajazz-akp03 {
-  --width: min(74cqw, 92cqh, 620px);
+  --width: min(74cqw, 90cqh, 620px);
 }
 .canvas .deck.deck-mirajazz-n4 {
   --width: min(86cqw, 126cqh, 860px);
@@ -275,7 +275,7 @@
 
 .deckInfoTop {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.7fr auto;
+  grid-template-columns: 1fr 1.15fr 1.5fr auto;
   gap: 10px;
   padding: 9px 14px;
   border-radius: 12px;
@@ -296,10 +296,12 @@
   border-left: 1px solid #ffffff14;
 }
 .deckInfoLabel {
-  font: 600 9.5px Consolas, monospace;
+  font:
+    600 9.5px Consolas,
+    monospace;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #7d8392;
+  color: #a5aaba;
 }
 .deckInfoCell strong {
   font-size: 12px;
@@ -330,12 +332,16 @@
   text-align: center;
 }
 .deckStatusTag {
-  font: 600 9px Consolas, monospace;
+  font:
+    600 9px Consolas,
+    monospace;
   letter-spacing: 0.12em;
   color: #ff7943;
 }
 .deckStatusSlot strong {
-  font: 700 15px Consolas, monospace;
+  font:
+    700 15px Consolas,
+    monospace;
   letter-spacing: -0.02em;
 }
 .deckStatusSlot small {
@@ -362,12 +368,16 @@
   box-shadow: inset 0 1px 0 #ffffff12;
 }
 .deckSideBadge {
-  font: 600 9px Consolas, monospace;
+  font:
+    600 9px Consolas,
+    monospace;
   letter-spacing: 0.14em;
   color: #ff7a45;
 }
 .deckInfoSide strong {
-  font: 700 14px Consolas, monospace;
+  font:
+    700 14px Consolas,
+    monospace;
 }
 .deckSideBar {
   display: flex;
@@ -445,7 +455,9 @@
   min-height: 46px;
   padding: 0 4px;
   border-radius: 10px;
-  font: 600 10px Consolas, monospace;
+  font:
+    600 10px Consolas,
+    monospace;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #cfd3dc;
@@ -468,35 +480,45 @@
 
 .deckDialRow {
   display: grid;
-  gap: 12px;
-  padding-top: 6px;
+  gap: 8px;
+  padding-top: 8px;
   border-top: 1px solid #ffffff12;
 }
 .deckDialUnit {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  container-type: inline-size;
+  display: grid;
+  justify-items: center;
   gap: 6px;
-  padding: 6px 4px 2px;
+  padding: 9px 3px 7px;
   border-radius: 12px;
-  background: #17181c;
-  border: 1px solid #2a2c33;
+  background: linear-gradient(#141519, #1b1c20);
+  box-shadow:
+    inset 0 2px 4px #090a0d73,
+    0 1px #ffffff0c;
 }
 .deckDialControlRow {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: min(7cqw, 14px);
 }
 .deckDialStep {
-  width: 24px;
-  height: 24px;
+  position: relative;
+  width: min(22cqw, 28px);
+  aspect-ratio: 1;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
-  color: #9ba0ad;
-  background: #23252c;
-  box-shadow: inset 0 1px 0 #ffffff18;
+  color: #c3c8d6;
+  background: linear-gradient(#333640, #25272f);
+  box-shadow:
+    inset 0 1px #ffffff20,
+    0 2px 2px #0007;
+}
+.deckDialStep::before {
+  content: "";
+  position: absolute;
+  inset: -5px max(-4px, -2cqw);
 }
 .deckDialStep:hover:not(:disabled) {
   background: #32353f;
@@ -507,39 +529,75 @@
   height: 12px;
 }
 .deckKnob {
-  width: 52px;
-  height: 52px;
+  position: relative;
+  width: min(40cqw, 52px);
+  aspect-ratio: 1;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #474a54 0%, #1d1f25 65%, #111216 100%);
+  background:
+    repeating-conic-gradient(#ffffff18 0 1.5deg, #0003 2deg 4deg),
+    conic-gradient(#656a78, #2f313b, #16181d, #42454f, #656a78);
   box-shadow:
     inset 0 1px 2px #ffffff36,
     0 0 0 2px #0a0b0d,
     0 0 0 3px #363943,
     0 6px 12px #00000088;
-  transition: transform 0.12s, box-shadow 0.12s;
+  transition:
+    scale 120ms,
+    box-shadow 120ms;
+}
+.deckKnob::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -136deg,
+    #b8bfcd99 0 2deg,
+    transparent 2deg 15deg
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 3px),
+    black calc(100% - 2px)
+  );
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    97% 100%,
+    50% 53%,
+    3% 100%,
+    0 100%
+  );
+  pointer-events: none;
 }
 .deckKnob:hover:not(:disabled) {
-  background: radial-gradient(circle at 35% 28%, #525663 0%, #22242b 65%, #131418 100%);
+  box-shadow:
+    inset 0 1px 2px #ffffff36,
+    0 0 0 2px #0a0b0d,
+    0 0 0 3px #717787,
+    0 6px 12px #0008;
 }
 .deckKnob.pressed {
-  transform: scale(0.93);
+  scale: 0.96;
   box-shadow:
     inset 0 1px 2px #ffffff28,
     0 0 0 2px var(--accent),
-    0 2px 6px #00000088;
+    0 2px 6px #0008;
 }
 .deckKnob.muted .deckKnobPip {
   background: #676c79;
   box-shadow: none;
 }
 .deckKnobCap {
-  width: 40px;
-  height: 40px;
+  width: 85%;
+  aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #2f323a 0%, #191b20 75%);
-  border: 1px solid #ffffff16;
+  border: 1px solid #ffffff20;
+  box-shadow: 0 0 0 1px #121318;
   display: flex;
   justify-content: center;
   padding-top: 5px;
@@ -556,17 +614,47 @@
 .deckDialCaption {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 11px;
+  gap: 5px;
+  font-size: min(10cqw, 11.5px);
 }
 .deckDialName {
-  color: #9ba0ad;
+  color: #b4bac8;
   font-weight: 520;
 }
 .deckDialVal {
   font-family: Consolas, monospace;
   color: #f1f2f5;
-  font-size: 11px;
+  font-size: inherit;
+}
+
+@container (max-height: 410px) {
+  .deckInfoTop {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .deckInfoCell + .deckInfoCell {
+    padding-left: 6px;
+  }
+  .deckInfoCell strong {
+    font-size: 10px;
+  }
+  .deckInfoCell .deckInfoLabel {
+    font-size: 8px;
+  }
+  .deckDialUnit {
+    padding-block: 7px 4px;
+  }
+  .deckDialRow {
+    gap: 4px;
+    padding-top: 4px;
+  }
+  .deckStatusSlot {
+    gap: 0;
+    padding: 2px;
+  }
+  .deckStatusSlot small {
+    display: none;
+  }
 }
 
 .deckBottomButtons {
@@ -605,7 +693,9 @@
   border-top: 1px solid var(--line);
 }
 .presetHeading {
-  font: 600 10.5px Consolas, monospace;
+  font:
+    600 10.5px Consolas,
+    monospace;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);

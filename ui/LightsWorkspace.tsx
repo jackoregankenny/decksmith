@@ -79,11 +79,11 @@ function kelvinRgb(kelvin: number): Rgb {
   return sampleStops(SPECTRUM_STOPS, kelvinRatio(kelvin));
 }
 
-function kelvinColor(kelvin: number) {
+export function kelvinColor(kelvin: number) {
   return rgbCss(kelvinRgb(kelvin));
 }
 
-function kelvinTrackFill(kelvin: number, lit: boolean) {
+export function kelvinTrackFill(kelvin: number, lit: boolean) {
   if (!lit) return "#8d9099";
   const t = kelvinRatio(kelvin);
   const deep = sampleStops(TRACK_FILL_STOPS, t);
@@ -91,7 +91,7 @@ function kelvinTrackFill(kelvin: number, lit: boolean) {
   return `linear-gradient(90deg, ${rgbCss(deep)}, ${rgbCss(mixRgb(deep, bright, 0.45))})`;
 }
 
-function kelvinTag(kelvin: number) {
+export function kelvinTag(kelvin: number) {
   if (kelvin < 3150) return "Warm tungsten";
   if (kelvin < 4000) return "Warm desk";
   if (kelvin < 5050) return "Studio neutral";
@@ -108,7 +108,7 @@ const scenes = [
 ] as const;
 
 // Precision inline SVG Elgato Key Light LED Softbox Panel inside the matte obsidian stage.
-function KeyLightPanel({
+export function KeyLightPanel({
   on,
   brightness,
   kelvin,
@@ -126,16 +126,16 @@ function KeyLightPanel({
   const whiteHot: Rgb = [255, 254, 250];
 
   // Physical dimming response: smooth luminance ramp from dim frosted ember to full studio bloom
-  const lum = 0.3 + bNorm * 0.7;
+  const lum = 1 - 0.72 * (1 - bNorm) ** 3;
   const coreRgb = mixRgb(
     darkPanel,
     mixRgb(baseRgb, whiteHot, 0.28 + bNorm * 0.5),
     lum,
   );
-  const midRgb = mixRgb(darkPanel, baseRgb, 0.24 + bNorm * 0.76);
-  const edgeRgb = mixRgb(darkPanel, baseRgb, 0.16 + bNorm * 0.62);
+  const midRgb = mixRgb(darkPanel, baseRgb, 0.24 + Math.cbrt(bNorm) * 0.76);
+  const edgeRgb = mixRgb(darkPanel, baseRgb, 0.2 + Math.sqrt(bNorm) * 0.76);
 
-  const glowOpacity = lit ? 0.14 + bNorm * 0.42 : 0;
+  const glowOpacity = lit ? 0.18 + bNorm * 0.55 : 0;
   const glowScale = lit ? 0.84 + bNorm * 0.28 : 0.72;
 
   return (
@@ -225,13 +225,7 @@ function KeyLightPanel({
         </defs>
 
         {/* Telescopic anodized aluminum pole & ball-head mount */}
-        <rect
-          x="78.5"
-          y="150"
-          width="11"
-          height="64"
-          fill="url(#lsPoleGrad)"
-        />
+        <rect x="78.5" y="150" width="11" height="64" fill="url(#lsPoleGrad)" />
         <rect
           x="75.5"
           y="174"
@@ -408,7 +402,12 @@ function KeyLightPanel({
           KEY LIGHT
         </text>
         {/* Right-side tactile bezel vent ticks */}
-        <g stroke="#ffffff" strokeOpacity="0.14" strokeWidth="1" strokeLinecap="round">
+        <g
+          stroke="#ffffff"
+          strokeOpacity="0.14"
+          strokeWidth="1"
+          strokeLinecap="round"
+        >
           <line x1="122" y1="137.2" x2="124.5" y2="137.2" />
           <line x1="127.5" y1="137.2" x2="130" y2="137.2" />
         </g>
@@ -699,12 +698,10 @@ export function LightsWorkspace({
               />
               <div className="msEmptyCopy">
                 <span className="msMicroLabel">DIRECT LAN CONTROL</span>
-                <h2>Studio lighting, directly from your desk</h2>
+                <h2>Connect your Key Light</h2>
                 <p>
-                  Enter your Elgato Key Light’s local Wi-Fi IP address to adjust
-                  power, brightness, and color temperature from Decksmith — and
-                  trigger lighting scenes from Stream Deck keys, mouse buttons,
-                  or MIDI faders.
+                  Enter the light’s IP address on your local network to control
+                  power, brightness and color temperature.
                 </p>
                 <form
                   className="lsConnectForm"
@@ -784,7 +781,9 @@ export function LightsWorkspace({
                         {brightness}
                         <span className="msUnit">%</span>
                       </div>
-                      <div className="msMetricSub">Output level</div>
+                      <div className="msMetricSub">
+                        {lit ? "Light output" : "Saved level"}
+                      </div>
                       <div className="msHairBar">
                         <i
                           style={{
@@ -812,24 +811,6 @@ export function LightsWorkspace({
                         />
                       </div>
                     </div>
-                  </div>
-
-                  <div className="lsHeroFooter">
-                    <span className="msMicroLabel">LUMINAIRE STATUS</span>
-                    <span className="lsHeroFooterMeta">
-                      <i
-                        className="lsHeroSwatch"
-                        style={{
-                          background: lit ? kColor : "#9b9ea6",
-                          boxShadow: lit
-                            ? `0 0 8px ${rgbCss(kRgb, 0.7)}, inset 0 0 0 1px rgba(0,0,0,0.18)`
-                            : undefined,
-                        }}
-                      />
-                      {lit
-                        ? `${brightness}% output · ${kelvin} K (${warmth})`
-                        : `Standby · preset to ${brightness}% at ${kelvin} K`}
-                    </span>
                   </div>
                 </div>
               </section>
@@ -873,9 +854,7 @@ export function LightsWorkspace({
                   step={1}
                   bigStep={10}
                   fillBackground={kelvinTrackFill(kelvin, lit)}
-                  fillGlow={
-                    lit ? `0 0 10px ${rgbCss(kRgb, 0.48)}` : undefined
-                  }
+                  fillGlow={lit ? `0 0 10px ${rgbCss(kRgb, 0.48)}` : undefined}
                   thumbCoreColor={lit ? kColor : "#6e717a"}
                   onDraggingChange={(d) => {
                     draggingBrightnessRef.current = d;
@@ -925,9 +904,7 @@ export function LightsWorkspace({
                     <button
                       type="button"
                       className="lsStepBtn"
-                      disabled={
-                        feedback.light.pending || kelvin <= KELVIN_MIN
-                      }
+                      disabled={feedback.light.pending || kelvin <= KELVIN_MIN}
                       onClick={() => request("light", "apply", "warmer")}
                     >
                       Warmer
@@ -935,9 +912,7 @@ export function LightsWorkspace({
                     <button
                       type="button"
                       className="lsStepBtn"
-                      disabled={
-                        feedback.light.pending || kelvin >= KELVIN_MAX
-                      }
+                      disabled={feedback.light.pending || kelvin >= KELVIN_MAX}
                       onClick={() => request("light", "apply", "cooler")}
                     >
                       Cooler
@@ -966,8 +941,12 @@ export function LightsWorkspace({
 
                 <div className="lsScaleTicks" aria-hidden>
                   <span>2900 K</span>
-                  <span>4500 K</span>
-                  <span>5600 K</span>
+                  <span style={{ left: `${kelvinRatio(4500) * 100}%` }}>
+                    4500 K
+                  </span>
+                  <span style={{ left: `${kelvinRatio(5600) * 100}%` }}>
+                    5600 K
+                  </span>
                   <span>7000 K</span>
                 </div>
               </section>
@@ -1002,7 +981,6 @@ export function LightsWorkspace({
           <section className="msAsideBlock">
             <div className="msAsideHead">
               <h3>Quick presets</h3>
-              <span className="msMicroLabel">KELVIN SCENES</span>
             </div>
             <div className="lsSceneList">
               {scenes.map((scene) => {
@@ -1013,6 +991,7 @@ export function LightsWorkspace({
                   <button
                     key={scene.name}
                     type="button"
+                    aria-pressed={isActive}
                     className={"lsSceneCard" + (isActive ? " active" : "")}
                     disabled={!light || feedback.light.pending}
                     onClick={() => {
@@ -1044,7 +1023,6 @@ export function LightsWorkspace({
             <section className="msAsideBlock">
               <div className="msAsideHead">
                 <h3>Hardware specs</h3>
-                <span className="msMicroLabel">LEDGER</span>
               </div>
               <dl className="lsSpecList">
                 <dt>Local IP</dt>
@@ -1062,8 +1040,8 @@ export function LightsWorkspace({
           <section className="msAsideBlock">
             <h3>Desk automation</h3>
             <p className="msCaption">
-              Bind any Key Light command to a Stream Deck key, mouse button, or
-              MIDI knob to control brightness and warmth smoothly.
+              Assign brightness or color temperature to a mouse button, pad key
+              or MIDI dial.
             </p>
           </section>
         </div>

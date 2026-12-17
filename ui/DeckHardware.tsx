@@ -267,7 +267,6 @@ export function getDeckModel(id: DeckModelId): DeckHardwareModel {
 
 export interface DialState {
   value: number;
-  angle: number;
   muted: boolean;
 }
 
@@ -298,7 +297,6 @@ export function DeckHardwareShell({
     return (
       dials[d.id] ?? {
         value: d.initial,
-        angle: ((d.initial - d.min) / Math.max(1, d.max - d.min)) * 270 - 135,
         muted: false,
       }
     );
@@ -310,10 +308,9 @@ export function DeckHardwareShell({
       d.max,
       Math.max(d.min, cur.value + delta * d.step),
     );
-    const nextAngle = cur.angle + delta * 24;
     setDials((prev) => ({
       ...prev,
-      [d.id]: { ...cur, value: nextVal, angle: nextAngle, muted: false },
+      [d.id]: { ...cur, value: nextVal, muted: false },
     }));
     onDialTurn(d, delta, nextVal);
   }
@@ -445,15 +442,12 @@ export function DeckHardwareShell({
         <div className="deckTouchStrip" aria-label="Touch status bar">
           {model.dials.map((d) => {
             const st = readDial(d);
-            const pct =
-              ((st.value - d.min) / Math.max(1, d.max - d.min)) * 100;
+            const pct = ((st.value - d.min) / Math.max(1, d.max - d.min)) * 100;
             return (
               <div key={d.id} className="deckTouchCell">
                 <div className="deckTouchMeta">
                   <span>{d.label}</span>
-                  <strong>
-                    {st.muted ? "MUTE" : `${st.value}${d.unit}`}
-                  </strong>
+                  <strong>{st.muted ? "MUTE" : `${st.value}${d.unit}`}</strong>
                 </div>
                 <div className="deckTouchTrack">
                   <i style={{ width: `${st.muted ? 0 : pct}%` }} />
@@ -473,6 +467,7 @@ export function DeckHardwareShell({
         >
           {model.dials.map((d) => {
             const st = readDial(d);
+            const angle = ((st.value - d.min) / (d.max - d.min)) * 270 - 135;
             return (
               <div
                 key={d.id}
@@ -501,12 +496,30 @@ export function DeckHardwareShell({
                       (st.muted ? "muted" : "")
                     }
                     aria-label={`${d.label} dial (${st.muted ? "muted" : `${st.value}${d.unit}`}) — click to press, scroll to turn`}
+                    aria-pressed={st.muted}
                     data-dial-press={d.id}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "ArrowLeft" ||
+                        event.key === "ArrowDown"
+                      ) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        turnDial(d, -1);
+                      } else if (
+                        event.key === "ArrowRight" ||
+                        event.key === "ArrowUp"
+                      ) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        turnDial(d, 1);
+                      }
+                    }}
                     onClick={() => pressDial(d)}
                   >
                     <span
                       className="deckKnobCap"
-                      style={{ transform: `rotate(${st.angle}deg)` }}
+                      style={{ transform: `rotate(${angle}deg)` }}
                     >
                       <i className="deckKnobPip" />
                     </span>

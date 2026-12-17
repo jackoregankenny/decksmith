@@ -2,22 +2,16 @@
 .dhGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  max-width: 860px;
+  gap: 14px;
+  max-width: var(--studio-width);
   width: 100%;
 }
 
 .dhCard {
-  background: #fbfbfa;
-  border: 1px solid #e1e1dd;
-  border-radius: 18px;
-  padding: 20px 22px;
+  padding: 17px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  box-shadow:
-    0 1px 2px #00000008,
-    0 10px 28px -18px #00000018;
+  gap: 13px;
   min-width: 0;
 }
 
@@ -27,7 +21,7 @@
 
 .dhCardHead {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   min-width: 0;
@@ -60,7 +54,7 @@
 
 .dhCardSub {
   font-size: 12px;
-  color: #74767b;
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -81,7 +75,9 @@
   border-radius: 999px;
   background: #ededeb;
   color: #54565b;
-  font: 600 10.5px Consolas, monospace;
+  font:
+    600 10.5px Consolas,
+    monospace;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -111,64 +107,35 @@
 }
 
 .dhStatePill.ready i {
-  background: #2f9e66;
+  background: var(--charge);
 }
 
-/* Compact obsidian mouse thumbnail badge */
-.dhMouseThumb {
-  position: relative;
-  width: 48px;
-  height: 58px;
-  border-radius: 13px;
-  background: radial-gradient(circle at 50% 30%, #2d3038 0%, #16171b 82%);
-  border: 1px solid #30323a;
-  box-shadow:
-    inset 0 1px 0 #ffffff1c,
-    0 8px 18px -10px #00000066;
+/* Device and controls share one card, even with several mice attached. */
+.dhMice {
   display: grid;
-  place-items: center;
-  flex: none;
-  overflow: hidden;
+  grid-template-columns: 148px minmax(0, 1fr);
+  column-gap: 24px;
 }
-
-.dhMouseThumb:not(.live) {
-  background: radial-gradient(circle at 50% 30%, #e9e8e4 0%, #dcdbd6 85%);
-  border-color: #d4d3ce;
-  box-shadow: inset 0 1px 0 #ffffff90;
-}
-
-.dhMouseThumb.live .dhMouseBody {
-  fill: #26282e;
-  stroke: #ffffff28;
-}
-.dhMouseThumb.live .dhMouseSeam {
-  stroke: #0e0f12;
-}
-.dhMouseThumb.live .dhMouseWheel {
-  fill: #4a4d57;
-}
-.dhMouseThumb:not(.live) .dhMouseBody {
-  fill: #c6c5c0;
-  stroke: #00000018;
-}
-.dhMouseThumb:not(.live) .dhMouseSeam {
-  stroke: #a8a7a2;
-}
-.dhMouseThumb:not(.live) .dhMouseWheel {
-  fill: #9c9b96;
-}
-
-/* Multi-mouse switcher strip inside Mice card */
-.dhSwitcher {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 10px 12px;
+.dhMice .msHardwareStage {
+  grid-row: 1 / span 3;
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
   border-radius: 12px;
-  background: #f3f2ee;
-  border: 1px solid #e6e5e1;
+}
+.dhMice .msSvg {
+  position: absolute;
+  height: 94%;
+  width: 92%;
+}
+.dhMice:not(:has(.dhSwitcher)) .msHardwareStage {
+  grid-row: 1 / span 2;
+}
+.dhSwitcher .msSegmentGroup {
+  width: 100%;
+}
+.dhSwitcher .msSegBtn {
+  flex: 1 0 auto;
 }
 
 /* Mice telemetry strip */
@@ -194,7 +161,7 @@
 }
 
 .dhMetricVal {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 680;
   letter-spacing: -0.04em;
   line-height: 1.1;
@@ -210,7 +177,7 @@
 
 .dhMetricMeta {
   font-size: 11.5px;
-  color: #74767b;
+  color: var(--muted);
 }
 
 .dhBar {
@@ -225,7 +192,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #2f9e66;
+  background: var(--charge);
   transition: width 0.2s ease;
 }
 
@@ -248,10 +215,12 @@
 }
 
 .dhDpiBtn {
-  min-height: 26px;
-  padding: 0 9px;
+  min-height: 29px;
+  padding: 0 11px;
   border-radius: 7px;
-  font: 600 11.5px Consolas, monospace;
+  font:
+    600 11.5px Consolas,
+    monospace;
   background: #f0efeb;
   color: #4b4d52;
   border: 1px solid #e2e1dd;
@@ -283,42 +252,44 @@
   border-top: 1px solid #ebebea;
 }
 
-/* Desk Lighting mini softbox swatch */
-.dhLightSwatch {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: #e7e6e2;
-  border: 1px solid #d9d8d3;
-  display: grid;
-  place-items: center;
-  color: #77797e;
-  flex: none;
-  transition:
-    background 0.22s ease,
-    box-shadow 0.22s ease,
-    color 0.22s ease,
-    border-color 0.22s ease;
+/* The light and pad share a hardware preview and a compact readout. */
+.dhPreview {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.6vw, 24px);
+  flex: 1;
+  min-height: 94px;
 }
-
-.dhLightSwatch.on {
-  color: #2d261c;
-  border-color: #ffffff88;
+.dhPreview .lsHardwareStage {
+  width: 112px;
+  height: 94px;
+  border-radius: 12px;
 }
-
+.dhPreview .lsPanelSvg {
+  height: 122px;
+  width: auto;
+  margin-top: -4px;
+}
+.dhPreview .lsStageGlow {
+  width: 86px;
+  height: 72px;
+  filter: blur(18px);
+}
 .dhLightStats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #ebebea;
+  flex: 1;
+  gap: 10px;
 }
-
 .dhLightStat {
   display: grid;
-  gap: 4px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
 }
-
+.dhLightStat .dhBar,
+.dhLightStat .dhCardSub {
+  grid-column: 1 / -1;
+}
 .dhLightStat strong {
   font-size: 17px;
   font-weight: 660;
@@ -366,16 +337,6 @@
 }
 
 /* Control Surface mini deck thumbnail */
-.dhDeckPreviewWrap {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 13px;
-  background: #f3f2ee;
-  border: 1px solid #e5e4e0;
-}
-
 .dhDeckChassis {
   display: grid;
   gap: 4px;
@@ -386,18 +347,30 @@
   box-shadow:
     inset 0 1px 0 #ffffff1c,
     0 6px 14px -8px #00000066;
-  width: 118px;
+  width: 112px;
   flex: none;
 }
 
 .dhDeckCap {
+  display: grid;
+  place-items: center;
   aspect-ratio: 1;
   border-radius: 4px;
   background: #25272e;
   box-shadow: inset 0 0 0 1px #ffffff12;
 }
 
+.dhDeckCap svg {
+  width: 76%;
+  height: 76%;
+}
 .dhDeckCap.filled {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, currentColor 18%, #111217),
+    #060709
+  );
+
   box-shadow:
     inset 0 1px 0 #ffffff40,
     0 1px 2px #00000066;
@@ -410,8 +383,9 @@
 }
 
 .dhDeckMeta strong {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  font-weight: 640;
   color: #202124;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -420,7 +394,7 @@
 
 .dhDeckMeta small {
   font-size: 12px;
-  color: #74767b;
+  color: var(--muted);
 }
 
 /* Card footer bar */
@@ -455,25 +429,20 @@
 /* Keyboards & Bluetooth Power hairline ledger */
 .dhPowerLedger {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  column-gap: 24px;
 }
-
 .dhPowerRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   padding: 10px 0;
-  border-bottom: 1px solid #efefe9;
+  border-top: 1px solid var(--line);
   min-width: 0;
 }
-
-.dhPowerRow:first-child {
-  padding-top: 2px;
-}
-
 .dhPowerRow:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+  padding-bottom: 2px;
 }
 
 .dhPowerLeft {
@@ -506,7 +475,8 @@
 }
 
 .dhBtBarWrap {
-  width: 76px;
+  --cell: 10%;
+  width: 68px;
   height: 4px;
   border-radius: 99px;
   background: #e6e6e2;
@@ -517,7 +487,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #2f9e66;
+  background: var(--charge);
 }
 
 .dhBtBarWrap.warn i {
@@ -531,7 +501,9 @@
 .dhBtPct {
   min-width: 36px;
   text-align: right;
-  font: 620 12.5px Consolas, monospace;
+  font:
+    620 12.5px Consolas,
+    monospace;
   color: #202124;
 }
 
@@ -541,20 +513,36 @@
 
 .dhEmptyLedger {
   font-size: 12.5px;
-  color: #74767b;
+  color: var(--muted);
   padding: 4px 0 2px;
+}
+
+.dhGrid .dhPowerLedger {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+}
+.dhGrid .dhPowerRow {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  padding-bottom: 4px;
+}
+.dhGrid .dhPowerLeft {
+  flex-basis: 100%;
+}
+.wsAside .dhPowerRow:first-child {
+  border: none;
+  padding-top: 0;
 }
 
 /* Right Studio Inspector quick actions & system ledger */
 .dhQuickList {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .dhQuickItem {
   width: 100%;
   justify-content: flex-start;
-  padding: 9px 11px;
+  padding: 11px 12px;
   border-radius: 10px;
   background: #f2f1ee;
   border: 1px solid #e5e4e0;
@@ -571,6 +559,8 @@
 
 .dhQuickItem svg:first-child {
   color: #5b5d62;
+  width: 18px;
+  height: 18px;
 }
 
 .dhQuickItem svg:last-child {
@@ -580,7 +570,7 @@
 
 .dhQuickCopy {
   display: grid;
-  gap: 1px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -592,7 +582,7 @@
 
 .dhQuickCopy small {
   font-size: 11.5px;
-  color: #74767b;
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -623,7 +613,7 @@
 }
 
 .dhSpecRow dt {
-  color: #76787d;
+  color: var(--muted);
   flex: none;
 }
 
@@ -646,7 +636,9 @@
   border-radius: 6px;
   background: #f0efeb;
   border: 1px solid #e1e1dd;
-  font: 600 11px Consolas, monospace;
+  font:
+    600 11px Consolas,
+    monospace;
   color: #36383d;
 }
 
@@ -654,25 +646,33 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #2f9e66;
+  background: var(--charge);
   box-shadow: 0 0 6px #2f9e6688;
 }
 
-@media (max-width: 960px) {
+@container studio (max-width: 750px) {
   .dhGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .dhCardWide {
-    grid-column: auto;
+  .dhMice {
+    grid-template-columns: 108px minmax(0, 1fr);
+    column-gap: 16px;
   }
-  .dhMouseMetrics {
-    grid-template-columns: 1fr;
-    gap: 12px;
+  .dhMice .dhHeadActions .dhStatePill {
+    display: none;
   }
-  .dhMetric + .dhMetric {
-    padding-left: 0;
-    border-left: 0;
-    padding-top: 12px;
-    border-top: 1px solid #e7e7e3;
+  .dhMouseMetrics,
+  .dhConnectStrip {
+    grid-column: 1 / -1;
+  }
+  .dhMice .msHardwareStage {
+    grid-row: 1 / span 2;
+    min-height: 104px;
+  }
+  .dhMice:not(:has(.dhSwitcher)) .msHardwareStage {
+    grid-row: 1;
+  }
+  .dhGrid .dhPowerLedger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

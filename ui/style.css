@@ -11,7 +11,14 @@
   color: #202124;
   --line: #e2e2df;
   --panel: #fafaf9;
-  --muted: #717274;
+  --muted: #616369;
+  --charge: #218553;
+  --critical: #c73218;
+  --studio-width: 960px;
+  --card: #fcfcfb;
+  --card-edge: #deded9;
+  --card-shadow:
+    inset 0 1px 0 #fff, 0 1px 2px #302c2309, 0 6px 18px -12px #302c232e;
   --accent: #ff5b24;
   --field: white;
   font-variant-numeric: tabular-nums;
@@ -147,7 +154,7 @@ h2 {
 }
 h3 {
   font-size: 14px;
-  margin: 0 0 17px;
+  margin: 0 0 14px;
 }
 .row,
 .brand,
@@ -201,6 +208,9 @@ header {
 header.row {
   gap: 10px;
 }
+header > :not(.wsTabs, .spacer) {
+  flex: none;
+}
 .brand {
   font-weight: 730;
   font-size: 21px;
@@ -220,7 +230,10 @@ header.row {
 .deviceName {
   font-weight: 540;
   color: #393a3a;
-  padding: 0 7px;
+  padding: 0 12px;
+}
+.deviceName:has(.status) {
+  padding-right: 6px;
 }
 .deviceName svg {
   color: #696a6e;
@@ -229,12 +242,12 @@ header.row {
 .activity small {
   display: inline-flex;
   align-items: center;
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.005em;
   color: #515356;
   background: #ededeb;
   padding: 0 10px;
-  border-radius: 20px;
+  border-radius: 6px;
   min-height: 25px;
   gap: 7px;
 }
@@ -306,7 +319,7 @@ aside {
   opacity: 0.065;
 }
 nav {
-  height: 86px;
+  height: 76px;
   padding: 0 clamp(24px, 2.8vw, 52px);
   flex: none;
 }
@@ -314,7 +327,7 @@ nav h1 {
   flex: 0 1 auto;
   font-size: clamp(23px, 2.1vw, 31px);
   font-weight: 640;
-  letter-spacing: -0.052em;
+  letter-spacing: -0.043em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -381,7 +394,7 @@ nav button[title="Page settings"] {
   gap: 10px;
   min-width: 86px;
   padding: 6px 8px;
-  color: #747572;
+  color: var(--muted);
   font-size: 12px;
   flex: none;
 }
@@ -403,7 +416,7 @@ nav button[title="Page settings"] {
   width: 66px;
   height: 44px;
   padding: 5px;
-  background: #d3d3cf;
+  background: linear-gradient(145deg, #383a40, #202126);
   border-radius: 8px;
   box-shadow:
     0 1px 2px #0002,
@@ -411,10 +424,14 @@ nav button[title="Page settings"] {
 }
 .thumbnail i {
   border-radius: 2px;
-  box-shadow: 0 0.5px 1px #0003;
+  color: #4b4d54;
+  background: currentColor;
+  box-shadow:
+    inset 0 1px #ffffff30,
+    0 1px 1px #0005;
 }
 .tabs [aria-pressed="true"] .thumbnail {
-  outline: 2px solid #303133;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .newPage div {
@@ -534,9 +551,9 @@ aside {
   min-width: 0;
 }
 .title small {
-  letter-spacing: 0.1em;
+  letter-spacing: 0.075em;
   font:
-    600 10.5px Consolas,
+    600 11px Consolas,
     monospace;
   display: block;
   margin-bottom: 3px;
@@ -553,7 +570,7 @@ aside {
   overflow: auto;
 }
 .fields section {
-  padding: 23px 24px 24px;
+  padding: 20px 24px;
   border-bottom: 1px solid var(--line);
 }
 label,
@@ -563,7 +580,7 @@ label,
   font-size: 12.5px;
   font-weight: 490;
   gap: 8px;
-  color: #68696b;
+  color: var(--muted);
   min-width: 0;
   flex: 1;
 }
@@ -747,7 +764,7 @@ footer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  padding: 18px 24px;
+  padding: 15px 24px;
   border-top: 1px solid var(--line);
   text-align: center;
 }
@@ -966,8 +983,18 @@ dialog::backdrop {
     margin-bottom: 12px;
   }
 }
-@media (max-width: 1060px) {
-  header .saved,
+@media (max-width: 1320px) {
+  header.row {
+    padding-inline: 16px;
+    gap: 8px;
+  }
+  header:has(.autoLabel) .saved:not(.error) {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 1160px) {
+  header .saved:not(.error),
   .autoLabel {
     display: none;
   }
@@ -981,8 +1008,20 @@ dialog::backdrop {
     gap: 10px;
   }
 }
+@media (max-width: 1060px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  header .divider {
+    margin-left: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
+    animation: none !important;
   }
 }

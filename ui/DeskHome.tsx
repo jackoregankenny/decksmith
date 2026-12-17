@@ -10,6 +10,73 @@ import {
 import type { DeskPresence, RuntimeInfo } from "./bridge";
 import type { DeckHardwareModel, DeckModelId } from "./DeckHardware";
 
+// The same keyboard can report its name over HID and its battery over Bluetooth.
+export function deskInputs(
+  keyboards: string[],
+  bluetooth: DeskPresence["bluetooth"],
+) {
+  const remaining = [...bluetooth];
+  const rows = keyboards.map((name) => {
+    const match = remaining.findIndex(
+      (b) => b.name.toLowerCase() === name.toLowerCase(),
+    );
+    const battery =
+      match < 0 ? undefined : remaining.splice(match, 1)[0].battery;
+    return { name, keyboard: true, battery };
+  });
+  for (const { name, battery } of remaining) {
+    rows.push({ name, keyboard: false, battery });
+  }
+  return rows;
+}
+
+export function InputLedger({
+  inputs,
+}: {
+  inputs: ReturnType<typeof deskInputs>;
+}) {
+  return (
+    <div className="dhPowerLedger">
+      {inputs.map(({ name, keyboard, battery }, index) => {
+        const level =
+          battery == null ? null : Math.max(0, Math.min(100, battery));
+        const tone =
+          level == null
+            ? ""
+            : level <= 20
+              ? "critical"
+              : level <= 35
+                ? "warn"
+                : "";
+        const Icon = keyboard ? Keyboard : Bluetooth;
+        return (
+          <div key={`${name}-${index}`} className="dhPowerRow">
+            <div className="dhPowerLeft">
+              <Icon
+                size={16}
+                aria-label={keyboard ? "Keyboard" : "Bluetooth"}
+              />
+              <span className="dhPowerName" title={name}>
+                {name}
+              </span>
+            </div>
+            {level == null ? (
+              <span className="msMicroLabel">HID</span>
+            ) : (
+              <div className="dhPowerRight">
+                <div className={`dhBtBarWrap ${tone}`} aria-hidden>
+                  <i style={{ width: `${level}%` }} />
+                </div>
+                <span className={`dhBtPct ${tone}`}>{level}%</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 const QUICK_SIM_MODELS: { id: DeckModelId; label: string }[] = [
   { id: "ulanzi-d200x", label: "Ulanzi D200X" },
   { id: "mirajazz-akp03", label: "Mirabox N3" },
@@ -83,10 +150,7 @@ export function DeskOverviewStrip({
     : "";
 
   return (
-    <section
-      className="deskOverviewCard"
-      aria-label="Connected Desk Hardware"
-    >
+    <section className="deskOverviewCard" aria-label="Connected Desk Hardware">
       <div className="deskOverviewHead">
         <span className="msMicroLabel">Connected Desk Hardware</span>
         <span className="deskOverviewCount">
@@ -114,7 +178,7 @@ export function DeskOverviewStrip({
         <div className="deskOverviewRow">
           <Grid2X2 size={14} />
           <span className="deskOverviewName">
-            {deckLabel ?? "No physical deck — simulator ready"}
+            {deckLabel ?? "Control pad simulator"}
           </span>
           {hasPhysicalDeck && (
             <span className="deskOverviewPill live">Live</span>
@@ -155,7 +219,11 @@ export function DeskOverviewStrip({
         )}
       </div>
 
-      <div className="deskOverviewActions" role="group" aria-label="Jump to workspace">
+      <div
+        className="deskOverviewActions"
+        role="group"
+        aria-label="Jump to workspace"
+      >
         <button type="button" onClick={() => onJump("mouse")}>
           <Mouse size={13} />
           Mouse
@@ -166,7 +234,7 @@ export function DeskOverviewStrip({
         </button>
         <button type="button" onClick={() => onJump("deck")}>
           <Grid2X2 size={13} />
-          {hasPhysicalDeck ? "Decks & Pads" : "Deck Simulator"}
+          Control Pad
         </button>
       </div>
 
@@ -209,11 +277,14 @@ export function EmptyDeckBanner({
       <div className="deskBannerText">
         <i className="deskBannerDot" aria-hidden />
         <span>
-          No physical deck connected — previewing{" "}
-          <strong>{model.shortName}</strong> in simulation
+          Simulating <strong>{model.shortName}</strong>
         </span>
       </div>
-      <div className="deskBannerPills" role="group" aria-label="Quick simulated deck models">
+      <div
+        className="deskBannerPills"
+        role="group"
+        aria-label="Control pad layouts"
+      >
         {QUICK_SIM_MODELS.map((item) => {
           const active = model.id === item.id;
           return (

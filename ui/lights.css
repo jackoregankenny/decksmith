@@ -3,20 +3,16 @@
    with obsidian softbox hardware stage, custom tactile hairline sliders, and full dark mode. */
 
 .lsWorkspace {
-  --ls-surface: #fbfbfa;
-  --ls-surface-border: #e1e1dd;
-  --ls-hairline: #e7e7e3;
-  --ls-hairline-soft: #ebebea;
+  --ls-hairline-soft: var(--line);
   --ls-ink: #1c1d20;
   --ls-ink-secondary: #4c4e54;
-  --ls-ink-muted: #76787d;
+  --ls-ink-muted: var(--muted);
   --ls-pill-bg: #f1f0ec;
   --ls-pill-border: #e4e4e0;
   --ls-pill-hover: #e7e6e1;
   --ls-pill-active-bg: #1f2024;
   --ls-pill-active-ink: #fafaf9;
   --ls-track-bg: #e2e2dd;
-  --ls-thumb-bg: #1f2024;
   --ls-thumb-ring: #fafaf9;
   --ls-scene-bg: #f4f3ef;
   --ls-scene-border: #e5e4df;
@@ -70,7 +66,7 @@
   position: relative;
   width: 168px;
   height: 214px;
-  border-radius: 16px;
+  border-radius: 12px;
   background: radial-gradient(circle at 50% 34%, #2a2c33 0%, #17181c 76%);
   border: 1px solid #2f3138;
   box-shadow:
@@ -116,7 +112,7 @@
 }
 
 /* Hero metrics enhancements */
-.lsPowerValue {
+.msMetricValue.lsPowerValue {
   align-items: center;
   gap: 8px;
 }
@@ -156,34 +152,6 @@
   transform: translate(-50%, -50%);
   transition: left 0.12s ease-out;
 }
-.lsHeroFooter {
-  padding-top: 14px;
-  border-top: 1px solid var(--ls-hairline-soft);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.lsHeroFooterMeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--ls-ink-secondary);
-  font-weight: 500;
-}
-.lsHeroSwatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex: none;
-  box-shadow: inset 0 0 0 1px #00000024;
-  transition:
-    background-color 0.2s,
-    box-shadow 0.2s;
-}
-
 /* Control cards & header bars */
 .lsControlHeader {
   display: flex;
@@ -209,7 +177,7 @@
   gap: 6px;
 }
 .lsStepBtn {
-  min-height: 27px;
+  min-height: 32px;
   padding: 0 9px;
   border-radius: 7px;
   font-size: 11.5px;
@@ -227,7 +195,7 @@
 /* Custom Tactile Hairline Slider */
 .lsSlider {
   position: relative;
-  height: 28px;
+  height: 40px;
   display: flex;
   align-items: center;
   cursor: pointer;
@@ -242,7 +210,7 @@
 .lsTrack {
   position: relative;
   width: 100%;
-  height: 4px;
+  height: 6px;
   border-radius: 999px;
   background: var(--ls-track-bg);
   overflow: hidden;
@@ -268,8 +236,8 @@
 .lsThumb {
   position: absolute;
   top: 50%;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: radial-gradient(circle at 38% 32%, #3a3d45 0%, #1d1e22 68%);
   border: 2px solid var(--ls-thumb-ring);
@@ -299,7 +267,7 @@
 }
 .lsThumbCore {
   position: absolute;
-  inset: 4px;
+  inset: 5px;
   border-radius: 50%;
   transition:
     background-color 0.18s ease,
@@ -326,10 +294,12 @@
   gap: 2px;
 }
 .lsStopPill {
-  min-height: 27px;
+  min-height: 30px;
   padding: 0 11px;
   border-radius: 6px;
-  font: 600 11.5px Consolas, monospace;
+  font:
+    600 11.5px Consolas,
+    monospace;
   letter-spacing: 0.02em;
   color: var(--ls-ink-secondary);
 }
@@ -346,11 +316,30 @@
   background: #2b2d34;
   color: #ffffff;
 }
+.lsSlider::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% + 7px) 0 auto;
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ls-ink-muted) 0 1px,
+    transparent 1px 2.5%
+  );
+  opacity: 0.46;
+}
+.lsScaleTicks span[style] {
+  position: absolute;
+  translate: -50% 0;
+}
 .lsScaleTicks {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font: 600 10px Consolas, monospace;
+  font:
+    600 11px Consolas,
+    monospace;
   letter-spacing: 0.06em;
   color: var(--ls-ink-muted);
   margin-top: -6px;
@@ -451,7 +440,9 @@
   color: var(--ls-ink);
 }
 .lsSceneKelvin {
-  font: 600 11px Consolas, monospace;
+  font:
+    600 11px Consolas,
+    monospace;
   letter-spacing: 0.03em;
   color: var(--ls-ink-muted);
   flex: none;
@@ -507,69 +498,22 @@
    Dark Mode — Matte Obsidian (#1b1c20 cards, #292b32 hairlines, #eceef2 text)
    ========================================================================== */
 html[data-theme="dark"] .lsWorkspace {
-  --ls-surface: #1b1c20;
-  --ls-surface-border: #292b32;
-  --ls-hairline: #292b32;
-  --ls-hairline-soft: #262830;
+  --ls-hairline-soft: var(--line);
   --ls-ink: #eceef2;
   --ls-ink-secondary: #b6bac5;
-  --ls-ink-muted: #848894;
+  --ls-ink-muted: var(--muted);
   --ls-pill-bg: #22242a;
   --ls-pill-border: #2d3039;
   --ls-pill-hover: #2a2d35;
   --ls-pill-active-bg: #eceef2;
   --ls-pill-active-ink: #141518;
-  --ls-track-bg: #2a2d36;
-  --ls-thumb-bg: #eceef2;
+  --ls-track-bg: #42454f;
   --ls-thumb-ring: #1b1c20;
-  --ls-scene-bg: #1f2026;
-  --ls-scene-border: #292b32;
+  --ls-scene-bg: #21232a;
+  --ls-scene-border: #30333c;
   --ls-scene-hover: #262830;
   --ls-scene-active-bg: #24262e;
-  --ls-scene-active-border: #eceef2;
-}
-
-html[data-theme="dark"] .lsWorkspace .msSurface,
-html[data-theme="dark"] .lsWorkspace .msEmptyStage {
-  background: #1b1c20;
-  border-color: #292b32;
-  box-shadow:
-    0 1px 2px #00000040,
-    0 14px 32px -18px #00000090;
-}
-
-html[data-theme="dark"] .lsWorkspace .msSubPill {
-  background: #23252c;
-  color: #a4a8b4;
-  border: 1px solid #2e313a;
-}
-
-html[data-theme="dark"] .lsWorkspace .msMicroLabel,
-html[data-theme="dark"] .lsWorkspace .msMicroRight,
-html[data-theme="dark"] .lsWorkspace .msMetricSub,
-html[data-theme="dark"] .lsWorkspace .msUnit,
-html[data-theme="dark"] .lsWorkspace .msCaption {
-  color: #848894;
-}
-
-html[data-theme="dark"] .lsWorkspace .msMetric + .msMetric {
-  border-left-color: #292b32;
-}
-
-html[data-theme="dark"] .lsWorkspace .msMetricValue,
-html[data-theme="dark"] .lsWorkspace .msEmptyCopy h2,
-html[data-theme="dark"] .lsWorkspace .msAsideBlock h3,
-html[data-theme="dark"] .lsWorkspace nav h1,
-html[data-theme="dark"] .lsWorkspace .inspectHeader h2 {
-  color: #eceef2;
-}
-
-html[data-theme="dark"] .lsWorkspace .msEmptyCopy p {
-  color: #a6aab5;
-}
-
-html[data-theme="dark"] .lsWorkspace .msHairBar {
-  background: #292b32;
+  --ls-scene-active-border: #969daa;
 }
 
 html[data-theme="dark"] .lsWorkspace .lsTempHairPip {
@@ -611,7 +555,10 @@ html[data-theme="dark"] .lsWorkspace nav button:not(.lsPowerBtn) {
   color: #c2c6d1;
 }
 
-html[data-theme="dark"] .lsWorkspace nav button:not(.lsPowerBtn):hover:not(:disabled) {
+html[data-theme="dark"]
+  .lsWorkspace
+  nav
+  button:not(.lsPowerBtn):hover:not(:disabled) {
   background: #ffffff12;
   color: #eceef2;
 }
@@ -646,16 +593,6 @@ html[data-theme="dark"] .lsWorkspace .lsSceneDot {
   box-shadow: inset 0 0 0 1px #ffffff28;
 }
 
-html[data-theme="dark"] .lsWorkspace .wsAside {
-  background: #17181c;
-  border-left-color: #292b32;
-}
-
-html[data-theme="dark"] .lsWorkspace .inspectHeader,
-html[data-theme="dark"] .lsWorkspace .msAsideBlock {
-  border-bottom-color: #292b32;
-}
-
 html[data-theme="dark"] .lsWorkspace .lsIpInput {
   background: #141519;
   color: #eceef2;
@@ -688,9 +625,5 @@ html[data-theme="dark"] .lsWorkspace .wsAlert {
   }
   .lsIpInput {
     max-width: none;
-  }
-  html[data-theme="dark"] .lsWorkspace .msMetric + .msMetric {
-    border-left-color: transparent;
-    border-top-color: #292b32;
   }
 }

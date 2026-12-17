@@ -4,12 +4,11 @@ import {
   Battery,
   BatteryCharging,
   BatteryWarning,
-  Bluetooth,
   ChevronRight,
   Footprints,
   Grid2X2,
-  Keyboard,
   Lightbulb,
+  LayoutGrid,
   Mouse,
   Plug,
   Power,
@@ -19,71 +18,18 @@ import type { useAccessories } from "./Accessories";
 import type { DeskPresence, RuntimeInfo } from "./bridge";
 import type { DeckHardwareModel } from "./DeckHardware";
 import { empty, type Page } from "./model";
+import { InputLedger, deskInputs } from "./DeskHome";
+import { Glyph } from "./icons";
+import { MouseSilhouette, shortMouseName } from "./MouseWorkspace";
+import {
+  KeyLightPanel,
+  kelvinTag,
+  kelvinColor,
+  kelvinTrackFill,
+} from "./LightsWorkspace";
 import "./desk-workspace.css";
 
 const QUICK_DPI_STEPS = [800, 1600, 2400] as const;
-
-function kelvinColor(kelvin: number) {
-  const t = Math.max(0, Math.min(1, (kelvin - 2900) / (7000 - 2900)));
-  const r = Math.round(255 - t * 35);
-  const g = Math.round(188 + t * 52);
-  const b = Math.round(118 + t * 137);
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
-function QuickMouseThumb({
-  connected,
-  charging,
-  critical,
-}: {
-  connected: boolean;
-  charging: boolean;
-  critical: boolean;
-}) {
-  const led = !connected
-    ? "#6d7078"
-    : charging
-      ? "#45d483"
-      : critical
-        ? "#e5482e"
-        : "#ff5b24";
-
-  return (
-    <div className={"dhMouseThumb" + (connected ? " live" : "")} aria-hidden>
-      <svg viewBox="0 0 36 48" width="28" height="38">
-        <path
-          className="dhMouseBody"
-          d="M11 6 C15 3.5, 22 3.5, 26 7 C29.5 10.5, 30.5 20, 29.5 31 C28.5 40.5, 24 44.5, 18 44.5 C12 44.5, 7.5 40.5, 6.5 31 C5.5 20, 6.5 10.5, 11 6 Z"
-          strokeWidth="1.2"
-        />
-        <line
-          className="dhMouseSeam"
-          x1="18"
-          y1="5"
-          x2="18"
-          y2="18"
-          strokeWidth="1.2"
-        />
-        <rect
-          className="dhMouseWheel"
-          x="16.2"
-          y="9"
-          width="3.6"
-          height="8"
-          rx="1.8"
-        />
-        <path
-          d="M12.5 24.5 Q18 26.8 23.5 24.5"
-          fill="none"
-          stroke={led}
-          strokeOpacity={connected ? "0.95" : "0.45"}
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-    </div>
-  );
-}
 
 export function DeskWorkspace({
   accessories,
@@ -123,15 +69,12 @@ export function DeskWorkspace({
   const btDevices =
     bluetooth && bluetooth.length > 0 ? bluetooth : (desk?.bluetooth ?? []);
 
+  const inputs = deskInputs(detectedKeyboards, btDevices);
   const hasPhysicalDeck = Boolean(deckConnected || detectedDecks.length > 0);
   const primaryDeckName = detectedDecks[0]?.name || deckModel.shortName;
 
   const knownNames = new Set(
-    [
-      mouse?.name,
-      ...detectedMice.map((m) => m.name),
-      ...detectedKeyboards,
-    ]
+    [mouse?.name, ...detectedMice.map((m) => m.name), ...detectedKeyboards]
       .filter(Boolean)
       .map((n) => n!.toLowerCase()),
   );
@@ -157,20 +100,16 @@ export function DeskWorkspace({
         ? "warn"
         : "good";
 
-  const mouseTitle =
-    mouse?.name || detectedMice[0]?.name || "No mouse connected";
+  const mouseTitle = shortMouseName(
+    mouse?.name || detectedMice[0]?.name || "No mouse connected",
+  );
   const mouseSubtitle = mouse
     ? [details?.vendor, details?.transport, details?.mode]
         .filter(Boolean)
         .join(" · ") || "Connected over HID"
     : detectedMice.length > 0
       ? `${detectedMice[0].vendor} · ${detectedMice[0].transport}`
-      : "Logitech G HUB, Options+ & Razer HID";
-
-  const lightGlow = light?.on ? kelvinColor(light.kelvin) : null;
-  const lightOpacity = light?.on
-    ? 0.45 + (Math.max(1, light.brightness) / 100) * 0.55
-    : 1;
+      : "Logitech and Razer · USB or wireless";
 
   const deckKeyIndices = Array.from(
     { length: deckModel.keyCount },
@@ -200,7 +139,9 @@ export function DeskWorkspace({
           <div className="msTitleGroup">
             <h1>Desk</h1>
             <span className="msSubPill">
-              {connectedCount > 0 ? `${connectedCount} active` : "Peripheral hub"}
+              {connectedCount > 0
+                ? `${connectedCount} active`
+                : "Peripheral hub"}
             </span>
           </div>
           <div className="spacer" />
@@ -215,14 +156,17 @@ export function DeskWorkspace({
 
           <div className="dhGrid">
             {/* 1. Mice Card */}
-            <section className="dhCard dhCardWide" aria-label="Mice">
+            <section className="dhCard dhCardWide dhMice" aria-label="Mice">
+              <MouseSilhouette
+                connected={Boolean(mouse)}
+                activeDpi={mouse?.dpi ?? null}
+                charging={mouseCharging}
+                vendor={details?.vendor ?? detectedMice[0]?.vendor}
+                model={mouse?.name ?? detectedMice[0]?.name}
+                freeSpin={details?.wheel?.smartShiftMode === "Free-spin"}
+              />
               <div className="dhCardHead">
                 <div className="dhCardIdentity">
-                  <QuickMouseThumb
-                    connected={Boolean(mouse)}
-                    charging={mouseCharging}
-                    critical={mouseBatteryTone === "critical"}
-                  />
                   <div className="dhCardTitleWrap">
                     <span className="msMicroLabel">
                       {detectedMice.length > 1
@@ -256,7 +200,7 @@ export function DeskWorkspace({
                     className="dhJumpBtn"
                     onClick={() => onOpenWorkspace("mouse")}
                   >
-                    Open Mouse Studio
+                    Mouse Studio
                     <ArrowRight size={14} />
                   </button>
                 </div>
@@ -268,7 +212,6 @@ export function DeskWorkspace({
                   role="group"
                   aria-label="Switch active mouse"
                 >
-                  <span className="msMicroLabel">SWITCH MOUSE</span>
                   <div className="msSegmentGroup">
                     {detectedMice.map((item) => {
                       const isCurrent =
@@ -279,12 +222,12 @@ export function DeskWorkspace({
                           key={item.id}
                           type="button"
                           data-desk-mouse={item.id}
+                          aria-pressed={isCurrent}
                           className={"msSegBtn" + (isCurrent ? " active" : "")}
                           disabled={feedback.mouse.pending || isCurrent}
                           onClick={() => request("mouse", "connect", item.id)}
                         >
-                          {item.name}
-                          <span className="msSegVendor">{item.vendor}</span>
+                          {shortMouseName(item.name)}
                         </button>
                       );
                     })}
@@ -312,7 +255,7 @@ export function DeskWorkspace({
                       <div className="dhBar" aria-hidden>
                         <i
                           style={{
-                            width: `${Math.max(4, Math.min(100, mouseBattery))}%`,
+                            width: `${Math.max(0, Math.min(100, mouseBattery))}%`,
                           }}
                         />
                       </div>
@@ -347,6 +290,7 @@ export function DeskWorkspace({
                               className={
                                 "dhDpiBtn" + (isCurrent ? " active" : "")
                               }
+                              aria-pressed={isCurrent}
                               disabled={feedback.mouse.pending}
                               onClick={() =>
                                 request("mouse", "apply", String(step))
@@ -402,75 +346,58 @@ export function DeskWorkspace({
             {/* 2. Desk Lighting Card */}
             <section className="dhCard" aria-label="Desk Lighting">
               <div className="dhCardHead">
-                <div className="dhCardIdentity">
-                  <div
-                    className={"dhLightSwatch" + (light?.on ? " on" : "")}
-                    style={
-                      lightGlow
-                        ? {
-                            background: `radial-gradient(circle at 38% 32%, #ffffff, ${lightGlow})`,
-                            boxShadow: `0 10px 28px -4px ${lightGlow}`,
-                            opacity: lightOpacity,
-                          }
-                        : undefined
-                    }
-                    aria-hidden
-                  >
-                    <Lightbulb size={22} />
-                  </div>
-                  <div className="dhCardTitleWrap">
-                    <span className="msMicroLabel">DESK LIGHTING</span>
-                    <h2>Elgato Key Light</h2>
-                    <span className="dhCardSub">
-                      {light
-                        ? light.on
-                          ? `${light.brightness}% · ${light.kelvin} K`
-                          : `Off · ${light.address}`
-                        : "Local Wi-Fi · Direct control"}
-                    </span>
-                  </div>
+                <div className="dhCardTitleWrap">
+                  <span className="msMicroLabel">Desk lighting</span>
+                  <h2>Elgato Key Light</h2>
                 </div>
+                <span className={"dhStatePill" + (light?.on ? " live" : "")}>
+                  <i aria-hidden />
+                  {light ? (light.on ? "On" : "Off") : "Offline"}
+                </span>
               </div>
 
-              {light ? (
-                <div className="dhLightStats">
-                  <div className="dhLightStat">
-                    <span className="msMicroLabel">BRIGHTNESS</span>
-                    <strong>{light.brightness}%</strong>
-                    <div className="dhBar" aria-hidden>
-                      <i
-                        style={{
-                          width: `${light.on ? Math.max(4, light.brightness) : 0}%`,
-                          background: lightGlow ?? "#9c9ea3",
-                        }}
-                      />
+              <div className="dhPreview">
+                <KeyLightPanel
+                  connected={Boolean(light)}
+                  on={Boolean(light?.on)}
+                  brightness={light?.brightness ?? 0}
+                  kelvin={light?.kelvin ?? 4500}
+                />
+                {light ? (
+                  <div className="dhLightStats">
+                    <div className="dhLightStat">
+                      <span className="msMicroLabel">BRIGHTNESS</span>
+                      <strong>{light.brightness}%</strong>
+                      <div className="dhBar" aria-hidden>
+                        <i
+                          style={{
+                            width: `${light.on ? light.brightness : 0}%`,
+                            background: kelvinTrackFill(light.kelvin, light.on),
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="dhLightStat">
+                      <span className="msMicroLabel">TEMPERATURE</span>
+                      <strong>
+                        <i
+                          className="dhKelvinDot"
+                          style={{ background: kelvinColor(light.kelvin) }}
+                          aria-hidden
+                        />
+                        {light.kelvin} K
+                      </strong>
+                      <span className="dhCardSub">
+                        {kelvinTag(light.kelvin)}
+                      </span>
                     </div>
                   </div>
-                  <div className="dhLightStat">
-                    <span className="msMicroLabel">TEMPERATURE</span>
-                    <strong>
-                      <i
-                        className="dhKelvinDot"
-                        style={{ background: kelvinColor(light.kelvin) }}
-                        aria-hidden
-                      />
-                      {light.kelvin} K
-                    </strong>
-                    <span className="dhCardSub">
-                      {light.kelvin <= 3500
-                        ? "Warm desk"
-                        : light.kelvin >= 5400
-                          ? "Daylight cool"
-                          : "Studio neutral"}
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <p className="msCaption">
-                  Control power, brightness, and warm-to-cool Kelvin presets
-                  over your local network—or trigger scenes from deck keys.
-                </p>
-              )}
+                ) : (
+                  <p className="msCaption">
+                    Connect over Wi-Fi to set brightness and color temperature.
+                  </p>
+                )}
+              </div>
 
               <div className="dhCardFoot">
                 {light ? (
@@ -484,17 +411,14 @@ export function DeskWorkspace({
                     {light.on ? "Turn off" : "Turn on"}
                   </button>
                 ) : (
-                  <span className="dhStatePill">
-                    <i aria-hidden />
-                    Offline
-                  </span>
+                  <span className="dhCardSub">Local Wi-Fi</span>
                 )}
                 <button
                   type="button"
                   className="dhJumpBtn"
                   onClick={() => onOpenWorkspace("lights")}
                 >
-                  Open Lights
+                  Lights Studio
                   <ArrowRight size={14} />
                 </button>
               </div>
@@ -506,24 +430,16 @@ export function DeskWorkspace({
                 <div className="dhCardTitleWrap">
                   <span className="msMicroLabel">CONTROL SURFACE</span>
                   <h2>{primaryDeckName}</h2>
-                  <span className="dhCardSub">
-                    {deckModel.columns}×{deckModel.rows} layout
-                    {deckModel.dials.length > 0
-                      ? ` · ${deckModel.dials.length} ${deckModel.dials.length === 1 ? "dial" : "dials"}`
-                      : ""}
-                  </span>
                 </div>
                 <span
-                  className={
-                    "dhStatePill" + (hasPhysicalDeck ? " live" : "")
-                  }
+                  className={"dhStatePill" + (hasPhysicalDeck ? " live" : "")}
                 >
                   <i aria-hidden />
                   {hasPhysicalDeck ? "Live" : "Simulator"}
                 </span>
               </div>
 
-              <div className="dhDeckPreviewWrap">
+              <div className="dhPreview">
                 <div
                   className="dhDeckChassis"
                   style={{
@@ -538,8 +454,10 @@ export function DeskWorkspace({
                       <i
                         key={i}
                         className={"dhDeckCap" + (filled ? " filled" : "")}
-                        style={filled ? { background: key.color } : undefined}
-                      />
+                        style={filled ? { color: key.color } : undefined}
+                      >
+                        {filled && <Glyph name={key.icon} size={12} />}
+                      </i>
                     );
                   })}
                 </div>
@@ -554,7 +472,9 @@ export function DeskWorkspace({
 
               <div className="dhCardFoot">
                 <span className="dhCardSub">
-                  {hasPhysicalDeck ? "USB HID ready" : "Interactive simulator"}
+                  {deckModel.columns}×{deckModel.rows} layout
+                  {deckModel.dials.length > 0 &&
+                    ` · ${deckModel.dials.length} ${deckModel.dials.length === 1 ? "dial" : "dials"}`}
                 </span>
                 <button
                   type="button"
@@ -574,63 +494,22 @@ export function DeskWorkspace({
             >
               <div className="dhCardHead">
                 <div className="dhCardTitleWrap">
-                  <span className="msMicroLabel">
-                    KEYBOARDS &amp; BLUETOOTH POWER
-                  </span>
-                  <h2>Desk power &amp; input devices</h2>
+                  <h2>Keyboards &amp; Bluetooth</h2>
                 </div>
                 <span className="dhStatePill">
-                  {detectedKeyboards.length + btDevices.length > 0
-                    ? `${detectedKeyboards.length + btDevices.length} detected`
+                  {inputs.length > 0
+                    ? `${inputs.length} detected`
                     : "Listening"}
                 </span>
               </div>
 
-              {detectedKeyboards.length === 0 && btDevices.length === 0 ? (
+              {inputs.length === 0 ? (
                 <div className="dhEmptyLedger">
-                  No desk keyboards or Bluetooth GATT battery readings detected
-                  yet. Supported wireless peripherals appear here automatically.
+                  Connected keyboards and Bluetooth battery levels appear here
+                  automatically.
                 </div>
               ) : (
-                <div className="dhPowerLedger">
-                  {detectedKeyboards.map((kb) => (
-                    <div key={`kb-${kb}`} className="dhPowerRow">
-                      <div className="dhPowerLeft">
-                        <Keyboard size={15} />
-                        <span className="dhPowerName">{kb}</span>
-                      </div>
-                      <div className="dhPowerRight">
-                        <span className="dhStatePill">Keyboard · HID</span>
-                      </div>
-                    </div>
-                  ))}
-                  {btDevices.map((bt) => {
-                    const level = Math.max(0, Math.min(100, bt.battery));
-                    const tone =
-                      level <= 20 ? "critical" : level <= 35 ? "warn" : "";
-                    return (
-                      <div key={`bt-${bt.name}`} className="dhPowerRow">
-                        <div className="dhPowerLeft">
-                          <Bluetooth size={15} />
-                          <span className="dhPowerName">{bt.name}</span>
-                        </div>
-                        <div className="dhPowerRight">
-                          <div
-                            className={"dhBtBarWrap" + (tone ? ` ${tone}` : "")}
-                            aria-hidden
-                          >
-                            <i style={{ width: `${Math.max(4, level)}%` }} />
-                          </div>
-                          <span
-                            className={"dhBtPct" + (tone === "critical" ? " critical" : "")}
-                          >
-                            {level}%
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <InputLedger inputs={inputs} />
               )}
             </section>
           </div>
@@ -641,11 +520,11 @@ export function DeskWorkspace({
       <aside className="wsAside">
         <div className="inspectHeader row">
           <div className="mini msMiniBadge">
-            <Grid2X2 size={20} color="#fafaf9" />
+            <LayoutGrid size={20} color="#fafaf9" />
           </div>
           <div className="title">
-            <small>DECKSMITH · PERIPHERAL HUB</small>
-            <h2>All devices</h2>
+            <small>DECKSMITH</small>
+            <h2>Desk controls</h2>
           </div>
         </div>
 
@@ -737,10 +616,10 @@ export function DeskWorkspace({
             <dl className="dhSpecLedger">
               <div className="dhSpecRow">
                 <dt>Mode</dt>
-                <dd>Local-first · Zero drivers</dd>
+                <dd>Local control</dd>
               </div>
               <div className="dhSpecRow">
-                <dt>Active page</dt>
+                <dt>Control pad page</dt>
                 <dd>{activePage.name}</dd>
               </div>
               <div className="dhSpecRow">

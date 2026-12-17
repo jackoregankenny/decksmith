@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { DeviceTabs, useAccessories } from "./Accessories";
-import { MouseWorkspace } from "./MouseWorkspace";
+import { MouseWorkspace, shortMouseName } from "./MouseWorkspace";
 import { LightsWorkspace } from "./LightsWorkspace";
 import { DeskWorkspace } from "./DeskWorkspace";
 import {
@@ -23,6 +23,7 @@ import {
   Ellipsis,
   Keyboard,
   LayoutGrid,
+  SlidersHorizontal,
   Lightbulb,
   Moon,
   Mouse,
@@ -129,9 +130,6 @@ function Dialog({
   );
 }
 type WorkspaceView = "desk" | "deck" | "mouse" | "lights";
-function compactMouseLabel(name: string) {
-  return name.replace(/\s*\((?:Wireless|Wired)\)\s*$/i, "").trim();
-}
 type Entry = { source: string; summary: string; time: string; live: boolean };
 type Modal =
   | "profiles"
@@ -572,7 +570,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         : "Control Pad"
       : deckModelId !== "elgato-mk2"
         ? deckModel.shortName
-        : "Deck");
+        : "Control Pad");
   function selectDeckModel(nextId: DeckModelId, userPicked = true) {
     setDeckModelId(nextId);
     if (userPicked) setPickedDeckModel(true);
@@ -608,7 +606,8 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       onClick={() => openWorkspace("deck")}
     >
       <Grid2X2 size={15} />
-      {activeDeckLabel}
+      <span className="wsCompact">Control Pad</span>
+      <span>{activeDeckLabel}</span>
       {(status.deck || (effectiveDesk?.decks?.length ?? 0) > 0) && (
         <i className="wsDot" />
       )}
@@ -624,13 +623,16 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       onClick={() => openWorkspace("mouse")}
     >
       <Mouse size={15} />
-      {accessories.data.mouse?.name
-        ? compactMouseLabel(accessories.data.mouse.name)
-        : effectiveDesk && effectiveDesk.mice.length > 1
-          ? `Mice (${effectiveDesk.mice.length})`
-          : effectiveDesk?.mice[0]?.name
-            ? compactMouseLabel(effectiveDesk.mice[0].name)
-            : "Mouse"}
+      <span className="wsCompact">Mouse</span>
+      <span>
+        {accessories.data.mouse?.name
+          ? shortMouseName(accessories.data.mouse.name)
+          : effectiveDesk && effectiveDesk.mice.length > 1
+            ? `Mice (${effectiveDesk.mice.length})`
+            : effectiveDesk?.mice[0]?.name
+              ? shortMouseName(effectiveDesk.mice[0].name)
+              : "Mouse"}
+      </span>
       {accessories.data.mouse && (
         <i
           className={
@@ -655,11 +657,14 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       onClick={() => openWorkspace("lights")}
     >
       <Lightbulb size={15} />
-      {accessories.data.light
-        ? accessories.data.light.on
-          ? `Light · ${accessories.data.light.brightness}%`
-          : "Light · Off"
-        : "Lights"}
+      <span className="wsCompact">Lights</span>
+      <span>
+        {accessories.data.light
+          ? accessories.data.light.on
+            ? `Light · ${accessories.data.light.brightness}%`
+            : "Light · Off"
+          : "Lights"}
+      </span>
       {accessories.data.light?.on && <i className="wsDot" />}
     </button>
   );
@@ -680,17 +685,11 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         </div>
         <span className="divider" aria-hidden />
         <div className="wsTabs row" role="tablist" aria-label="Devices">
-          {noPhysicalDeck
-            ? [deskTab, mouseTab, lightsTab, deckTab]
-            : [deskTab, deckTab, mouseTab, lightsTab]}
+          {deskTab}
+          {mouseTab}
+          {lightsTab}
+          {deckTab}
         </div>
-        <button className="deviceName" onClick={devices} title="Manage devices">
-          <span className={"status " + (status.armed ? "live" : "")}>
-            <i />
-            {state}
-          </span>
-          <ChevronDown size={14} />
-        </button>
         <div className="spacer" />
         <span className={"saved " + (saved === "Save failed" ? "error" : "")}>
           {saved === "Save failed" ? <CircleAlert /> : <Check />}
@@ -712,7 +711,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           aria-pressed={view === "deck" && c.visible}
           onClick={() => controls(view !== "deck" ? true : !c.visible)}
         >
-          <Grid2X2 />
+          <SlidersHorizontal />
           Controllers
         </button>
         <button
@@ -731,9 +730,15 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         >
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
-        <button className="soft" onClick={devices}>
+        <button className="soft deviceName" onClick={devices}>
           <Plug />
           Devices
+          {(view === "deck" || connected || status.armed) && (
+            <span className={"status " + (status.armed ? "live" : "")}>
+              <i />
+              {state}
+            </span>
+          )}
         </button>
       </header>
       <main className={view === "deck" ? "" : "wsHidden"}>
@@ -815,14 +820,14 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
               liveReadout={dialReadout}
               onDialTurn={(dial, delta, nextVal) => {
                 const msg = `${dial.label} ${delta > 0 ? "+" : "−"} → ${nextVal}${dial.unit} (${dial.role})`;
-                setDialReadout(msg);
+                setDialReadout(`${dial.label} · ${nextVal}${dial.unit}`);
                 logEvent(`${deckModel.shortName} · ${dial.label}`, msg);
               }}
               onDialPress={(dial, muted) => {
                 const msg = muted
                   ? `${dial.label} pressed → Mute / Reset`
                   : `${dial.label} pressed → Active`;
-                setDialReadout(msg);
+                setDialReadout(`${dial.label} · ${muted ? "Muted" : "Active"}`);
                 logEvent(`${deckModel.shortName} · ${dial.label}`, msg);
               }}
               onSideButton={(btn, idx) => {
@@ -993,12 +998,17 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                     onClick={() => selectPage(p.id)}
                     title={p.name}
                   >
-                    <div className="thumbnail">
-                      {p.keys.map((key, i) => (
+                    <div
+                      className="thumbnail"
+                      style={{
+                        gridTemplateColumns: `repeat(${deckModel.columns}, 1fr)`,
+                      }}
+                    >
+                      {p.keys.slice(0, deckModel.keyCount).map((key, i) => (
                         <i
                           key={i}
                           style={{
-                            background: empty(key) ? "#adaea9" : key.color,
+                            color: empty(key) ? undefined : key.color,
                           }}
                         />
                       ))}
@@ -1253,7 +1263,9 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                         >
                           <div className="presetCardTop">
                             <strong>{preset.name}</strong>
-                            <span>{preset.recommendedFor.slice(0, 2).join(" · ")}</span>
+                            <span>
+                              {preset.recommendedFor.slice(0, 2).join(" · ")}
+                            </span>
                           </div>
                           <small>{preset.description}</small>
                         </button>
@@ -1471,13 +1483,13 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                   className={status.armed ? "danger" : "primary"}
                   disabled={!connected || learn || !!c.learning}
                   onClick={() =>
-                    status.armed
-                      ? send("arm", { enabled: false })
-                      : open("arm")
+                    status.armed ? send("arm", { enabled: false }) : open("arm")
                   }
                 >
                   <Zap />
-                  {status.armed ? "Disable live actions" : "Enable live actions"}
+                  {status.armed
+                    ? "Disable live actions"
+                    : "Enable live actions"}
                 </button>
               </DeviceTabs>
             </>
@@ -1520,7 +1532,8 @@ const stop = listen((m) => {
       )
         initial.bindings = starter().bindings;
       root.render(<App initial={withVirtualPad(initial)} smoke={m.smoke} />);
-      if (m.smoke) import("./smoke").then((s) => s.run(m.scenario ?? undefined));
+      if (m.smoke)
+        import("./smoke").then((s) => s.run(m.scenario ?? undefined));
     } catch {
       root.render(
         <div className="fatal">
