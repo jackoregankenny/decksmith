@@ -51,6 +51,8 @@ export type RuntimeInfo = {
   activeSlot: string;
   uiVersion: string;
   catalogVersion: string;
+  uiDir?: string;
+  devicesDir?: string;
   catalogCounts?: {
     razer: number;
     mirajazz: number;
@@ -104,18 +106,70 @@ type Webview = {
 };
 export type RustDaemonBridge = {
   request: (cmd: { cmd: string; [key: string]: unknown }) => void;
+  postMessage?: (msg: object) => void;
+  addEventListener?: (type: string, listener: Listener) => void | (() => void);
+  removeEventListener?: (type: string, listener: Listener) => void;
 };
 type DaemonWindow = Window & {
   decksmithMac?: Webview;
   decksmithDaemon?: RustDaemonBridge;
+  ipc?: { postMessage: (msg: string) => void };
+  __decksmithListeners?: Listener[];
+  __decksmithReceive?: (msg: Message) => void;
   __DECKSMITH_DAEMON_DESK__?: Partial<DeskPresence>;
   __DECKSMITH_DAEMON_RUNTIME__?: RuntimeInfo;
   chrome?: { webview?: Webview };
 };
 const win = window as DaemonWindow;
+
+function createDaemonWebview(daemon: RustDaemonBridge): Webview {
+  const fallbackWrappers = new Map<Listener, EventListener>();
+  const post = (msg: object) => {
+    if (typeof daemon.postMessage === "function") {
+      daemon.postMessage(msg);
+    } else if (typeof win.ipc?.postMessage === "function") {
+      win.ipc.postMessage(JSON.stringify(msg));
+    } else {
+      daemon.request(msg as { cmd: string; [key: string]: unknown });
+    }
+  };
+  return {
+    postMessage: post,
+    postMessageWithAdditionalObjects: (msg) => post(msg),
+    addEventListener: (type, listener) => {
+      if (type !== "message") return () => {};
+      if (typeof daemon.addEventListener === "function") {
+        return daemon.addEventListener(type, listener);
+      }
+      const wrapped: EventListener = (event) => {
+        listener(event as MessageEvent<Message>);
+      };
+      fallbackWrappers.set(listener, wrapped);
+      win.addEventListener("message", wrapped);
+      return () => {
+        fallbackWrappers.delete(listener);
+        win.removeEventListener("message", wrapped);
+      };
+    },
+    removeEventListener: (type, listener) => {
+      if (type !== "message") return;
+      if (typeof daemon.removeEventListener === "function") {
+        daemon.removeEventListener(type, listener);
+        return;
+      }
+      const wrapped = fallbackWrappers.get(listener);
+      if (wrapped) {
+        fallbackWrappers.delete(listener);
+        win.removeEventListener("message", wrapped);
+      }
+    },
+  };
+}
+
 export const mac = win.decksmithMac;
-export const host = mac ?? win.chrome?.webview;
 export const rustDaemon = win.decksmithDaemon;
+const daemonWebview = rustDaemon ? createDaemonWebview(rustDaemon) : undefined;
+export const host = mac ?? daemonWebview ?? win.chrome?.webview;
 export const hasHost = Boolean(host || rustDaemon);
 export const initialDaemonDesk: DeskPresence | null =
   win.__DECKSMITH_DAEMON_DESK__

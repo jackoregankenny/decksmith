@@ -179,7 +179,7 @@ sealed partial class Editor : Form
         primary.State(devices.DeckConnected, live.Armed);
         if (tray != null)
         {
-            tray.Text = "Decksmith · " + (live.Armed ? "Live" : devices.DeckConnected ? "Preview" : "MK.2 offline");
+            tray.Text = TrayFormatter.FormatTooltip(devices.DeckConnected, live.Armed, reading, lights.State);
             if (error != null && !Visible)
                 tray.ShowBalloonTip(5000, "Decksmith", "Open Decksmith to check the connection.", ToolTipIcon.Warning);
         }

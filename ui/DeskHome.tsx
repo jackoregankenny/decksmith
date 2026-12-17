@@ -6,6 +6,7 @@ import {
   Lightbulb,
   Mouse,
   RefreshCw,
+  RotateCcw,
 } from "lucide-react";
 import type { DeskPresence, RuntimeInfo } from "./bridge";
 import type { DeckHardwareModel, DeckModelId } from "./DeckHardware";
@@ -97,6 +98,7 @@ export function DeskOverviewStrip({
   runtime,
   onJump,
   onReloadCatalogs,
+  onRollbackOverlay,
 }: {
   desk: DeskPresence | null;
   mouseName?: string | null;
@@ -110,6 +112,7 @@ export function DeskOverviewStrip({
   runtime?: RuntimeInfo | null;
   onJump: (view: "mouse" | "lights" | "deck") => void;
   onReloadCatalogs?: () => void;
+  onRollbackOverlay?: () => void;
 }) {
   const [reloaded, setReloaded] = useState(false);
 
@@ -243,21 +246,40 @@ export function DeskOverviewStrip({
           <span className="runtimeBadgeMeta">
             <i className="runtimeLed" aria-hidden />
             decksmithd {versionTag} · {runtime.activeSlot}
+            {runtime.uiVersion && runtime.uiVersion !== "bundled"
+              ? ` · ${runtime.uiVersion}`
+              : ""}
             {catalogTotal != null ? ` · ${catalogTotal} devices` : ""}
           </span>
-          {onReloadCatalogs && (
-            <button
-              type="button"
-              className="runtimeReloadBtn"
-              onClick={() => {
-                onReloadCatalogs();
-                setReloaded(true);
-                window.setTimeout(() => setReloaded(false), 1600);
-              }}
-            >
-              <RefreshCw size={12} />
-              {reloaded ? "Reloaded" : "Reload catalogs"}
-            </button>
+          {(onReloadCatalogs ||
+            (runtime.activeSlot !== "bundled" && onRollbackOverlay)) && (
+            <div className="runtimeBadgeActions">
+              {runtime.activeSlot !== "bundled" && onRollbackOverlay && (
+                <button
+                  type="button"
+                  className="runtimeRollbackBtn"
+                  data-runtime-rollback
+                  onClick={onRollbackOverlay}
+                >
+                  <RotateCcw size={12} />
+                  Rollback
+                </button>
+              )}
+              {onReloadCatalogs && (
+                <button
+                  type="button"
+                  className="runtimeReloadBtn"
+                  onClick={() => {
+                    onReloadCatalogs();
+                    setReloaded(true);
+                    window.setTimeout(() => setReloaded(false), 1600);
+                  }}
+                >
+                  <RefreshCw size={12} />
+                  {reloaded ? "Reloaded" : "Reload catalogs"}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -9,17 +9,17 @@
 
 #![forbid(unsafe_code)]
 
+mod bridge;
+
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use decksmith_protocol::{
-    DaemonRequest, DaemonResponse, DeskPresence, RuntimeState, default_ipc_endpoint,
-};
+use decksmith_protocol::{DaemonRequest, DaemonResponse, DeskPresence, default_ipc_endpoint};
 #[cfg(not(windows))]
 use interprocess::local_socket::{GenericFilePath, ToFsName};
 #[cfg(windows)]
@@ -33,8 +33,8 @@ use wry::WebViewBuilder;
 use wry::http::{Response, StatusCode};
 
 enum UserEvent {
+    EmitMessage(serde_json::Value),
     HotReload(PathBuf),
-    PushRuntime(RuntimeState),
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -63,7 +63,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ui_dir_ipc = Arc::clone(&active_ui_dir);
     let endpoint_ipc = endpoint.clone();
 
-    let desk_json = serde_json::to_string(&initial_desk).unwrap_or_else(|_| "{}".into());
+    let (ipc_tx, ipc_rx) = mpsc::channel::<String>();
+    let worker_initial_desk = initial_desk.clone();
+    thread::spawn(move || {
+        let mut state = bridge::BridgeState::from_initial_desk(worker_initial_desk);
+        while let Ok(raw_msg) = ipc_rx.recv() {
+            let outcome = bridge::handle_ui_message(&mut state, &raw_msg, |req| {
+                query_daemon(&endpoint_ipc, req)
+            });
+            for msg in outcome.messages {
+                let _ = proxy.send_event(UserEvent::EmitMessage(msg));
+            }
+            if let Some(next_dir) = outcome.hot_reload_dir {
+                if let Ok(mut guard) = ui_dir_ipc.write() {
+                    *guard = next_dir.clone();
+                }
+                let _ = proxy.send_event(UserEvent::HotReload(next_dir));
+            }
+        }
+    });
+
+    let desk_json = serde_json::to_string(&bridge::desk_to_ui_json(&initial_desk))
+        .unwrap_or_else(|_| "{}".into());
     let runtime_json = match &initial_runtime {
         Some(rt) => serde_json::to_string(rt).unwrap_or_else(|_| "null".into()),
         None => "null".into(),
@@ -71,8 +92,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let init_script = format!(
         r#"window.__DECKSMITH_DAEMON_DESK__ = {desk_json};
 window.__DECKSMITH_DAEMON_RUNTIME__ = {runtime_json};
+window.__decksmithListeners = [];
+window.__decksmithReceive = function(msg) {{
+  if (msg && msg.type === "runtime" && msg.runtime) {{
+    window.__DECKSMITH_DAEMON_RUNTIME__ = msg.runtime;
+  }}
+  if (msg && msg.type === "desk" && msg.desk) {{
+    window.__DECKSMITH_DAEMON_DESK__ = msg.desk;
+  }}
+  var event = {{ data: msg }};
+  var listeners = window.__decksmithListeners.slice();
+  for (var i = 0; i < listeners.length; i++) {{
+    try {{
+      listeners[i](event);
+    }} catch (err) {{
+      console.error("[decksmith-ui] listener error:", err);
+    }}
+  }}
+}};
 window.decksmithDaemon = {{
-  request: (cmd) => window.ipc.postMessage(JSON.stringify(cmd))
+  request: function(cmd) {{ window.ipc.postMessage(JSON.stringify(cmd)); }},
+  postMessage: function(msg) {{ window.ipc.postMessage(JSON.stringify(msg)); }},
+  addEventListener: function(type, listener) {{
+    if (type !== "message" || typeof listener !== "function") return function() {{}};
+    window.__decksmithListeners.push(listener);
+    return function() {{
+      var idx = window.__decksmithListeners.indexOf(listener);
+      if (idx >= 0) window.__decksmithListeners.splice(idx, 1);
+    }};
+  }},
+  removeEventListener: function(type, listener) {{
+    if (type !== "message") return;
+    var idx = window.__decksmithListeners.indexOf(listener);
+    if (idx >= 0) window.__decksmithListeners.splice(idx, 1);
+  }}
 }};"#
     );
 
@@ -86,28 +139,7 @@ window.decksmithDaemon = {{
             serve_static_asset(&root, request.uri().path())
         })
         .with_ipc_handler(move |msg| {
-            if let Ok(req) = serde_json::from_str::<DaemonRequest>(msg.body()) {
-                match query_daemon(&endpoint_ipc, &req) {
-                    Ok(DaemonResponse::HotUpdateApplied { runtime }) => {
-                        let next_dir = PathBuf::from(&runtime.ui_dir);
-                        if let Ok(mut guard) = ui_dir_ipc.write() {
-                            *guard = next_dir.clone();
-                        }
-                        let _ = proxy.send_event(UserEvent::HotReload(next_dir));
-                    }
-                    Ok(DaemonResponse::CatalogsReloaded { .. }) => {
-                        if let Ok(DaemonResponse::Status { runtime, .. }) =
-                            query_daemon(&endpoint_ipc, &DaemonRequest::Status)
-                        {
-                            let _ = proxy.send_event(UserEvent::PushRuntime(runtime));
-                        }
-                    }
-                    Ok(DaemonResponse::Status { runtime, .. }) => {
-                        let _ = proxy.send_event(UserEvent::PushRuntime(runtime));
-                    }
-                    _ => {}
-                }
-            }
+            let _ = ipc_tx.send(msg.body().to_string());
         })
         .with_url("decksmith://localhost/index.html")
         .build(&window)?;
@@ -122,17 +154,20 @@ window.decksmithDaemon = {{
                 // Exit UI process completely so UI RAM drops to 0 MB while `decksmithd` stays live.
                 *control_flow = ControlFlow::Exit;
             }
-            Event::UserEvent(UserEvent::HotReload(_next_dir)) => {
-                // Hot-swap UI in-place without restarting `decksmithd` or dropping HID devices.
-                let _ = webview.load_url("decksmith://localhost/index.html");
-            }
-            Event::UserEvent(UserEvent::PushRuntime(runtime)) => {
-                if let Ok(json) = serde_json::to_string(&runtime) {
+            Event::UserEvent(UserEvent::EmitMessage(val)) => {
+                if let Ok(json) = serde_json::to_string(&val) {
+                    let safe_json = json
+                        .replace('\u{2028}', "\\u2028")
+                        .replace('\u{2029}', "\\u2029");
                     let script = format!(
-                        "window.__DECKSMITH_DAEMON_RUNTIME__ = {json}; window.dispatchEvent(new MessageEvent('message', {{ data: {{ type: 'runtime', runtime: {json} }} }}));"
+                        "window.__decksmithReceive && window.__decksmithReceive({safe_json});"
                     );
                     let _ = webview.evaluate_script(&script);
                 }
+            }
+            Event::UserEvent(UserEvent::HotReload(_next_dir)) => {
+                // Hot-swap UI in-place without restarting `decksmithd` or dropping HID devices.
+                let _ = webview.load_url("decksmith://localhost/index.html");
             }
             _ => {}
         }

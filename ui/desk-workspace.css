@@ -650,6 +650,27 @@
   box-shadow: 0 0 6px #2f9e6688;
 }
 
+.dhRuntimeActions {
+  display: grid;
+  gap: 8px;
+}
+
+.dhRollbackBtn {
+  color: #4a4c52;
+}
+
+.dhRollbackBtn:hover:not(:disabled) {
+  color: #1c1d20;
+}
+
+html[data-theme="dark"] .dhRollbackBtn {
+  color: #d6d9e2;
+}
+
+html[data-theme="dark"] .dhRollbackBtn:hover:not(:disabled) {
+  color: #ffffff;
+}
+
 @container studio (max-width: 750px) {
   .dhGrid {
     grid-template-columns: minmax(0, 1fr);

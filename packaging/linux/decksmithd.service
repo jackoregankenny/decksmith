@@ -1,0 +1,21 @@
+[Unit]
+Description=Decksmith hardware daemon (HID mice, LCD decks & hot UI runtime)
+Documentation=https://github.com/jackoregankenny/decksmith
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/decksmithd
+Restart=on-failure
+RestartSec=3
+Environment=RUST_LOG=info
+
+# Lightweight hardening compatible with hidraw access and local IPC
+NoNewPrivileges=true
+# Keep host /tmp accessible because fallback IPC socket uses /tmp when XDG_RUNTIME_DIR is unset
+PrivateTmp=false
+MemoryMax=64M
+OOMScoreAdjust=100
+
+[Install]
+WantedBy=default.target

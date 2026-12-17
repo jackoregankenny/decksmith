@@ -998,7 +998,14 @@
   box-shadow: 0 0 6px #2f9e6680;
   flex: none;
 }
-.runtimeReloadBtn {
+.runtimeBadgeActions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.runtimeReloadBtn,
+.runtimeRollbackBtn {
   min-height: 26px;
   padding: 0 9px;
   border-radius: 7px;
@@ -1009,10 +1016,21 @@
   color: #37393e;
   gap: 5px;
 }
-.runtimeReloadBtn:hover:not(:disabled) {
+.runtimeReloadBtn:hover:not(:disabled),
+.runtimeRollbackBtn:hover:not(:disabled) {
   background: #f4f4f2;
   border-color: #cfcfca;
   color: #202124;
+}
+html[data-theme="dark"] .runtimeRollbackBtn {
+  background: #23252d;
+  border-color: #343744;
+  color: #e2e5ee;
+}
+html[data-theme="dark"] .runtimeRollbackBtn:hover:not(:disabled) {
+  background: #2d303a;
+  border-color: #434756;
+  color: #ffffff;
 }
 
 @media (max-height: 760px) {

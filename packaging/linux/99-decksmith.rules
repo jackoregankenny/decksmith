@@ -1,0 +1,86 @@
+# Decksmith udev rules — non-root USB HID access for supported mice, LCD decks & macro pads.
+#
+# Install & reload:
+#   sudo cp 99-decksmith.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# Notes:
+# - Uses lowercase 4-hex-digit idVendor values as required by Linux udev sysfs matching.
+# - TAG+="uaccess" grants access to the active local desktop session via systemd-logind.
+# - GROUP="plugdev" provides fallback access on systems without logind/uaccess.
+# - Unplug and replug already-connected USB devices if permissions do not refresh immediately.
+
+# ==============================================================================
+# Mice (Logitech HID++ & Razer 90-byte HID)
+# ==============================================================================
+
+# Logitech — HID++ mice & Lightspeed / Bolt / Unifying receivers (0x046d)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="046d", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Razer — Focus Pro / HyperSpeed / Viper / DeathAdder / Basilisk / Naga / Cobra mice (0x1532)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1532", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# ==============================================================================
+# Elgato Stream Deck & Hardware
+# ==============================================================================
+
+# Elgato — Stream Deck MK.2 & hardware (0x0fd9)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0fd9", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0fd9", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# ==============================================================================
+# Ulanzi Creative Decks
+# ==============================================================================
+
+# Ulanzi — D200 / D200H / D200X Creative Deck (0x2207)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2207", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="2207", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# ==============================================================================
+# Mirajazz / Stream Dock Family (LCD Decks & Rotary Controllers)
+# ==============================================================================
+
+# Redragon — Skyrider SS-551 / Stream Dock SS-552 (0x0200)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0200", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0200", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Ajazz — AKP03 / AKP05 / AKP153 series (0x0300)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0300", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0300", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Womier — D15 (0x0600)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0600", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0600", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Mars Gaming — MSD-ONE / MSD-TWO / MSD-Pro (0x0b00)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b00", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0b00", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Soomfon — Stream Controller CN001 / SE / CN003 (0x1500)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1500", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1500", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Fifine — AmpliGame D6 (0x3142)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3142", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="3142", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Mirabox / VSDinside / TreasLin — Stream Dock & Ajazz AKP153 (0x5548)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="5548", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="5548", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Mirabox Gen-3 — HSV293SV3 / Stream Dock N1 / N3 / N4 / M18 (0x6603)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="6603", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="6603", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# ==============================================================================
+# Programmable Mini Macro Pads
+# ==============================================================================
+
+# WCH CH57x — 3 / 4 / 6 / 12-key mini macro pads (0x1189)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1189", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1189", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# SayoDevice — O3C / O3C++ Hall-effect macro pads (0x8089)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="8089", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="8089", MODE="0660", GROUP="plugdev", TAG+="uaccess"

@@ -8,6 +8,7 @@
     "site": "vite site",
     "site:build": "tsc && vite build site",
     "ui": "tsc && vite build",
+    "overlay:pack": "node scripts/pack-overlay.mjs",
     "start": "npm run ui && dotnet run --project desktop",
     "build": "npm run ui && dotnet publish desktop -c Release -r win-x64 --self-contained true -o out/Decksmith",
     "test": "tsc && tsx --test ui/*.test.ts && dotnet test tests",

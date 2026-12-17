@@ -34,6 +34,7 @@ sealed partial class Editor
             mouse.Disconnect();
             reading = null;
             mouseBatteryHistory = null;
+            lowBatteryAlert.Reset();
         }
     }
 
@@ -42,6 +43,7 @@ sealed partial class Editor
         accessoryWatch.Stop();
         DisconnectAccessory("light");
         DisconnectAccessory("mouse");
+        UpdateTrayAccessories();
     }
 
     async Task RefreshAccessories()
@@ -166,6 +168,7 @@ sealed partial class Editor
                 Send(new { type = "accessories", device, light = lights.State, mouse = reading,
                     activeMouseId = mouse.ActiveCandidateId, batteryHistory = mouseBatteryHistory, bluetooth,
                     completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host", error });
+                UpdateTrayAccessories();
             }
         }
     }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Decksmith;
@@ -112,10 +113,115 @@ internal sealed class PrimarySession
     }
 }
 
+internal sealed class LowBatteryAlertTracker
+{
+    public const int LowThreshold = 15;
+    public const int ResetThreshold = 20;
+
+    string? trackedDevice;
+    bool alerted;
+
+    public bool ShouldNotify(string? deviceId, int? batteryPercent, bool charging)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId))
+        {
+            Reset();
+            return false;
+        }
+        if (batteryPercent is not int percent) return false;
+
+        if (!string.Equals(trackedDevice, deviceId, StringComparison.Ordinal))
+        {
+            trackedDevice = deviceId;
+            alerted = false;
+        }
+
+        if (charging || percent >= ResetThreshold)
+        {
+            alerted = false;
+            return false;
+        }
+
+        if (!charging && percent <= LowThreshold && !alerted)
+        {
+            alerted = true;
+            return true;
+        }
+
+        return false;
+    }
+
+    public void Reset()
+    {
+        trackedDevice = null;
+        alerted = false;
+    }
+}
+
+internal static class TrayFormatter
+{
+    public const int MaxTooltipLength = 63;
+    public static readonly int[] QuickDpiSteps = [800, 1200, 1600, 2400];
+
+    static string ShortMouseName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Mouse";
+        string trimmed = name.Trim();
+        if (trimmed.EndsWith(" (Wireless)", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[..^" (Wireless)".Length].TrimEnd();
+        else if (trimmed.EndsWith(" (Wired)", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[..^" (Wired)".Length].TrimEnd();
+        return trimmed.Length > 0 ? trimmed : "Mouse";
+    }
+
+    public static string FormatMouseLabel(LogitechReading? mouse)
+    {
+        if (mouse == null) return "Mouse: Disconnected";
+
+        List<string> parts = [ShortMouseName(mouse.Name)];
+        if (mouse.Battery is int battery)
+            parts.Add(mouse.Charging == true ? $"{battery}% · Charging" : $"{battery}%");
+        if (mouse.Dpi is int dpi)
+            parts.Add($"{dpi} DPI");
+        return string.Join(" · ", parts);
+    }
+
+    public static string FormatLightActionLabel(LightState? light)
+    {
+        if (light == null) return "Key Light: Offline";
+        return light.On ? $"Key Light: Turn Off ({light.Brightness}%)" : "Key Light: Turn On";
+    }
+
+    public static string FormatTooltip(bool deckConnected, bool armed, LogitechReading? mouse, LightState? light)
+    {
+        List<string> parts = ["Decksmith"];
+        if (mouse != null)
+        {
+            if (mouse.Battery is int battery)
+                parts.Add(mouse.Charging == true ? $"Mouse {battery}% (Charging)" : $"Mouse {battery}%");
+            else if (mouse.Dpi is int dpi)
+                parts.Add($"Mouse {dpi} DPI");
+            else if (!string.IsNullOrWhiteSpace(mouse.Name))
+                parts.Add(ShortMouseName(mouse.Name));
+        }
+        if (light != null)
+            parts.Add(light.On ? $"Light {light.Brightness}%" : "Light Off");
+        parts.Add(armed ? "Live" : deckConnected ? "Preview" : "Ready");
+
+        string text = string.Join(" · ", parts);
+        return text.Length <= MaxTooltipLength ? text : string.Concat(text.AsSpan(0, MaxTooltipLength - 1), "…");
+    }
+}
+
 sealed partial class Editor
 {
     readonly PrimarySession primary;
+    readonly LowBatteryAlertTracker lowBatteryAlert = new();
+    readonly Dictionary<int, ToolStripMenuItem> trayDpiItems = new();
     NotifyIcon? tray;
+    ToolStripMenuItem? trayMouseStatusItem;
+    ToolStripMenuItem? trayDpiMenu;
+    ToolStripMenuItem? trayLightToggleItem;
     RegisteredWaitHandle? restoreRequest;
     bool startingHidden, allowClose;
 
@@ -157,6 +263,34 @@ sealed partial class Editor
         startingHidden = true;
         WindowState = FormWindowState.Minimized;
         var menu = new ContextMenuStrip();
+
+        trayMouseStatusItem = new ToolStripMenuItem(TrayFormatter.FormatMouseLabel(reading))
+        {
+            Enabled = false
+        };
+        menu.Items.Add(trayMouseStatusItem);
+
+        trayDpiMenu = new ToolStripMenuItem("Quick DPI");
+        trayDpiItems.Clear();
+        foreach (int dpi in TrayFormatter.QuickDpiSteps)
+        {
+            int stepDpi = dpi;
+            var item = new ToolStripMenuItem($"{stepDpi} DPI", null, (_, _) => OnTrayDpiSelected(stepDpi));
+            trayDpiItems[stepDpi] = item;
+            trayDpiMenu.DropDownItems.Add(item);
+        }
+        menu.Items.Add(trayDpiMenu);
+
+        trayLightToggleItem = new ToolStripMenuItem(
+            TrayFormatter.FormatLightActionLabel(lights.State),
+            null,
+            (_, _) =>
+            {
+                if (lights.State != null) _ = AccessoryCommand("light", "apply", "toggle");
+            });
+        menu.Items.Add(trayLightToggleItem);
+
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Show Decksmith", null, (_, _) => RestoreEditor());
         menu.Items.Add("Exit", null, (_, _) => { allowClose = true; Close(); });
         tray = new NotifyIcon
@@ -167,6 +301,48 @@ sealed partial class Editor
             Visible = true
         };
         tray.DoubleClick += (_, _) => RestoreEditor();
+        UpdateTrayAccessories();
+    }
+
+    void OnTrayDpiSelected(int dpi)
+    {
+        if (mouse.Connected && reading?.CanSetDpi == true)
+            _ = AccessoryCommand("mouse", "apply", dpi.ToString(CultureInfo.InvariantCulture));
+    }
+
+    void UpdateTrayAccessories()
+    {
+        if (IsDisposed) return;
+
+        string? deviceKey = mouse.DeviceKey ?? reading?.Name;
+        if (lowBatteryAlert.ShouldNotify(mouse.Connected ? deviceKey : null, reading?.Battery, reading?.Charging == true) && tray != null)
+        {
+            string mouseName = string.IsNullOrWhiteSpace(reading?.Name) ? "Mouse" : reading.Name;
+            tray.ShowBalloonTip(
+                6000,
+                "Decksmith · Low Mouse Battery",
+                $"{mouseName} is at {reading?.Battery}%. Plug in soon.",
+                ToolTipIcon.Warning);
+        }
+
+        if (tray == null) return;
+
+        if (trayMouseStatusItem != null)
+            trayMouseStatusItem.Text = TrayFormatter.FormatMouseLabel(reading);
+
+        if (trayDpiMenu != null)
+            trayDpiMenu.Enabled = mouse.Connected && reading?.CanSetDpi == true;
+
+        foreach (var (dpi, item) in trayDpiItems)
+            item.Checked = reading?.Dpi == dpi;
+
+        if (trayLightToggleItem != null)
+        {
+            trayLightToggleItem.Text = TrayFormatter.FormatLightActionLabel(lights.State);
+            trayLightToggleItem.Enabled = lights.State != null;
+        }
+
+        tray.Text = TrayFormatter.FormatTooltip(devices.DeckConnected, live.Armed, reading, lights.State);
     }
 
     void RestoreEditor()
@@ -197,6 +373,10 @@ sealed partial class Editor
     void CloseTray()
     {
         restoreRequest?.Unregister(null);
+        trayDpiItems.Clear();
+        trayMouseStatusItem = null;
+        trayDpiMenu = null;
+        trayLightToggleItem = null;
         if (tray == null) return;
         tray.Visible = false;
         tray.ContextMenuStrip?.Dispose();

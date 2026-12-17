@@ -579,9 +579,14 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     if (index >= nextModel.keyCount) select(0);
   }
   function reloadCatalogs() {
-    if (rustDaemon) rustDaemon.request({ cmd: "reloadCatalogs" });
     if (host) send("reloadCatalogs");
+    else if (rustDaemon) rustDaemon.request({ cmd: "reloadCatalogs" });
     notify("Device catalogs reloaded");
+  }
+  function rollbackOverlay() {
+    if (host) send("rollbackOverlay");
+    else if (rustDaemon) rustDaemon.request({ cmd: "rollbackOverlay" });
+    notify("Rolling back runtime overlay…");
   }
   const deskTab = !mac && (
     <button
@@ -1134,6 +1139,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           onOpenControllers={() => controls(true)}
           onOpenDevices={devices}
           onReloadCatalogs={reloadCatalogs}
+          onRollbackOverlay={rollbackOverlay}
         />
       )}
       {view === "mouse" && (
@@ -1394,6 +1400,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
                   openWorkspace(ws);
                 }}
                 onReloadCatalogs={reloadCatalogs}
+                onRollbackOverlay={rollbackOverlay}
               />
               <DeviceTabs state={accessories}>
                 <div className="deviceBlock">

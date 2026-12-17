@@ -13,6 +13,7 @@ import {
   Plug,
   Power,
   RefreshCw,
+  RotateCcw,
 } from "lucide-react";
 import type { useAccessories } from "./Accessories";
 import type { DeskPresence, RuntimeInfo } from "./bridge";
@@ -42,6 +43,7 @@ export function DeskWorkspace({
   onOpenControllers,
   onOpenDevices,
   onReloadCatalogs,
+  onRollbackOverlay,
 }: {
   accessories: ReturnType<typeof useAccessories>;
   desk: DeskPresence | null;
@@ -53,6 +55,7 @@ export function DeskWorkspace({
   onOpenControllers: () => void;
   onOpenDevices: () => void;
   onReloadCatalogs?: () => void;
+  onRollbackOverlay?: () => void;
 }) {
   const [reloaded, setReloaded] = useState(false);
 
@@ -644,23 +647,44 @@ export function DeskWorkspace({
                       </span>
                     </dd>
                   </div>
+                  <div className="dhSpecRow">
+                    <dt>Overlay version</dt>
+                    <dd>{runtime.uiVersion}</dd>
+                  </div>
                 </>
               )}
             </dl>
-            {runtime && onReloadCatalogs && (
-              <button
-                type="button"
-                className="soft fullBtn"
-                onClick={() => {
-                  onReloadCatalogs();
-                  setReloaded(true);
-                  window.setTimeout(() => setReloaded(false), 1600);
-                }}
-              >
-                <RefreshCw size={14} />
-                {reloaded ? "Catalogs reloaded" : "Reload catalogs"}
-              </button>
-            )}
+            {runtime &&
+              (onReloadCatalogs ||
+                (runtime.activeSlot !== "bundled" && onRollbackOverlay)) && (
+                <div className="dhRuntimeActions">
+                  {onReloadCatalogs && (
+                    <button
+                      type="button"
+                      className="soft fullBtn"
+                      onClick={() => {
+                        onReloadCatalogs();
+                        setReloaded(true);
+                        window.setTimeout(() => setReloaded(false), 1600);
+                      }}
+                    >
+                      <RefreshCw size={14} />
+                      {reloaded ? "Catalogs reloaded" : "Reload catalogs"}
+                    </button>
+                  )}
+                  {runtime.activeSlot !== "bundled" && onRollbackOverlay && (
+                    <button
+                      type="button"
+                      className="soft fullBtn dhRollbackBtn"
+                      data-runtime-rollback
+                      onClick={onRollbackOverlay}
+                    >
+                      <RotateCcw size={14} />
+                      Rollback overlay
+                    </button>
+                  )}
+                </div>
+              )}
           </section>
         </div>
       </aside>

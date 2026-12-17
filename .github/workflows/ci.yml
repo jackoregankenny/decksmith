@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux HID & WebKitGTK system dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libudev-dev \
+            libhidapi-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libjavascriptcoregtk-4.1-dev \
+            libsoup-3.0-dev \
+            pkg-config
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Run Rust workspace tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace
+
+      - name: Check all Rust workspace targets
+        run: cargo check --manifest-path rust/Cargo.toml --workspace --all-targets
+
+      - name: Build release decksmithd binary
+        run: cargo build --manifest-path rust/Cargo.toml --release -p decksmithd
+
+  ui-and-dotnet:
+    name: UI & .NET (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build UI bundle
+        run: npm run ui
+
+      - name: Type-check UI
+        run: npx tsc --noEmit
+
+      - name: Run UI tests
+        run: npx tsx --test ui/*.test.ts
+
+      - name: Run .NET tests
+        run: dotnet test tests --configuration Release
+
+      - name: Build and verify overlay bundle
+        run: |
+          npm run overlay:pack
+          node -e "const fs = require('fs'); const p = 'out/overlay-manifest.json'; if (!fs.existsSync(p)) { throw new Error('Missing ' + p); } const m = JSON.parse(fs.readFileSync(p, 'utf8')); console.log('Verified overlay manifest:', Object.keys(m));"
+
+  udev-check:
+    name: Verify udev VID coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check every devices/*.json VID is covered in 99-decksmith.rules
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+          import pathlib
+          import re
+          import sys
+
+          def normalize_vid(raw: str) -> str:
+              s = str(raw).strip().lower()
+              if s.startswith("0x"):
+                  s = s[2:]
+              if not re.fullmatch(r"[0-9a-f]{1,4}", s):
+                  raise ValueError(f"Invalid VID format: {raw!r}")
+              return s.zfill(4)
+
+          expected_vids = {"046d", "0fd9"}  # Logitech + Elgato
+          catalog_files = sorted(glob.glob("devices/*.json"))
+          if not catalog_files:
+              print("ERROR: No devices/*.json files found", file=sys.stderr)
+              sys.exit(1)
+
+          for path in catalog_files:
+              data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+              for key in ("vid", "vendorId"):
+                  if key in data and data[key]:
+                      expected_vids.add(normalize_vid(data[key]))
+              for dev in data.get("devices", []):
+                  for key in ("vid", "vendorId"):
+                      if key in dev and dev[key]:
+                          expected_vids.add(normalize_vid(dev[key]))
+
+          rules_text = pathlib.Path("packaging/linux/99-decksmith.rules").read_text(encoding="utf-8")
+          hidraw_vids = set(re.findall(r'SUBSYSTEM=="hidraw",\s*ATTRS\{idVendor\}=="([0-9a-f]{4})"', rules_text))
+          usb_vids = set(re.findall(r'SUBSYSTEM=="usb",\s*ATTRS\{idVendor\}=="([0-9a-f]{4})"', rules_text))
+
+          missing_hidraw = sorted(expected_vids - hidraw_vids)
+          missing_usb = sorted(expected_vids - usb_vids)
+
+          # Ensure no uppercase hex slipped into idVendor matches
+          uppercase_matches = re.findall(r'ATTRS\{idVendor\}=="([^"]*[A-F][^"]*)"', rules_text)
+
+          if uppercase_matches or missing_hidraw or missing_usb:
+              if uppercase_matches:
+                  print(f"ERROR: Uppercase idVendor values found: {uppercase_matches}", file=sys.stderr)
+              if missing_hidraw:
+                  print(f"ERROR: Missing hidraw udev rules for VIDs: {missing_hidraw}", file=sys.stderr)
+              if missing_usb:
+                  print(f"ERROR: Missing usb udev rules for VIDs: {missing_usb}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"OK: Verified {len(expected_vids)} VIDs in packaging/linux/99-decksmith.rules: {sorted(expected_vids)}")
+          PY
