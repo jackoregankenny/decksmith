@@ -56,55 +56,13 @@ import {
   type Step,
   type TargetMap,
 } from "./model";
-import { MousePinMap, type MousePinControl } from "./MousePinMap";
+import {
+  defaultMouseControls,
+  MousePinMap,
+  type MousePinControl,
+} from "./MousePinMap";
 import { MouseSilhouette, shortMouseName } from "./MouseWorkspace";
 import "./desk-workspace.css";
-
-const DEFAULT_MOUSE_CONTROLS: MousePinControl[] = [
-  { cid: 0x0052, name: "Middle Click", divertable: true, isPrimaryClick: false },
-  {
-    cid: 0x0053,
-    name: "Thumb Back (G4)",
-    divertable: true,
-    isPrimaryClick: false,
-  },
-  {
-    cid: 0x0056,
-    name: "Thumb Forward (G5)",
-    divertable: true,
-    isPrimaryClick: false,
-  },
-  {
-    cid: 0x00c4,
-    name: "Thumb Sniper / DPI-Shift",
-    divertable: true,
-    isPrimaryClick: false,
-  },
-  {
-    cid: 0x00fc,
-    name: "Index Down (G7)",
-    divertable: true,
-    isPrimaryClick: false,
-  },
-  {
-    cid: 0x00fd,
-    name: "Index Up (G8)",
-    divertable: true,
-    isPrimaryClick: false,
-  },
-  {
-    cid: 0x005b,
-    name: "Wheel Tilt Left",
-    divertable: true,
-    isPrimaryClick: false,
-  },
-  {
-    cid: 0x005d,
-    name: "Wheel Tilt Right",
-    divertable: true,
-    isPrimaryClick: false,
-  },
-];
 
 const RGB_EFFECT_OPTIONS = [
   { value: "Off", label: "Off" },
@@ -593,7 +551,13 @@ export function DeskWorkspace({
     const reported = (details?.controls ?? []).filter(
       (c) => c.divertable && !c.isPrimaryClick,
     );
-    const base = reported.length > 0 ? reported : DEFAULT_MOUSE_CONTROLS;
+    const base =
+      reported.length > 0
+        ? reported
+        : defaultMouseControls(
+            mouse?.name || detectedMice[0]?.name,
+            details?.vendor || detectedMice[0]?.vendor,
+          );
     const seen = new Set(base.map((c) => c.cid));
     const extras: MousePinControl[] = mouseBindings
       .filter((b) => !seen.has(b.cid))

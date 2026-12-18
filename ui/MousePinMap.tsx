@@ -53,13 +53,86 @@ function formatCid(cid: number): string {
   return "0x" + cid.toString(16).toUpperCase().padStart(4, "0");
 }
 
+export function defaultMouseControls(
+  model?: string | null,
+  vendor?: string | null,
+): MousePinControl[] {
+  const form = resolveMouseForm(model, vendor);
+  if (form === "g502") {
+    return [
+      { cid: 0x00fd, name: "Index Up (G8)", divertable: true, isPrimaryClick: false },
+      { cid: 0x00fc, name: "Index Down (G7)", divertable: true, isPrimaryClick: false },
+      {
+        cid: 0x00c4,
+        name: "Thumb Sniper / DPI-Shift",
+        divertable: true,
+        isPrimaryClick: false,
+      },
+      {
+        cid: 0x0056,
+        name: "Thumb Forward (G5)",
+        divertable: true,
+        isPrimaryClick: false,
+      },
+      {
+        cid: 0x0053,
+        name: "Thumb Back (G4)",
+        divertable: true,
+        isPrimaryClick: false,
+      },
+      {
+        cid: 0x005b,
+        name: "Wheel Tilt Left",
+        divertable: true,
+        isPrimaryClick: false,
+      },
+      { cid: 0x0052, name: "Middle Click", divertable: true, isPrimaryClick: false },
+      {
+        cid: 0x005d,
+        name: "Wheel Tilt Right",
+        divertable: true,
+        isPrimaryClick: false,
+      },
+      { cid: 0x0104, name: "Top Mode (G9)", divertable: true, isPrimaryClick: false },
+    ];
+  }
+  if (form === "mx") {
+    return [
+      { cid: 0x0056, name: "Forward", divertable: true, isPrimaryClick: false },
+      { cid: 0x0053, name: "Back", divertable: true, isPrimaryClick: false },
+      { cid: 0x00c3, name: "Thumb / Gesture", divertable: true, isPrimaryClick: false },
+      { cid: 0x0052, name: "Middle Click", divertable: true, isPrimaryClick: false },
+      {
+        cid: 0x00c4,
+        name: "SmartShift Toggle",
+        divertable: true,
+        isPrimaryClick: false,
+      },
+    ];
+  }
+  return [
+    { cid: 0x0056, name: "Forward", divertable: true, isPrimaryClick: false },
+    { cid: 0x0053, name: "Back", divertable: true, isPrimaryClick: false },
+    { cid: 0x0052, name: "Middle Click", divertable: true, isPrimaryClick: false },
+  ];
+}
+
 function shortControlLabel(name: string): string {
   return name
-    .replace(/^DPI Shift\s*\/\s*Sniper$/i, "Thumb Sniper")
+    .replace(/^(?:Thumb\s+)?(?:DPI Shift\s*\/\s*Sniper|Sniper\s*\/\s*DPI-?Shift)$/i, "Sniper")
+    .replace(/^Index Up(?:\s*\(G8\))?$/i, "Index Up")
+    .replace(/^Index Down(?:\s*\(G7\))?$/i, "Index Down")
+    .replace(/^DPI Up$/i, "Index Up")
+    .replace(/^DPI Down$/i, "Index Down")
+    .replace(/^Thumb Forward(?:\s*\(G5\))?$/i, "Forward")
+    .replace(/^Thumb Back(?:\s*\(G4\))?$/i, "Back")
     .replace(/^Wheel Tilt Left$/i, "Tilt Left")
     .replace(/^Wheel Tilt Right$/i, "Tilt Right")
+    .replace(/^Middle Click$/i, "Middle")
+    .replace(/^Top Mode(?:\s*\(G9\))?$/i, "Profile")
+    .replace(/^Profile Cycle$/i, "Profile")
     .replace(/^SmartShift Toggle$/i, "SmartShift")
-    .replace(/^Thumb\s*\/\s*Gesture$/i, "Thumb Gesture")
+    .replace(/^Thumb\s*\/\s*Gesture$/i, "Gesture")
     .trim();
 }
 
@@ -149,28 +222,36 @@ function overflowBadge(ctrl: MousePinControl, index: number): string {
 function resolveKnownSlot(
   ctrl: MousePinControl,
   presentCids: Set<number>,
+  form: MouseFormFactor,
 ): PinSlot | null {
+  const isG502 = form === "g502";
   switch (ctrl.cid) {
     case 0x0112:
     case 0x0113:
     case 0x00c3:
-      return { x: 24, y: 54, badge: "SN", side: "left" };
+      return isG502
+        ? { x: 21, y: 42, badge: "SN", side: "left" }
+        : { x: 23.5, y: 54, badge: form === "mx" ? "TH" : "SN", side: "left" };
     case 0x0056:
-      return { x: 26, y: 38, badge: "F", side: "left" };
+      return isG502
+        ? { x: 23.5, y: 52, badge: "G5", side: "left" }
+        : { x: 24.5, y: 38, badge: "F", side: "left" };
     case 0x0053:
-      return { x: 27, y: 66, badge: "B", side: "left" };
+      return isG502
+        ? { x: 24.5, y: 62, badge: "G4", side: "left" }
+        : { x: 25, y: 66, badge: "B", side: "left" };
     case 0x0101:
     case 0x00ff:
-      return { x: 34, y: 22, badge: "G8", side: "left" };
+      return { x: 31, y: 19, badge: "G8", side: "left" };
     case 0x0100:
     case 0x00fe:
-      return { x: 32, y: 31, badge: "G7", side: "left" };
-    case 0x0052:
-      return { x: 50, y: 26, badge: "M", side: "right", exitY: 14 };
+      return { x: 29, y: 28, badge: "G7", side: "left" };
     case 0x005b:
-      return { x: 41, y: 26, badge: "◄", side: "left", exitY: 13 };
+      return { x: 41.5, y: 26, badge: "◄", side: "right", exitY: 7.5 };
+    case 0x0052:
+      return { x: 50, y: 19, badge: "M", side: "right", exitY: 19 };
     case 0x005d:
-      return { x: 59, y: 26, badge: "►", side: "right" };
+      return { x: 58.5, y: 26, badge: "►", side: "right", exitY: 26 };
     case 0x00c4:
       // Generic fallback may tag 0x00c4 as "DPI Shift / Sniper" when no dedicated sniper CID exists.
       if (
@@ -179,27 +260,44 @@ function resolveKnownSlot(
         !presentCids.has(0x0113) &&
         !presentCids.has(0x00c3)
       ) {
-        return { x: 24, y: 54, badge: "SN", side: "left" };
+        return isG502
+          ? { x: 21, y: 42, badge: "SN", side: "left" }
+          : { x: 23.5, y: 54, badge: "SN", side: "left" };
       }
-      return { x: 50, y: 40, badge: "P", side: "right" };
+      return {
+        x: 50,
+        y: isG502 ? 42.5 : 40,
+        badge: form === "mx" ? "SS" : isG502 ? "G9" : "P",
+        side: "right",
+      };
     case 0x00fd:
       if (
-        /dpi\s*up/i.test(ctrl.name) &&
+        /dpi\s*up|index\s*up|\bg8\b/i.test(ctrl.name) &&
         !presentCids.has(0x0101) &&
         !presentCids.has(0x00ff)
       ) {
-        return { x: 34, y: 22, badge: "G8", side: "left" };
+        return { x: 31, y: 19, badge: "G8", side: "left" };
       }
-      return { x: 50, y: 40, badge: "P", side: "right" };
+      return {
+        x: 50,
+        y: isG502 ? 42.5 : 40,
+        badge: isG502 ? "G9" : "P",
+        side: "right",
+      };
     case 0x0104:
-      return { x: 50, y: 40, badge: "P", side: "right" };
+      return {
+        x: 50,
+        y: isG502 ? 42.5 : 40,
+        badge: isG502 ? "G9" : "P",
+        side: "right",
+      };
     case 0x00fc:
       if (
-        /dpi\s*down/i.test(ctrl.name) &&
+        /dpi\s*down|index\s*down|\bg7\b/i.test(ctrl.name) &&
         !presentCids.has(0x0100) &&
         !presentCids.has(0x00fe)
       ) {
-        return { x: 32, y: 31, badge: "G7", side: "left" };
+        return { x: 29, y: 28, badge: "G7", side: "left" };
       }
       return null;
     default:
@@ -207,7 +305,10 @@ function resolveKnownSlot(
   }
 }
 
-function layoutMousePins(controls: MousePinControl[]): PlacedPin[] {
+function layoutMousePins(
+  controls: MousePinControl[],
+  form: MouseFormFactor,
+): PlacedPin[] {
   const seen = new Set<number>();
   const divertable: MousePinControl[] = [];
   for (const ctrl of controls) {
@@ -221,7 +322,7 @@ function layoutMousePins(controls: MousePinControl[]): PlacedPin[] {
   const overflowControls: MousePinControl[] = [];
 
   for (const ctrl of divertable) {
-    const slot = resolveKnownSlot(ctrl, presentCids);
+    const slot = resolveKnownSlot(ctrl, presentCids, form);
     const collides =
       slot != null &&
       placed.some(
@@ -294,7 +395,7 @@ export function MousePinMap({
   const glowId = `${uid}-glow`;
 
   const form = resolveMouseForm(model, vendor);
-  const pins = layoutMousePins(controls);
+  const pins = layoutMousePins(controls, form);
 
   const bindingMap = new Map<number, MouseBinding>();
   for (const b of bindings) bindingMap.set(b.cid, b);
@@ -323,11 +424,15 @@ export function MousePinMap({
           ? 2
           : 1;
 
+  const isG502X = /g502\s*x/i.test(model ?? "");
+
   const badgeText = /mx\s/i.test(model ?? "")
     ? "MX"
-    : /g502/i.test(model ?? "")
-      ? "G502"
-      : (vendor || "HID").toUpperCase();
+    : isG502X
+      ? "G502 X"
+      : /g502/i.test(model ?? "")
+        ? "G502"
+        : (vendor || "HID").toUpperCase();
 
   function renderCallout(pin: PlacedPin) {
     const binding = bindingMap.get(pin.ctrl.cid);
@@ -457,57 +562,6 @@ export function MousePinMap({
           {/* Soft ambient LED studio halo */}
           <ellipse cx="100" cy="136" rx="72" ry="96" fill={`url(#${glowId})`} />
 
-          {/* Leader callout connector lines behind pins */}
-          <g fill="none">
-            {pins.map((pin) => {
-              const px = pin.x * 2;
-              const py = pin.y * 2.8;
-              const isSelected = selectedCid === pin.ctrl.cid;
-              const isPressed = pressedCid === pin.ctrl.cid;
-              const isBound = bindingMap.has(pin.ctrl.cid);
-              const edgeX = pin.side === "left" ? 3 : 197;
-              const strokeColor =
-                isPressed || isSelected || isBound ? "#ff5422" : "#8c919e";
-              const strokeOpacity = isPressed
-                ? 0.96
-                : isSelected
-                  ? 0.88
-                  : isBound
-                    ? 0.45
-                    : 0.3;
-              const strokeWidth = isPressed ? 1.7 : isSelected ? 1.4 : 0.95;
-
-              const exitY = pin.exitY != null ? pin.exitY * 2.8 : py;
-              const pathD =
-                pin.exitY != null
-                  ? `M${px.toFixed(1)},${py.toFixed(1)} L${px.toFixed(1)},${exitY.toFixed(1)} L${edgeX},${exitY.toFixed(1)}`
-                  : `M${px.toFixed(1)},${py.toFixed(1)} L${edgeX},${py.toFixed(1)}`;
-
-              return (
-                <g key={pin.ctrl.cid}>
-                  <path
-                    d={pathD}
-                    stroke={strokeColor}
-                    strokeOpacity={strokeOpacity}
-                    strokeWidth={strokeWidth}
-                    strokeDasharray={
-                      isPressed || isSelected || isBound ? undefined : "2.5 2.5"
-                    }
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <circle
-                    cx={edgeX}
-                    cy={exitY}
-                    r={isSelected || isPressed ? 2.2 : 1.5}
-                    fill={strokeColor}
-                    fillOpacity={Math.min(1, strokeOpacity + 0.2)}
-                  />
-                </g>
-              );
-            })}
-          </g>
-
           {/* Authentic Form-Factor Top-Down Mouse Schematic */}
           {form === "mx" && (
             <g>
@@ -632,9 +686,9 @@ export function MousePinMap({
 
           {form === "g502" && (
             <g>
-              {/* Sculpted G502 X PLUS angular silhouette with left thumb wing */}
+              {/* Sculpted G502 X PLUS angular silhouette with flared left thumb wing & smooth right flank */}
               <path
-                d="M100 24 L132 28 C151 34 159 62 160 116 C161 180 154 240 120 256 C104 263 82 260 66 246 L36 220 C25 210 24 195 31 174 L37 148 C40 130 40 106 43 72 C47 38 66 24 100 24 Z"
+                d="M100 24 L132 28 C151 34 159 62 160 116 C161 180 154 240 120 256 C104 263 82 260 66 246 L36 220 C24 209 23 192 29 170 L35 138 C37 121 38 102 42 70 C47 38 66 24 100 24 Z"
                 fill={`url(#${bodyId})`}
                 stroke={`url(#${rimId})`}
                 strokeWidth="1.5"
@@ -642,12 +696,12 @@ export function MousePinMap({
               />
               {/* Rubberized left thumb wing */}
               <path
-                d="M46 96 L58 114 L53 176 L64 234 L36 218 C27 209 26 195 32 174 L38 146 Z"
+                d="M44 96 L57 112 L54 182 L64 234 L36 218 C26 208 25 192 31 170 L37 138 Z"
                 fill={`url(#${gripId})`}
                 stroke="#0f1014"
                 strokeWidth="1"
               />
-              {/* Sharp geometric LMB / RMB split + facet lines */}
+              {/* Sharp geometric LMB / RMB split + G502 X facet lines */}
               <path
                 d="M100 24 L100 105"
                 stroke="#0c0d10"
@@ -655,7 +709,7 @@ export function MousePinMap({
                 strokeLinecap="round"
               />
               <path
-                d="M46 102 L90 116 L100 107 L112 116 L158 100"
+                d="M45 96 L88 112 L100 105 L112 112 L158 96"
                 fill="none"
                 stroke="#0c0d10"
                 strokeWidth="1.5"
@@ -667,19 +721,19 @@ export function MousePinMap({
                 strokeOpacity="0.06"
                 strokeWidth="1"
               />
-              {/* G8 (68, 61.6) & G7 (64, 86.8) index triggers */}
-              <g fill="#23262e" stroke="#ffffff26" strokeWidth="1">
-                <path d="M62 52 L73 50 L72 71 L61 73 Z" />
-                <path d="M58 77 L69 75 L68 96 L57 98 Z" />
-                {/* Forward (52, 106.4), Sniper paddle (48, 151.2), Back (54, 184.8) */}
-                <rect x="47" y="97" width="9" height="19" rx="2.5" />
-                <path d="M41 141 L53 138 L52 163 L40 159 Z" />
-                <rect x="49" y="175" width="9" height="19" rx="2.5" />
+              {/* G8 (62, 53) & G7 (58, 78) index buttons along outer-left LMB edge */}
+              <g fill="#23262e" stroke="#ffffff28" strokeWidth="1">
+                <path d="M57 43 L68 41 L67 62 L56 64 Z" />
+                <path d="M53 68 L64 66 L63 87 L52 89 Z" />
+                {/* Front magnetic DPI-Shift / Sniper paddle (42, 118), G5 Forward (47, 146), G4 Back (49, 174) */}
+                <path d="M35 109 L48 107 L47 128 L34 125 Z" />
+                <rect x="43" y="136" width="8.5" height="20" rx="2.5" />
+                <rect x="45" y="164" width="8.5" height="20" rx="2.5" />
               </g>
-              {/* Scroll wheel recessed bay centered at (100, 72.8) */}
+              {/* Dual-mode spoked scroll wheel centered at (100, 71) */}
               <rect
                 x="89"
-                y="49"
+                y="47"
                 width="22"
                 height="48"
                 rx="9"
@@ -689,65 +743,99 @@ export function MousePinMap({
               />
               <rect
                 x="93"
-                y="53"
+                y="51"
                 width="14"
                 height="40"
                 rx="5.5"
                 fill={`url(#${wheelId})`}
               />
               <g stroke="#0e0f12" strokeWidth="1.15" opacity="0.65">
-                <line x1="95" y1="60" x2="105" y2="60" />
-                <line x1="95" y1="66.5" x2="105" y2="66.5" />
-                <line x1="95" y1="73" x2="105" y2="73" />
-                <line x1="95" y1="79.5" x2="105" y2="79.5" />
-                <line x1="95" y1="86" x2="105" y2="86" />
+                <line x1="95" y1="58" x2="105" y2="58" />
+                <line x1="95" y1="64.5" x2="105" y2="64.5" />
+                <line x1="95" y1="71" x2="105" y2="71" />
+                <line x1="95" y1="77.5" x2="105" y2="77.5" />
+                <line x1="95" y1="84" x2="105" y2="84" />
               </g>
-              {/* Top spine DPI Cycle / Profile button centered at (100, 112) */}
+              {/* Mechanical free-spin / ratchet latch directly behind wheel */}
+              <rect
+                x="96.5"
+                y="98.5"
+                width="7"
+                height="8.5"
+                rx="2"
+                fill="#191b21"
+                stroke="#ffffff1a"
+                strokeWidth="0.8"
+              />
+              {/* G9 Top Mode / Profile Cycle button centered at (100, 119) */}
               <rect
                 x="95.5"
-                y="104.5"
+                y="112"
                 width="9"
-                height="15"
-                rx="3.5"
+                height="14"
+                rx="3"
                 fill="#22242b"
-                stroke="#ffffff24"
+                stroke="#ffffff26"
                 strokeWidth="0.95"
               />
-              {/* Angular Lightforce chevron LED */}
+              {/* Iconic G502 X PLUS angular LIGHTSYNC 8-LED Y-chevron strip */}
               <path
-                d="M68 130 L98 140 L134 126"
+                d="M66 135 L100 147 L134 135"
                 fill="none"
                 stroke={led}
-                strokeOpacity={connected ? 0.85 : 0.22}
-                strokeWidth="1.8"
+                strokeOpacity={connected ? 0.9 : 0.24}
+                strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              {/* 3 stacked DPI micro-LED bars */}
-              <rect
-                x="62"
-                y="150"
-                width="7"
-                height="2.2"
-                rx="1"
-                fill={dpiDots >= 3 ? led : "#363943"}
+              <line
+                x1="100"
+                y1="147"
+                x2="100"
+                y2="158"
+                stroke={led}
+                strokeOpacity={connected ? 0.72 : 0.18}
+                strokeWidth="1.7"
+                strokeLinecap="round"
               />
-              <rect
-                x="62"
-                y="156"
-                width="7"
-                height="2.2"
-                rx="1"
-                fill={dpiDots >= 2 ? led : "#363943"}
-              />
-              <rect
-                x="62"
-                y="162"
-                width="7"
-                height="2.2"
-                rx="1"
-                fill={dpiDots >= 1 ? led : "#363943"}
-              />
+              {isG502X ? (
+                /* Single discreet G502 X PLUS status micro-LED */
+                <circle
+                  cx="100"
+                  cy="133"
+                  r="1.8"
+                  fill={led}
+                  opacity={connected ? 0.95 : 0.3}
+                />
+              ) : (
+                /* Classic G502 Hero 3 stacked DPI micro-LED bars */
+                <>
+                  <rect
+                    x="62"
+                    y="150"
+                    width="7"
+                    height="2.2"
+                    rx="1"
+                    fill={dpiDots >= 3 ? led : "#363943"}
+                  />
+                  <rect
+                    x="62"
+                    y="156"
+                    width="7"
+                    height="2.2"
+                    rx="1"
+                    fill={dpiDots >= 2 ? led : "#363943"}
+                  />
+                  <rect
+                    x="62"
+                    y="162"
+                    width="7"
+                    height="2.2"
+                    rx="1"
+                    fill={dpiDots >= 1 ? led : "#363943"}
+                  />
+                </>
+              )}
             </g>
           )}
 
@@ -854,6 +942,65 @@ export function MousePinMap({
             {badgeText}
           </text>
 
+          {/* Precision CAD callout leader lines connecting physical button nodes to side pills */}
+          <g fill="none">
+            {pins.map((pin) => {
+              const px = pin.x * 2;
+              const py = pin.y * 2.8;
+              const isSelected = selectedCid === pin.ctrl.cid;
+              const isPressed = pressedCid === pin.ctrl.cid;
+              const isBound = bindingMap.has(pin.ctrl.cid);
+              const edgeX = pin.side === "left" ? 3 : 197;
+              const strokeColor =
+                isPressed || isSelected || isBound ? "#ff5422" : "#b8becb";
+              const strokeOpacity = isPressed
+                ? 0.98
+                : isSelected
+                  ? 0.92
+                  : isBound
+                    ? 0.62
+                    : 0.34;
+              const strokeWidth = isPressed ? 1.6 : isSelected ? 1.35 : 0.9;
+
+              const exitY = pin.exitY != null ? pin.exitY * 2.8 : py;
+              const pathD =
+                pin.exitY != null && Math.abs(exitY - py) > 0.5
+                  ? `M${px.toFixed(1)},${py.toFixed(1)} L${px.toFixed(1)},${exitY.toFixed(1)} L${edgeX},${exitY.toFixed(1)}`
+                  : `M${px.toFixed(1)},${py.toFixed(1)} L${edgeX},${py.toFixed(1)}`;
+
+              return (
+                <g key={pin.ctrl.cid}>
+                  <path
+                    d={pathD}
+                    stroke="#0d0e12"
+                    strokeOpacity={isSelected || isPressed ? 0.5 : 0.35}
+                    strokeWidth={strokeWidth + 1.4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={pathD}
+                    stroke={strokeColor}
+                    strokeOpacity={strokeOpacity}
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={
+                      isPressed || isSelected || isBound ? undefined : "2.5 2.5"
+                    }
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle
+                    cx={edgeX}
+                    cy={exitY}
+                    r={isSelected || isPressed ? 2.2 : 1.5}
+                    fill={strokeColor}
+                    fillOpacity={Math.min(1, strokeOpacity + 0.25)}
+                  />
+                </g>
+              );
+            })}
+          </g>
+
           {/* Live hardware press & selection reticle rings directly on the schematic */}
           {pins.map((pin) => {
             const px = pin.x * 2;
@@ -868,21 +1015,21 @@ export function MousePinMap({
                     <circle
                       cx={px}
                       cy={py}
-                      r="18.5"
+                      r="14"
                       fill="#ff5422"
-                      fillOpacity="0.14"
+                      fillOpacity="0.18"
                       stroke="#ff5422"
-                      strokeOpacity="0.55"
+                      strokeOpacity="0.6"
                       strokeWidth="1.2"
                     />
                     <circle
                       cx={px}
                       cy={py}
-                      r="13.5"
+                      r="9.5"
                       fill="none"
                       stroke="#ff5422"
-                      strokeOpacity="0.9"
-                      strokeWidth="1.5"
+                      strokeOpacity="0.95"
+                      strokeWidth="1.4"
                     />
                   </>
                 )}
@@ -890,11 +1037,11 @@ export function MousePinMap({
                   <circle
                     cx={px}
                     cy={py}
-                    r="14.5"
+                    r="10.5"
                     fill="#ff5422"
-                    fillOpacity="0.14"
+                    fillOpacity="0.16"
                     stroke="#ff5422"
-                    strokeOpacity="0.65"
+                    strokeOpacity="0.72"
                     strokeWidth="1.2"
                   />
                 )}
@@ -903,7 +1050,7 @@ export function MousePinMap({
           })}
         </svg>
 
-        {/* Interactive Clickable Hotspot Pins positioned over real physical buttons */}
+        {/* Interactive Clickable Precision Target Nodes positioned directly over real physical buttons */}
         {pins.map((pin) => {
           const binding = bindingMap.get(pin.ctrl.cid);
           const summary = summarizePinBinding(binding, pages, targets);
@@ -930,7 +1077,7 @@ export function MousePinMap({
               title={`${pin.ctrl.name} (${formatCid(pin.ctrl.cid)}) · ${summary.full}`}
               onClick={() => onSelectCid(pin.ctrl)}
             >
-              <span className="mpPinBadge">{pin.badge}</span>
+              <span className="mpPinCore" aria-hidden />
             </button>
           );
         })}

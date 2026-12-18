@@ -1487,23 +1487,20 @@ html[data-theme="dark"] .mpDiagram {
 }
 
 html[data-theme="dark"] .mpPin {
-  background: #1d1f26;
-  border-color: #6f7484;
-  color: #eceef2;
+  background: #1a1c22;
+  border-color: #a6adbe;
 }
 
 html[data-theme="dark"] .mpPin:hover:not(:disabled) {
   background: #2a2d37;
   border-color: #ffffff;
-  color: #ffffff;
 }
 
 html[data-theme="dark"] .mpPin.bound {
-  background: #1d1a1b;
+  background: #241916;
   border-color: var(--accent);
-  color: #ff9c75;
   box-shadow:
-    0 0 0 2px #ff622b30,
+    0 0 0 2.5px #ff622b38,
     0 2px 8px #00000088;
 }
 
@@ -1511,7 +1508,6 @@ html[data-theme="dark"] .mpPin.selected,
 html[data-theme="dark"] .mpPin.pressed {
   background: var(--accent);
   border-color: #ffffff;
-  color: #ffffff;
 }
 
 html[data-theme="dark"] .mpCallout {
