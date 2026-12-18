@@ -761,27 +761,28 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       )}
     </button>
   );
-  const lightsTab = !mac && (
-    <button
-      key="lights"
-      role="tab"
-      data-ws="lights"
-      aria-selected={view === "lights"}
-      aria-pressed={view === "lights"}
-      onClick={() => openWorkspace("lights")}
-    >
-      <Lightbulb size={15} />
-      <span className="wsCompact">Lights</span>
-      <span>
-        {accessories.data.light
-          ? accessories.data.light.on
-            ? `Light · ${accessories.data.light.brightness}%`
-            : "Light · Off"
-          : "Lights"}
-      </span>
-      {accessories.data.light?.on && <i className="wsDot" />}
-    </button>
-  );
+  const lightsTab = !mac &&
+    (smoke || Boolean(accessories.data.light) || view === "lights") && (
+      <button
+        key="lights"
+        role="tab"
+        data-ws="lights"
+        aria-selected={view === "lights"}
+        aria-pressed={view === "lights"}
+        onClick={() => openWorkspace("lights")}
+      >
+        <Lightbulb size={15} />
+        <span className="wsCompact">Lights</span>
+        <span>
+          {accessories.data.light
+            ? accessories.data.light.on
+              ? `Light · ${accessories.data.light.brightness}%`
+              : "Light · Off"
+            : "Lights"}
+        </span>
+        {accessories.data.light?.on && <i className="wsDot" />}
+      </button>
+    );
   return (
     <>
       <header className="row">

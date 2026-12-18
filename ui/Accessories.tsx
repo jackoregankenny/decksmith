@@ -152,6 +152,16 @@ export function useAccessories(snapshot?: Snapshot) {
     report((old) => ({ ...old, [device]: { pending: true } }));
     send("accessory", { device, operation, value });
   }
+  function clearError(device?: Device) {
+    report((old) =>
+      device
+        ? { ...old, [device]: { ...old[device], error: undefined } }
+        : {
+            light: { ...old.light, error: undefined },
+            mouse: { ...old.mouse, error: undefined },
+          },
+    );
+  }
   const data: Snapshot = {
     cpu: null,
     ram: null,
@@ -162,7 +172,7 @@ export function useAccessories(snapshot?: Snapshot) {
     ...snapshot,
     ...values,
   };
-  return { data, desk, activeMouseId, feedback, request };
+  return { data, desk, activeMouseId, feedback, request, clearError };
 }
 
 function OnboardEditor({

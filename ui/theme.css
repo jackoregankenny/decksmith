@@ -1471,9 +1471,9 @@ html[data-theme="dark"] .dhRollbackBtn:hover:not(:disabled) {
   color: #ffffff;
 }
 
-/* Interactive Spatial Mouse Pin Map Blueprint (Dark Obsidian Studio) */
+/* Interactive Tactile Mouse Button Mapper (Dark Obsidian Studio) */
 html[data-theme="dark"] .mpStage {
-  background: radial-gradient(ellipse at 50% 34%, #1a1c22 0%, #131419 100%);
+  background: radial-gradient(ellipse at 32% 30%, #1a1c22 0%, #131419 100%);
   border-color: #2b2e38;
   box-shadow: inset 0 1px 0 #ffffff08;
 }
@@ -1486,49 +1486,30 @@ html[data-theme="dark"] .mpDiagram {
     0 12px 26px -14px #000000bb;
 }
 
-html[data-theme="dark"] .mpPin {
-  background: #1a1c22;
-  border-color: #a6adbe;
+html[data-theme="dark"] .mpGroupLabel {
+  color: #7d8291;
 }
 
-html[data-theme="dark"] .mpPin:hover:not(:disabled) {
-  background: #2a2d37;
-  border-color: #ffffff;
-}
-
-html[data-theme="dark"] .mpPin.bound {
-  background: #241916;
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 2.5px #ff622b38,
-    0 2px 8px #00000088;
-}
-
-html[data-theme="dark"] .mpPin.selected,
-html[data-theme="dark"] .mpPin.pressed {
-  background: var(--accent);
-  border-color: #ffffff;
-}
-
-html[data-theme="dark"] .mpCallout {
+html[data-theme="dark"] .mpRow {
   background: #1e2027;
   border-color: #2e313c;
   color: #eceef2;
   box-shadow: 0 1px 2px #00000044;
 }
 
-html[data-theme="dark"] .mpCallout:hover:not(:disabled) {
+html[data-theme="dark"] .mpRow:hover:not(:disabled),
+html[data-theme="dark"] .mpRow.hovered {
   background: #252831;
   border-color: #424656;
   color: #ffffff;
 }
 
-html[data-theme="dark"] .mpCallout.bound {
+html[data-theme="dark"] .mpRow.bound {
   background: #241d1c;
   border-color: #ff622b4d;
 }
 
-html[data-theme="dark"] .mpCallout.selected {
+html[data-theme="dark"] .mpRow.selected {
   background: #2b1e1a;
   border-color: var(--accent);
   box-shadow:
@@ -1536,7 +1517,7 @@ html[data-theme="dark"] .mpCallout.selected {
     0 4px 14px -6px #ff622b66;
 }
 
-html[data-theme="dark"] .mpCallout.pressed {
+html[data-theme="dark"] .mpRow.pressed {
   background: #ff622b26;
   border-color: var(--accent);
 }
@@ -1547,28 +1528,32 @@ html[data-theme="dark"] .mpPinBadge {
   color: #c2c6d2;
 }
 
-html[data-theme="dark"] .mpCallout.bound .mpPinBadge {
+html[data-theme="dark"] .mpRow.bound .mpPinBadge {
   background: #ff622b26;
   border-color: #ff622b58;
   color: #ff9c75;
 }
 
-html[data-theme="dark"] .mpCallout.selected .mpPinBadge,
-html[data-theme="dark"] .mpCallout.pressed .mpPinBadge {
+html[data-theme="dark"] .mpRow.selected .mpPinBadge,
+html[data-theme="dark"] .mpRow.pressed .mpPinBadge {
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
 }
 
-html[data-theme="dark"] .mpCalloutMeta strong {
+html[data-theme="dark"] .mpRowName {
   color: #f0f2f6;
 }
 
-html[data-theme="dark"] .mpCalloutMeta small {
+html[data-theme="dark"] .mpRowAction {
   color: var(--muted);
 }
 
-html[data-theme="dark"] .mpCallout.bound .mpCalloutMeta small,
-html[data-theme="dark"] .mpCallout.selected .mpCalloutMeta small {
+html[data-theme="dark"] .mpRow.bound .mpRowAction,
+html[data-theme="dark"] .mpRow.selected .mpRowAction {
   color: #ff9c75;
+}
+
+html[data-theme="dark"] .dhAlertClose:hover:not(:disabled) {
+  background: #ffffff14;
 }

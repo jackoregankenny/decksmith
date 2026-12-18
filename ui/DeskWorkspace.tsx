@@ -6,13 +6,13 @@ import {
   type FormEvent,
 } from "react";
 import {
+  Activity,
   ArrowRight,
   Battery,
   BatteryCharging,
   BatteryWarning,
   Check,
   ChevronRight,
-  Crosshair,
   Footprints,
   Grid2X2,
   Layers,
@@ -59,9 +59,11 @@ import {
 import {
   defaultMouseControls,
   MousePinMap,
+  resolveHardwareAction,
   type MousePinControl,
 } from "./MousePinMap";
 import { MouseSilhouette, shortMouseName } from "./MouseWorkspace";
+import { WidgetPicker } from "./Widgets";
 import "./desk-workspace.css";
 
 const RGB_EFFECT_OPTIONS = [
@@ -217,6 +219,7 @@ export function DeskWorkspace({
     activeMouseId,
     feedback,
     request,
+    clearError,
   } = accessories;
 
   const [advanced, setAdvanced] = useState(false);
@@ -294,6 +297,12 @@ export function DeskWorkspace({
 
   // Live Variable DPI inline state (no hardcoded presets!)
   const details = mouse?.details ?? null;
+  const isOnboardLocked = details?.mode === "Onboard memory";
+  const activeOnboardProfile =
+    details?.profiles?.find((p) => p.active) ??
+    details?.profiles?.find((p) => p.index === details.activeProfile) ??
+    details?.profiles?.[0] ??
+    null;
   const dpiMin = details?.dpiMin ?? 100;
   const dpiMax = details?.dpiMax ?? 25600;
   const dpiStep = Math.max(1, details?.dpiStep ?? 50);
@@ -391,26 +400,31 @@ export function DeskWorkspace({
     const without = mouseBindings.filter((b) => b.cid !== ctrl.cid);
     if (pinMode === "native") {
       onSaveMouseBindings(without);
-    } else if (pinMode === "holdDpi") {
-      onSaveMouseBindings([
-        ...without,
-        {
-          cid: ctrl.cid,
-          name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
-          mode: "holdDpi",
-          holdDpi: parsedPinHoldDpi,
-        },
-      ]);
     } else {
-      onSaveMouseBindings([
-        ...without,
-        {
-          cid: ctrl.cid,
-          name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
-          mode: "steps",
-          steps: pinSteps,
-        },
-      ]);
+      if (isOnboardLocked) {
+        request("mouse", "onboardMode", "false");
+      }
+      if (pinMode === "holdDpi") {
+        onSaveMouseBindings([
+          ...without,
+          {
+            cid: ctrl.cid,
+            name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
+            mode: "holdDpi",
+            holdDpi: parsedPinHoldDpi,
+          },
+        ]);
+      } else {
+        onSaveMouseBindings([
+          ...without,
+          {
+            cid: ctrl.cid,
+            name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
+            mode: "steps",
+            steps: pinSteps,
+          },
+        ]);
+      }
     }
     setPinSavedFlash(true);
     window.setTimeout(() => setPinSavedFlash(false), 1600);
@@ -509,21 +523,11 @@ export function DeskWorkspace({
   const hasPhysicalDeck = Boolean(deckConnected || detectedDecks.length > 0);
   const primaryDeckName = detectedDecks[0]?.name || deckModel.shortName;
 
-  const knownNames = new Set(
-    [mouse?.name, ...detectedMice.map((m) => m.name), ...detectedKeyboards]
-      .filter(Boolean)
-      .map((n) => n!.toLowerCase()),
-  );
-  const uniqueBtCount = btDevices.filter(
-    (b) => !knownNames.has(b.name.toLowerCase()),
-  ).length;
-
   const connectedCount =
     (mouse ? Math.max(1, detectedMice.length) : detectedMice.length) +
     (hasPhysicalDeck ? Math.max(1, detectedDecks.length) : 0) +
     (light ? 1 : 0) +
-    detectedKeyboards.length +
-    uniqueBtCount;
+    inputs.length;
 
   const mouseBattery = mouse?.battery ?? null;
   const mouseCharging = Boolean(mouse?.charging);
@@ -659,18 +663,6 @@ export function DeskWorkspace({
 
           <div className="spacer" />
 
-          {!light && (
-            <button
-              type="button"
-              className="dhAdvToggle"
-              title="Connect a local Wi-Fi desk light"
-              onClick={() => onOpenWorkspace("lights")}
-            >
-              <Plus size={12} />
-              Light
-            </button>
-          )}
-
           <button
             type="button"
             className={"dhAdvToggle" + (advanced ? " active" : "")}
@@ -685,8 +677,16 @@ export function DeskWorkspace({
 
         <div className="wsScroll dhScroll">
           {(feedback.mouse.error || feedback.light.error) && (
-            <div role="alert" className="wsAlert">
-              {feedback.mouse.error || feedback.light.error}
+            <div role="alert" className="wsAlert dhAlertDismiss">
+              <span>{feedback.mouse.error || feedback.light.error}</span>
+              <button
+                type="button"
+                className="dhAlertClose"
+                aria-label="Dismiss alert"
+                onClick={() => clearError()}
+              >
+                <X size={13} />
+              </button>
             </div>
           )}
 
@@ -1354,7 +1354,7 @@ export function DeskWorkspace({
                       </div>
                     </div>
 
-                    {/* Interactive Spatial Mouse Pin Map Blueprint */}
+                    {/* Interactive Tactile Mouse Button Mapper */}
                     <div className="dhPinMapWrap">
                       <MousePinMap
                         model={mouse.name ?? detectedMice[0]?.name}
@@ -1364,6 +1364,7 @@ export function DeskWorkspace({
                         activeDpi={mouse.dpi ?? null}
                         controls={pinControls}
                         bindings={mouseBindings}
+                        onboardProfile={activeOnboardProfile}
                         selectedCid={selectedPinCid}
                         pressedCid={activeMouseCid}
                         pages={pages}
@@ -1427,7 +1428,7 @@ export function DeskWorkspace({
 
                       {((details?.canSetPollingRate &&
                         details.supportedReportRates.length > 1) ||
-                        details?.rgb?.supported) && (
+                        (details?.rgb?.supported && !isOnboardLocked)) && (
                         <div className="dhSubControlRow">
                           {details?.canSetPollingRate &&
                             details.supportedReportRates.length > 1 && (
@@ -1468,7 +1469,7 @@ export function DeskWorkspace({
                               </div>
                             )}
 
-                          {details?.rgb?.supported && (
+                          {details?.rgb?.supported && !isOnboardLocked && (
                             <div className="dhSubControlGroup">
                               <span className="msMicroLabel">
                                 <Sparkles size={11} />
@@ -1563,14 +1564,17 @@ export function DeskWorkspace({
           <>
             <div className="inspectHeader row">
               <div className="mini dhPinInspectorBadge" aria-hidden>
-                <Crosshair size={18} color="#ffffff" />
+                <Mouse size={18} color="#ffffff" />
               </div>
               <div className="title">
                 <small>
-                  MOUSE · PIN{" "}
-                  <span className="dhCidInline">
-                    {formatCid(selection.control.cid)}
-                  </span>
+                  {mouseTitle.toUpperCase()} · BUTTON
+                  {advanced && (
+                    <span className="dhCidInline">
+                      {" "}
+                      {formatCid(selection.control.cid)}
+                    </span>
+                  )}
                 </small>
                 <h2>{selection.control.name}</h2>
               </div>
@@ -1579,7 +1583,7 @@ export function DeskWorkspace({
             <div className="wsAsideScroll">
               <section className="msAsideBlock">
                 <div className="msAsideHead">
-                  <span className="msMicroLabel">BINDING MODE</span>
+                  <span className="msMicroLabel">BUTTON ACTION</span>
                   {activeMouseCid === selection.control.cid && (
                     <span className="msLivePressPill" role="status">
                       <i className="msLiveDot" />
@@ -1591,7 +1595,7 @@ export function DeskWorkspace({
                 <div
                   className="dhInspectorMode"
                   role="group"
-                  aria-label="Mouse pin binding mode"
+                  aria-label="Mouse button action mode"
                 >
                   <button
                     type="button"
@@ -1602,7 +1606,7 @@ export function DeskWorkspace({
                     }
                     onClick={() => setPinMode("native")}
                   >
-                    Native
+                    Default
                   </button>
                   <button
                     type="button"
@@ -1613,7 +1617,7 @@ export function DeskWorkspace({
                     }
                     onClick={() => setPinMode("holdDpi")}
                   >
-                    Hold-to-DPI
+                    Hold to Slow
                   </button>
                   <button
                     type="button"
@@ -1624,14 +1628,29 @@ export function DeskWorkspace({
                     }
                     onClick={() => setPinMode("steps")}
                   >
-                    Decksmith Actions
+                    Custom Action
                   </button>
                 </div>
 
                 {pinMode === "native" && (
                   <p className="msCaption">
-                    Uses the mouse’s default hardware function without host
-                    interception.
+                    Hardware default:{" "}
+                    <strong>
+                      {resolveHardwareAction(
+                        selection.control,
+                        activeOnboardProfile,
+                        mouse?.name ?? detectedMice[0]?.name,
+                        details?.vendor ?? detectedMice[0]?.vendor,
+                      )}
+                    </strong>
+                    . Runs directly on the mouse.
+                  </p>
+                )}
+
+                {pinMode !== "native" && isOnboardLocked && (
+                  <p className="msCaption">
+                    Saving switches your mouse to Host Mode so this button
+                    triggers live.
                   </p>
                 )}
 
@@ -1712,9 +1731,11 @@ export function DeskWorkspace({
                     <Check size={14} />
                     {pinMode === "native"
                       ? selectedPinExisting
-                        ? "Restore native"
-                        : "Native active"
-                      : "Save binding"}
+                        ? "Restore default"
+                        : "Hardware default active"
+                      : isOnboardLocked
+                        ? "Enable Host Mode & Save"
+                        : "Save binding"}
                   </button>
                   {pinSavedFlash && (
                     <span className="dhSavedTag" role="status">
@@ -1743,6 +1764,7 @@ export function DeskWorkspace({
                   onRollbackOverlay={onRollbackOverlay}
                   onOpenControllers={onOpenControllers}
                   onOpenDevices={onOpenDevices}
+                  onOpenLights={!light ? () => onOpenWorkspace("lights") : undefined}
                 />
               )}
             </div>
@@ -1758,7 +1780,11 @@ export function DeskWorkspace({
                 }}
                 aria-hidden
               >
-                <Glyph name={selectedKeyFace.icon} size={18} />
+                {selectedKeyFace.icon === "none" && selectedKeyFace.widget ? (
+                  <Activity size={18} />
+                ) : (
+                  <Glyph name={selectedKeyFace.icon} size={18} />
+                )}
               </div>
               <div className="title">
                 <small>CONTROL PAD · KEY {safeSelectedKeyIndex + 1}</small>
@@ -1793,14 +1819,23 @@ export function DeskWorkspace({
               </section>
 
               <section className="msAsideBlock">
+                <WidgetPicker
+                  face={selectedKeyFace}
+                  update={(patch) => onUpdateKey(safeSelectedKeyIndex, patch)}
+                />
+              </section>
+
+              <section className="msAsideBlock">
                 <div className="msAsideHead">
                   <h3>
                     <Grid2X2 size={14} />
-                    Actions
+                    Press Actions
                   </h3>
                   <span className="msMicroRight">
                     {selectedKeyFace.steps.length === 0
-                      ? "Empty"
+                      ? selectedKeyFace.widget
+                        ? "Display only"
+                        : "Empty"
                       : `${selectedKeyFace.steps.length} ${selectedKeyFace.steps.length === 1 ? "step" : "steps"}`}
                   </span>
                 </div>
@@ -1833,6 +1868,7 @@ export function DeskWorkspace({
                   onRollbackOverlay={onRollbackOverlay}
                   onOpenControllers={onOpenControllers}
                   onOpenDevices={onOpenDevices}
+                  onOpenLights={!light ? () => onOpenWorkspace("lights") : undefined}
                 />
               )}
             </div>
@@ -1853,6 +1889,7 @@ function AdvancedInspectorSection({
   onRollbackOverlay,
   onOpenControllers,
   onOpenDevices,
+  onOpenLights,
 }: {
   activePage: Page;
   catalogTotal: number;
@@ -1863,6 +1900,7 @@ function AdvancedInspectorSection({
   onRollbackOverlay?: () => void;
   onOpenControllers: () => void;
   onOpenDevices: () => void;
+  onOpenLights?: () => void;
 }) {
   return (
     <>
@@ -1959,6 +1997,21 @@ function AdvancedInspectorSection({
             </span>
             <ChevronRight size={14} />
           </button>
+
+          {onOpenLights && (
+            <button
+              type="button"
+              className="dhQuickItem"
+              onClick={onOpenLights}
+            >
+              <Lightbulb size={15} />
+              <span className="dhQuickCopy">
+                <strong>Connect Wi-Fi Light</strong>
+                <small>Elgato Key Light &amp; Key Light Air</small>
+              </span>
+              <ChevronRight size={14} />
+            </button>
+          )}
         </div>
       </section>
     </>

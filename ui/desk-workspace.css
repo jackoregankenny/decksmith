@@ -391,17 +391,17 @@
 
 .dhLightBarSliders {
   display: grid;
-  grid-template-columns: repeat(2, minmax(170px, 1fr));
-  gap: 10px 18px;
-  flex: 1 1 340px;
+  grid-template-columns: repeat(2, minmax(128px, 1fr));
+  gap: 8px 14px;
+  flex: 1 1 256px;
   min-width: 0;
 }
 
 .dhLightSliderField {
   display: grid;
-  grid-template-columns: auto minmax(80px, 1fr) auto;
+  grid-template-columns: auto minmax(60px, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 

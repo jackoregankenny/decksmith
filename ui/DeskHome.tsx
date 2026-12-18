@@ -11,20 +11,25 @@ import {
 import type { DeskPresence, RuntimeInfo } from "./bridge";
 import type { DeckHardwareModel, DeckModelId } from "./DeckHardware";
 
+const GENERIC_HID_NOISE =
+  /^(?:usb\s+receiver|keyboard\s*\/\s*pedal|keyboard\s*\+\s*media|media\s+controls|hid\s+keyboard|unknown|generic\s+hid)$/i;
+
 // The same keyboard can report its name over HID and its battery over Bluetooth.
 export function deskInputs(
   keyboards: string[],
   bluetooth: DeskPresence["bluetooth"],
 ) {
   const remaining = [...bluetooth];
-  const rows = keyboards.map((name) => {
+  const rows: { name: string; keyboard: boolean; battery?: number }[] = [];
+  for (const name of keyboards) {
     const match = remaining.findIndex(
       (b) => b.name.toLowerCase() === name.toLowerCase(),
     );
     const battery =
       match < 0 ? undefined : remaining.splice(match, 1)[0].battery;
-    return { name, keyboard: true, battery };
-  });
+    if (battery == null && GENERIC_HID_NOISE.test(name.trim())) continue;
+    rows.push({ name, keyboard: true, battery });
+  }
   for (const { name, battery } of remaining) {
     rows.push({ name, keyboard: false, battery });
   }

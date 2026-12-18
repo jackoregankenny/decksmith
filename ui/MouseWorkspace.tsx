@@ -226,6 +226,7 @@ function UnifiedMouseBindingsCard({
   connected,
   charging,
   controls,
+  onboardProfile,
   mouseBindings,
   onSaveMouseBindings,
   activeMouseCid,
@@ -241,6 +242,7 @@ function UnifiedMouseBindingsCard({
   connected: boolean;
   charging?: boolean;
   controls: MouseControlInfo[];
+  onboardProfile?: MouseProfileInfo | null;
   mouseBindings: MouseBinding[];
   onSaveMouseBindings: (next: MouseBinding[]) => void;
   activeMouseCid?: number | null;
@@ -400,6 +402,7 @@ function UnifiedMouseBindingsCard({
           activeDpi={currentDpi}
           controls={divertableControls}
           bindings={mouseBindings}
+          onboardProfile={onboardProfile}
           selectedCid={editingCid}
           pressedCid={activeMouseCid ?? null}
           onSelectCid={openEditor}
@@ -2304,6 +2307,14 @@ export function MouseWorkspace({
                 connected
                 charging={!!mouse.charging}
                 controls={details?.controls ?? []}
+                onboardProfile={
+                  details?.profiles?.find((p) => p.active) ??
+                  details?.profiles?.find(
+                    (p) => p.index === details.activeProfile,
+                  ) ??
+                  details?.profiles?.[0] ??
+                  null
+                }
                 mouseBindings={mouseBindings}
                 onSaveMouseBindings={onSaveMouseBindings}
                 activeMouseCid={activeMouseCid}

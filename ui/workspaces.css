@@ -1764,180 +1764,196 @@ html[data-theme="dark"] .runtimeRollbackBtn:hover:not(:disabled) {
   }
 }
 
-/* Interactive Spatial Mouse Pin Map Blueprint (.mp* classes) */
+/* Interactive Tactile Mouse Button Mapper (.mp* classes) */
 .mpStage {
   container: pinmap / inline-size;
   display: grid;
-  grid-template-columns: minmax(108px, 1fr) minmax(144px, 184px) minmax(108px, 1fr);
+  grid-template-columns: minmax(146px, 166px) minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
-  padding: 10px 9px;
+  gap: 11px;
+  padding: 10px;
   border-radius: 13px;
-  background: radial-gradient(ellipse at 50% 34%, #f4f3ef 0%, #eae9e4 100%);
+  background: radial-gradient(ellipse at 32% 30%, #f4f3ef 0%, #eae9e4 100%);
   border: 1px solid #dfded9;
   box-shadow: inset 0 1px 0 #ffffffbb;
   min-width: 0;
 }
 
+.mpPreview {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
 .mpDiagram {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
-  max-width: 184px;
-  margin-inline: auto;
+  padding: 8px 6px 9px;
   border-radius: 11px;
   background: radial-gradient(ellipse at 50% 30%, #2a2c33, #17181d 84%);
   border: 1px solid #2e3038;
   box-shadow:
     inset 0 1px 0 #ffffff18,
     0 12px 24px -14px #00000078;
-  overflow: visible;
   user-select: none;
 }
 
 .mpSvg {
   display: block;
   width: 100%;
+  max-width: 152px;
   height: auto;
 }
 
-.mpPin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: 12px;
-  height: 12px;
-  min-height: 12px;
-  padding: 0;
-  border-radius: 999px;
-  background: #1a1c22;
-  border: 1.5px solid #cfd4e0;
-  display: grid;
-  place-items: center;
-  box-shadow:
-    0 0 0 2px #0f1014aa,
-    0 2px 5px #00000080;
-  z-index: 2;
+.mpZone {
   transition:
-    transform 0.12s ease,
-    border-color 0.14s ease,
-    background-color 0.14s ease,
-    box-shadow 0.14s ease;
+    fill 0.14s ease,
+    stroke 0.14s ease,
+    opacity 0.14s ease,
+    filter 0.14s ease;
 }
 
-.mpPin::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
+.mpZone.passive {
+  fill: #22252d;
+  stroke: #ffffff22;
+  stroke-width: 0.9;
+}
+
+.mpZone.interactive {
+  fill: #292d37;
+  stroke: #ffffff38;
+  stroke-width: 1.05;
+  cursor: pointer;
+}
+
+.mpZone.interactive:hover,
+.mpZone.hovered {
+  fill: #ff542258;
+  stroke: #ff7a4d;
+  stroke-width: 1.5;
+}
+
+.mpZone.bound {
+  fill: #ff542238;
+  stroke: #ff5422cc;
+  stroke-width: 1.25;
+}
+
+.mpZone.selected {
+  fill: #ff5422b8;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 6px #ff5422aa);
+}
+
+.mpZone.pressed {
+  fill: #ff5422;
+  stroke: #fff3ed;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 9px #ff5422dd);
+}
+
+.mpPreviewCaption {
+  margin-top: 4px;
+  min-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 2px 8px;
   border-radius: 999px;
+  background: #ffffff0a;
+  color: #9da2b0;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.mpPinCore {
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: #e6e9f0;
-  transition: background-color 0.14s ease, transform 0.12s ease;
+.mpPreviewCaption.active {
+  background: #ff542224;
+  color: #ffd5c5;
 }
 
-.mpPin:hover:not(:disabled) {
-  transform: translate(-50%, -50%) scale(1.26);
-  background: #2b2e38;
-  border-color: #ffffff;
-  z-index: 4;
-}
-
-.mpPin:hover:not(:disabled) .mpPinCore {
-  background: #ffffff;
-}
-
-.mpPin:not(:disabled):active {
-  scale: 1;
-  transform: translate(-50%, -50%) scale(0.95);
-}
-
-.mpPin.bound {
-  background: #241916;
-  border-color: #ff5422;
-  box-shadow:
-    0 0 0 2.5px #ff542230,
-    0 2px 6px #00000077;
-}
-
-.mpPin.bound .mpPinCore {
-  background: #ff6e40;
-}
-
-.mpPin.selected {
+.mpPreviewCaption.live {
   background: #ff5422;
-  border-color: #ffffff;
-  transform: translate(-50%, -50%) scale(1.22);
-  box-shadow:
-    0 0 0 3px #ff542248,
-    0 3px 10px #ff542277;
-  z-index: 5;
+  color: #ffffff;
 }
 
-.mpPin.selected .mpPinCore {
-  background: #ffffff;
+.mpPreviewBadge {
+  font:
+    700 9px Consolas,
+    monospace;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
 }
 
-.mpPin.selected:hover:not(:disabled) {
-  background: #ff693b;
-  border-color: #ffffff;
-}
-
-.mpPin.pressed {
-  background: #ff5422;
-  border-color: #fff3ed;
-  transform: translate(-50%, -50%) scale(1.36);
-  box-shadow:
-    0 0 0 4px #ff542260,
-    0 0 16px #ff5422aa;
-  z-index: 6;
-}
-
-.mpPin.pressed .mpPinCore {
-  background: #ffffff;
-}
-
-.mpCalloutCol {
+.mpList {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
-.mpCallout {
+.mpGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mpGroupLabel {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #7b7d85;
+  padding-left: 2px;
+  line-height: 1.1;
+}
+
+.mpGroupRows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mpRow {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
+  gap: 7px;
   width: 100%;
-  min-height: 32px;
-  padding: 4px 6px;
-  border-radius: 8px;
+  min-height: 25px;
+  padding: 2.5px 7px 2.5px 5px;
+  border-radius: 7px;
   background: var(--card);
   border: 1px solid #e1e0db;
   color: #1f2024;
   text-align: left;
-  box-shadow: 0 1px 2px #00000009;
+  box-shadow: 0 1px 2px #00000008;
   transition:
     border-color 0.14s ease,
     background-color 0.14s ease,
     box-shadow 0.14s ease;
 }
 
-.mpCallout:hover:not(:disabled) {
+.mpRow:hover:not(:disabled),
+.mpRow.hovered {
   background: #ffffff;
-  border-color: #cac9c3;
+  border-color: #c5c4be;
   color: #141518;
 }
 
-.mpCallout.bound {
+.mpRow.bound {
   border-color: #ff542244;
   background: #fff9f6;
 }
 
-.mpCallout.selected {
+.mpRow.selected {
   border-color: #ff5422;
   background: #fff4ef;
   box-shadow:
@@ -1945,7 +1961,7 @@ html[data-theme="dark"] .runtimeRollbackBtn:hover:not(:disabled) {
     0 4px 12px -6px #ff542255;
 }
 
-.mpCallout.pressed {
+.mpRow.pressed {
   border-color: #ff5422;
   background: #ff54221a;
   box-shadow:
@@ -1955,98 +1971,94 @@ html[data-theme="dark"] .runtimeRollbackBtn:hover:not(:disabled) {
 
 .mpPinBadge {
   min-width: 22px;
-  height: 20px;
+  height: 18px;
   padding: 0 4px;
-  border-radius: 5px;
+  border-radius: 4.5px;
   display: inline-grid;
   place-items: center;
   background: #eeede9;
   border: 1px solid #deddd8;
   color: #494b50;
   font:
-    650 9.5px Consolas,
+    650 9px Consolas,
     monospace;
   letter-spacing: 0.01em;
   flex: none;
 }
 
-.mpCallout.bound .mpPinBadge {
+.mpRow.bound .mpPinBadge {
   background: #ff54221c;
   border-color: #ff542244;
   color: #b8370e;
 }
 
-.mpCallout.selected .mpPinBadge,
-.mpCallout.pressed .mpPinBadge {
+.mpRow.selected .mpPinBadge,
+.mpRow.pressed .mpPinBadge {
   background: #ff5422;
   border-color: #ff5422;
   color: #ffffff;
 }
 
-.mpCalloutMeta {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
-}
-
-.mpCalloutMeta strong {
-  font-size: 11px;
+.mpRowName {
+  font-size: 11.5px;
   font-weight: 600;
   color: #1f2024;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  flex: none;
 }
 
-.mpCalloutMeta small {
+.mpRowAction {
+  margin-left: auto;
   font:
-    520 10px Consolas,
+    520 10.5px Consolas,
     monospace;
   color: var(--muted);
-  line-height: 1.2;
+  text-align: right;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
-.mpCallout.bound .mpCalloutMeta small,
-.mpCallout.selected .mpCalloutMeta small {
+.mpRow.bound .mpRowAction,
+.mpRow.selected .mpRowAction {
   color: #b8370e;
+  font-weight: 600;
 }
 
-@container pinmap (max-width: 440px) {
-  .mpStage {
-    grid-template-columns: minmax(94px, 1fr) minmax(128px, 154px) minmax(94px, 1fr);
-    gap: 6px;
-    padding: 9px 7px;
-  }
-  .mpCallout {
-    padding: 4px 5px;
-    gap: 5px;
-    min-height: 30px;
-  }
-  .mpPinBadge {
-    min-width: 19px;
-    height: 18px;
-    font-size: 8.5px;
-  }
-  .mpCalloutMeta strong {
-    font-size: 10.5px;
-  }
-  .mpCalloutMeta small {
-    font-size: 9.5px;
-  }
+.dhAlertDismiss {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-@container pinmap (max-width: 340px) {
+.dhAlertClose {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  opacity: 0.72;
+}
+
+.dhAlertClose:hover:not(:disabled) {
+  opacity: 1;
+  background: #00000010;
+}
+
+@container pinmap (max-width: 390px) {
   .mpStage {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
   .mpDiagram {
-    grid-column: 1 / -1;
-    order: -1;
-    max-width: 170px;
+    max-width: 164px;
+    margin-inline: auto;
   }
 }
