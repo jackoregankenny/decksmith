@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { InputLedger, deskInputs } from "./DeskHome";
 import { StepListEditor } from "./ActionEditor";
+import { MousePinMap } from "./MousePinMap";
 import {
   describeStep,
   validStep,
@@ -246,6 +247,10 @@ function summarizeMouseBinding(
 }
 
 function UnifiedMouseBindingsCard({
+  model,
+  vendor,
+  connected,
+  charging,
   controls,
   mouseBindings,
   onSaveMouseBindings,
@@ -257,6 +262,10 @@ function UnifiedMouseBindingsCard({
   dpiMax,
   dpiStep,
 }: {
+  model?: string | null;
+  vendor?: string | null;
+  connected: boolean;
+  charging?: boolean;
   controls: MouseControlInfo[];
   mouseBindings: MouseBinding[];
   onSaveMouseBindings: (next: MouseBinding[]) => void;
@@ -381,6 +390,10 @@ function UnifiedMouseBindingsCard({
       ? visibleControls.find((c) => c.cid === activeMouseCid)
       : null;
 
+  const divertableControls = visibleControls.filter(
+    (c) => c.divertable && !c.isPrimaryClick,
+  );
+
   return (
     <section
       className="msSurface msUnifiedCard"
@@ -403,6 +416,23 @@ function UnifiedMouseBindingsCard({
           </span>
         </div>
       </div>
+
+      {divertableControls.length > 0 && (
+        <MousePinMap
+          model={model}
+          vendor={vendor}
+          connected={connected}
+          charging={charging}
+          activeDpi={currentDpi}
+          controls={divertableControls}
+          bindings={mouseBindings}
+          selectedCid={editingCid}
+          pressedCid={activeMouseCid ?? null}
+          onSelectCid={openEditor}
+          pages={pages}
+          targets={targets}
+        />
+      )}
 
       <div className="msUnifiedList">
         {visibleControls.map((ctrl) => {
@@ -2260,6 +2290,10 @@ export function MouseWorkspace({
               {/* Unified Host Button Bindings — shares Decksmith's Control Pad action engine */}
               <UnifiedMouseBindingsCard
                 key={activeMouseId ?? mouse.name ?? "mouse"}
+                model={mouse.name}
+                vendor={details?.vendor}
+                connected
+                charging={!!mouse.charging}
                 controls={details?.controls ?? []}
                 mouseBindings={mouseBindings}
                 onSaveMouseBindings={onSaveMouseBindings}

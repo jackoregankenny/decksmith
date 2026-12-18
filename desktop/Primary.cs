@@ -382,7 +382,7 @@ internal static class TrayFormatter
             ? $"P{profile.Index} · {hz}Hz"
             : $"P{profile.Index}";
 
-    static string ShortMouseName(string? name)
+    internal static string ShortMouseName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Mouse";
         string trimmed = name.Trim();
@@ -445,6 +445,8 @@ sealed partial class Editor
     string? activeDeskProfileId;
     string? lastMouseProfilesKey;
     NotifyIcon? tray;
+    TrayPopoverForm? trayPopover;
+    DateTime lastPopoverDeactivateUtc;
     ToolStripMenuItem? trayDeskProfilesMenu;
     ToolStripMenuItem? trayDeckLiveItem;
     ToolStripMenuItem? trayPagesMenu;
@@ -555,8 +557,8 @@ sealed partial class Editor
             ContextMenuStrip = menu,
             Visible = true
         };
-        tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) RestoreEditor(); };
-        tray.DoubleClick += (_, _) => RestoreEditor();
+        tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowOrToggleTrayPopover(); };
+        tray.DoubleClick += (_, _) => { trayPopover?.Hide(); RestoreEditor(); };
         UpdateTrayConfig(store.Read());
         UpdateTrayAccessories();
     }
@@ -622,6 +624,72 @@ sealed partial class Editor
 
         foreach (var (id, item) in trayPageItems)
             item.Checked = string.Equals(activePageId, id, StringComparison.Ordinal);
+
+        RefreshTrayPopover();
+    }
+
+    TrayPopoverState BuildPopoverState() => new(
+        devices.DeckConnected,
+        live.Armed,
+        trayConfig.Pages,
+        activePageId,
+        trayConfig.DeskProfiles,
+        activeDeskProfileId,
+        reading,
+        mouse.Connected,
+        mouseAutoReconnect.Sleeping,
+        lights.State);
+
+    void RefreshTrayPopover()
+    {
+        if (trayPopover is { IsDisposed: false, Visible: true })
+            trayPopover.UpdateState(BuildPopoverState());
+    }
+
+    void ShowOrToggleTrayPopover()
+    {
+        if (IsDisposed || tray == null) return;
+        if (trayPopover is { IsDisposed: false, Visible: true })
+        {
+            trayPopover.Hide();
+            return;
+        }
+        if ((DateTime.UtcNow - lastPopoverDeactivateUtc).TotalMilliseconds < 200) return;
+
+        trayPopover ??= new TrayPopoverForm(
+            onOpenStudio: () => { trayPopover?.Hide(); RestoreEditor(); },
+            onApplyDeskProfile: profile => _ = ApplyDeskProfileAsync(profile, notifyWebView: true),
+            onSetMouseDpi: dpi => OnTrayDpiSelected(dpi),
+            onSelectMouseProfile: profileIndex =>
+            {
+                if (mouse.Connected)
+                    _ = AccessoryCommand("mouse", "profile", profileIndex.ToString(CultureInfo.InvariantCulture));
+            },
+            onToggleLight: () =>
+            {
+                if (lights.State != null) _ = AccessoryCommand("light", "apply", "toggle");
+            },
+            onSetLightBrightness: pct =>
+            {
+                if (lights.State != null)
+                {
+                    int clamped = Math.Clamp(pct, 5, 100);
+                    _ = AccessoryCommand("light", "apply", $"brightness:{clamped.ToString(CultureInfo.InvariantCulture)}");
+                }
+            },
+            onToggleDeckLive: () => OnTrayDeckLiveClicked(),
+            onSelectPage: pageId => OnTrayPageSelected(pageId),
+            onQuit: () => { trayPopover?.Hide(); allowClose = true; Close(); },
+            onDeactivated: () => lastPopoverDeactivateUtc = DateTime.UtcNow);
+
+        _ = trayPopover.Handle;
+        trayPopover.UpdateState(BuildPopoverState());
+
+        Point cursor = Cursor.Position;
+        Rectangle workArea = Screen.FromPoint(cursor).WorkingArea;
+        trayPopover.Location = TrayPopoverLayout.AnchorAboveTray(cursor, workArea, trayPopover.Size);
+        trayPopover.Show();
+        trayPopover.Activate();
     }
 
     void OnTrayDeckLiveClicked()
@@ -805,6 +873,7 @@ sealed partial class Editor
         }
 
         tray.Text = TrayFormatter.FormatTooltip(devices.DeckConnected, live.Armed, reading, lights.State);
+        RefreshTrayPopover();
     }
 
     void RestoreEditor()
@@ -847,6 +916,12 @@ sealed partial class Editor
         trayMouseProfilesMenu = null;
         trayDpiMenu = null;
         trayLightToggleItem = null;
+        if (trayPopover != null)
+        {
+            trayPopover.Hide();
+            trayPopover.Dispose();
+            trayPopover = null;
+        }
         if (tray == null) return;
         tray.Visible = false;
         tray.ContextMenuStrip?.Dispose();

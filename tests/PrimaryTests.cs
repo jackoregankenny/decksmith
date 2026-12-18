@@ -1,3 +1,4 @@
+using System.Drawing;
 using Decksmith;
 
 public sealed class PrimaryTests
@@ -431,6 +432,63 @@ public sealed class PrimaryTests
             currentlyConnected: true,
             activeCandidateId: "LOGI:c095",
             [wired, wireless]));
+    }
+
+    [Fact]
+    public void TrayPopoverLayoutAnchorsAboveTaskbarAndClampsToWorkArea()
+    {
+        var workArea = new Rectangle(0, 0, 1920, 1032);
+        var popupSize = new Size(328, 420);
+
+        // Normal bottom-right taskbar anchor with room on both sides: centered horizontally on cursor.
+        Assert.Equal(
+            new Point(1500 - 164, 1032 - 420 - 12),
+            TrayPopoverLayout.AnchorAboveTray(new Point(1500, 1055), workArea, popupSize));
+
+        // Right-edge clamping when tray icon sits near the far right corner.
+        Assert.Equal(
+            new Point(1920 - 328 - 12, 1032 - 420 - 12),
+            TrayPopoverLayout.AnchorAboveTray(new Point(1870, 1055), workArea, popupSize));
+
+        // Left-edge clamping when cursor is near the left edge.
+        Assert.Equal(
+            new Point(12, 1032 - 420 - 12),
+            TrayPopoverLayout.AnchorAboveTray(new Point(40, 1055), workArea, popupSize));
+
+        // Top-edge clamping when work area is shorter than the popup height.
+        var shortWorkArea = new Rectangle(0, 0, 1920, 300);
+        Assert.Equal(
+            new Point(1500 - 164, 12),
+            TrayPopoverLayout.AnchorAboveTray(new Point(1500, 320), shortWorkArea, popupSize));
+
+        // Multi-monitor non-zero origin work area.
+        var secondaryWorkArea = new Rectangle(1920, 40, 1920, 1000);
+        Assert.Equal(
+            new Point(1920 + 1920 - 328 - 12, 40 + 1000 - 420 - 12),
+            TrayPopoverLayout.AnchorAboveTray(new Point(3810, 1060), secondaryWorkArea, popupSize));
+    }
+
+    [Fact]
+    public void TrayPopoverLayoutValidatesArbitraryDpiInput()
+    {
+        foreach (var (text, expected) in new[]
+        {
+            ("100", 100),
+            ("450", 450),
+            ("1600", 1600),
+            ("35000", 35000),
+            (" 2400 ", 2400)
+        })
+        {
+            Assert.True(TrayPopoverLayout.IsValidDpiInput(text, out int dpi), $"Expected valid DPI for '{text}'");
+            Assert.Equal(expected, dpi);
+        }
+
+        foreach (string invalid in new[] { "50", "99", "35001", "40000", "", "   ", "abc", "-800", "1600.5", "1,600" })
+        {
+            Assert.False(TrayPopoverLayout.IsValidDpiInput(invalid, out int dpi), $"Expected invalid DPI for '{invalid}'");
+            Assert.Equal(0, dpi);
+        }
     }
 
     static void Unexpected() => Assert.Fail("Unexpected device operation.");

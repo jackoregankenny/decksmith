@@ -158,7 +158,9 @@ const labels = {
 
 function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const [config, setConfig] = useState(initial);
-  const [view, setView] = useState<WorkspaceView>("deck");
+  const [view, setView] = useState<WorkspaceView>(
+    smoke || mac ? "deck" : "desk",
+  );
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     if (smoke) return "light";
     try {
@@ -1241,6 +1243,21 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           runtime={runtime}
           activePage={page}
           pages={pages}
+          targets={targets}
+          mouseBindings={config.mouseBindings ?? []}
+          activeMouseCid={activeMouseCid}
+          onSelectPage={selectPage}
+          onUpdateKey={(keyIndex, patch) =>
+            replace({
+              ...page,
+              keys: page.keys.map((k, i) =>
+                i === keyIndex ? { ...k, ...patch } : k,
+              ),
+            })
+          }
+          onSaveMouseBindings={(next) =>
+            change({ ...config, mouseBindings: next })
+          }
           deskProfiles={deskProfiles}
           activeDeskProfile={config.activeDeskProfile}
           followApps={Boolean(config.followApps)}

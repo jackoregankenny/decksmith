@@ -1277,3 +1277,302 @@ html[data-theme="dark"] .msUnifiedSteps .step {
   background: #1a1c22;
   border-color: #2e313c;
 }
+
+/* Spatial Desk Workbench & Shared Unified Inspector (Dark Obsidian Studio) */
+html[data-theme="dark"] .dhHeaderProfiles {
+  background: #202229;
+  border-color: #30333e;
+}
+
+html[data-theme="dark"] .dhHeaderProfilePill {
+  color: #a6aab6;
+}
+
+html[data-theme="dark"] .dhHeaderProfilePill:hover:not(:disabled) {
+  background: #2a2d36;
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .dhHeaderProfilePill.active {
+  background: #121317;
+  color: #f4f5f8;
+  box-shadow:
+    inset 0 0 0 1px #ff622b58,
+    0 2px 8px #00000070;
+}
+
+html[data-theme="dark"] .dhHeaderProfilePill.active:hover:not(:disabled) {
+  background: #181a20;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhAdvToggle {
+  background: #21232b;
+  border-color: #323542;
+  color: #b4b8c4;
+}
+
+html[data-theme="dark"] .dhAdvToggle:hover:not(:disabled) {
+  background: #2b2e38;
+  color: #f4f5f8;
+}
+
+html[data-theme="dark"] .dhAdvToggle.active,
+html[data-theme="dark"] .dhAdvToggle[aria-pressed="true"] {
+  background: #ff622b24;
+  border-color: #ff622b66;
+  color: #ff9c75;
+  box-shadow: inset 0 1px 0 #ffffff10;
+}
+
+html[data-theme="dark"] .dhLightOrb {
+  background: #252730;
+  border-color: #343744;
+  color: #8f93a0;
+}
+
+html[data-theme="dark"] .dhLightOrb.on {
+  color: #181612;
+  border-color: #ffffff28;
+}
+
+html[data-theme="dark"] .dhLightBarRow strong,
+html[data-theme="dark"] .dhSliderReadout,
+html[data-theme="dark"] .dhStatVal {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .dhStat.critical .dhStatVal {
+  color: #ff6b50;
+}
+
+html[data-theme="dark"] .dhLightReadout {
+  background: #24262f;
+  border-color: #343744;
+  color: #e4e6ee;
+}
+
+html[data-theme="dark"] .dhReadoutSep {
+  color: #6b6f7c;
+}
+
+html[data-theme="dark"] .dhPagePills {
+  background: #21232a;
+  border-color: #30333e;
+}
+
+html[data-theme="dark"] .dhPagePill {
+  color: #a6aab6;
+}
+
+html[data-theme="dark"] .dhPagePill:hover:not(:disabled) {
+  background: #2b2e37;
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .dhPagePill.active {
+  background: #30333e;
+  color: #f4f5f8;
+  box-shadow:
+    0 1px 3px #00000055,
+    inset 0 1px 0 #ffffff14;
+}
+
+html[data-theme="dark"] .dhDeckGrid {
+  background: linear-gradient(160deg, #1b1d23, #111216);
+  border-color: #2c2f3a;
+  box-shadow:
+    inset 0 1px 0 #ffffff12,
+    0 10px 24px -14px #000000aa;
+}
+
+html[data-theme="dark"] .dhDeckKey {
+  background: #1a1c22;
+  border-color: #2a2d36;
+}
+
+html[data-theme="dark"] .dhDeckKey:hover:not(:disabled) {
+  background: #23262f;
+  border-color: #424656;
+}
+
+html[data-theme="dark"] .dhDeckKey.selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 4px #ff622b36,
+    0 4px 14px #00000088;
+}
+
+html[data-theme="dark"] .dhMouseStats {
+  border-top-color: var(--line);
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .dhStat + .dhStat {
+  border-left-color: var(--line);
+}
+
+html[data-theme="dark"] .dhInlineControls,
+html[data-theme="dark"] .dhMouseOffline {
+  border-top-color: var(--line);
+}
+
+html[data-theme="dark"] .dhCidInline {
+  background: #252730;
+  color: #c2c6d2;
+}
+
+html[data-theme="dark"] .dhInspectorMode {
+  background: #21232b;
+  border-color: #30333e;
+}
+
+html[data-theme="dark"] .dhInspectorModeBtn {
+  color: #a6aab6;
+}
+
+html[data-theme="dark"] .dhInspectorModeBtn:hover:not(:disabled) {
+  background: #2b2e38;
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .dhInspectorModeBtn.active {
+  background: #323541;
+  color: #ffffff;
+  box-shadow:
+    0 2px 6px #00000055,
+    inset 0 1px 0 #ffffff14;
+}
+
+html[data-theme="dark"] .dhInspectorModeBtn.active:hover:not(:disabled) {
+  background: #3a3e4c;
+}
+
+html[data-theme="dark"] .dhSavedTag {
+  background: #53d39722;
+  color: #53d397;
+}
+
+html[data-theme="dark"] .dhInlineLink {
+  color: #a6aab6;
+}
+
+html[data-theme="dark"] .dhInlineLink:hover:not(:disabled) {
+  background: #262932;
+  color: #f4f5f8;
+}
+
+html[data-theme="dark"] .dhRollbackBtn {
+  color: #d6d9e2;
+}
+
+html[data-theme="dark"] .dhRollbackBtn:hover:not(:disabled) {
+  color: #ffffff;
+}
+
+/* Interactive Spatial Mouse Pin Map Blueprint (Dark Obsidian Studio) */
+html[data-theme="dark"] .mpStage {
+  background: radial-gradient(ellipse at 50% 34%, #1a1c22 0%, #131419 100%);
+  border-color: #2b2e38;
+  box-shadow: inset 0 1px 0 #ffffff08;
+}
+
+html[data-theme="dark"] .mpDiagram {
+  background: radial-gradient(ellipse at 50% 30%, #262831, #131418 86%);
+  border-color: #333642;
+  box-shadow:
+    inset 0 1px 0 #ffffff12,
+    0 12px 26px -14px #000000bb;
+}
+
+html[data-theme="dark"] .mpPin {
+  background: #1d1f26;
+  border-color: #6f7484;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .mpPin:hover:not(:disabled) {
+  background: #2a2d37;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .mpPin.bound {
+  background: #1d1a1b;
+  border-color: var(--accent);
+  color: #ff9c75;
+  box-shadow:
+    0 0 0 2px #ff622b30,
+    0 2px 8px #00000088;
+}
+
+html[data-theme="dark"] .mpPin.selected,
+html[data-theme="dark"] .mpPin.pressed {
+  background: var(--accent);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .mpCallout {
+  background: #1e2027;
+  border-color: #2e313c;
+  color: #eceef2;
+  box-shadow: 0 1px 2px #00000044;
+}
+
+html[data-theme="dark"] .mpCallout:hover:not(:disabled) {
+  background: #252831;
+  border-color: #424656;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .mpCallout.bound {
+  background: #241d1c;
+  border-color: #ff622b4d;
+}
+
+html[data-theme="dark"] .mpCallout.selected {
+  background: #2b1e1a;
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 4px 14px -6px #ff622b66;
+}
+
+html[data-theme="dark"] .mpCallout.pressed {
+  background: #ff622b26;
+  border-color: var(--accent);
+}
+
+html[data-theme="dark"] .mpPinBadge {
+  background: #262933;
+  border-color: #363a48;
+  color: #c2c6d2;
+}
+
+html[data-theme="dark"] .mpCallout.bound .mpPinBadge {
+  background: #ff622b26;
+  border-color: #ff622b58;
+  color: #ff9c75;
+}
+
+html[data-theme="dark"] .mpCallout.selected .mpPinBadge,
+html[data-theme="dark"] .mpCallout.pressed .mpPinBadge {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .mpCalloutMeta strong {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .mpCalloutMeta small {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .mpCallout.bound .mpCalloutMeta small,
+html[data-theme="dark"] .mpCallout.selected .mpCalloutMeta small {
+  color: #ff9c75;
+}

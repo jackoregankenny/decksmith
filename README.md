@@ -25,6 +25,15 @@ Replace **Logitech G HUB & Options+**, **Razer Synapse**, **Elgato Control Cente
 
 ## Why Decksmith
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/images/workbench-dark.png">
+    <img src="./docs/images/workbench-light.png" width="100%" alt="Decksmith Spatial Desk Workbench showing Control Surface, interactive G502 X PLUS button pin blueprint, Key Light bar, and shared Unified Action Inspector">
+  </picture>
+</p>
+
+- **Spatial Desk Workbench + Native Tray Popover**: Manage every active device on one calm canvas (clicking either a mouse button pin or a Stream Deck key opens the exact same Unified Action Inspector), or left-click the taskbar tray icon for a ~0.2 MB native borderless popover with 1-click Desk Profiles, variable DPI, and live deck pages. Unowned/offline gear stays out of sight until detected.
+
 - **Unified binding engine (Mouse + Control Pad)**: Bind any physical mouse button (via Logitech HID++ `0x1b04` live diversion in Host Mode) using the **exact same action editor** as your Stream Deck keys—arbitrary **Variable Hold-to-DPI** (any custom DPI `100–35,000` while held, instant snap-back on release), Key Light control, Stream Deck page switching, hotkeys, macros, apps, and URLs—with Left/Right click protected and automatic undivert on exit.
 - **Always-on system tray & unified Desk Profiles**: Lives quietly in the tray with 1-click **Desk Profiles** (switching Mouse onboard profile/DPI + Stream Deck page + Key Light scene together), Quick DPI, live battery + one-shot `<= 15%` low-battery alerts, and Stream Deck page controls—closing the window never blanks your deck.
 - **Minimal RAM footprint**: The cross-platform Rust background daemon (`decksmithd`) is a **~0.8 MB** binary that idles at **~1 MB private / ~6 MB working-set RAM**. The OS WebView UI (`decksmith-ui`) exits completely when closed—**0 MB UI RAM** in the background.
