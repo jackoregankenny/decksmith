@@ -120,6 +120,18 @@ internal sealed class MouseManager : IDisposable
         active == logitech ? logitech.SaveOnboardProfileAsync(update, backupDir, token)
             : throw new InvalidOperationException("Onboard profile saving is supported on Logitech HID++ mice.");
 
+    public Task<LogitechReading> SetOnboardModeAsync(bool onboard, CancellationToken token = default) =>
+        active == logitech ? logitech.SetOnboardModeAsync(onboard, token)
+            : throw new InvalidOperationException("Onboard memory mode switching is supported on Logitech HID++ mice.");
+
+    public Task<LogitechReading> SetRgbAsync(MouseRgbUpdate update, CancellationToken token = default) =>
+        active == logitech ? logitech.SetRgbAsync(update, token)
+            : throw new InvalidOperationException("LIGHTSYNC RGB lighting is supported on Logitech HID++ mice.");
+
+    public Task<LogitechReading> SetProfileEnabledAsync(int profileIndex, bool enabled, string? backupDir, CancellationToken token = default) =>
+        active == logitech ? logitech.SetProfileEnabledAsync(profileIndex, enabled, backupDir, token)
+            : throw new InvalidOperationException("Onboard profile slot management is supported on Logitech HID++ mice.");
+
     public Task<LogitechReading> SetSmartShiftAsync(SmartShiftUpdate update, CancellationToken token = default) =>
         active == logitech ? logitech.SetSmartShiftAsync(update, token)
             : throw new InvalidOperationException("SmartShift is supported on Logitech Options+ / MX mice.");

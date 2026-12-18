@@ -42,15 +42,20 @@ public class ProfileStore(string directory)
 sealed partial class Editor : Form
 {
     const string Origin = "https://decksmith.local/";
+    const int WM_DEVICECHANGE = 0x0219;
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(245, 244, 242) };
     readonly LiveSession live = new();
     readonly System.Windows.Forms.Timer midiWatch = new() { Interval = 2000 };
+    readonly System.Windows.Forms.Timer deviceChangeWatch = new() { Interval = 1000 };
     readonly Devices devices;
     readonly ProfileStore store;
     readonly string directory;
     readonly bool smoke;
+    readonly bool primaryRequested;
     readonly string? scenario;
+    DeviceChangeWindow? deviceChangeWindow;
+    bool checkingHardware;
     LightState? simulatedLight;
     LogitechReading? simulatedMouse;
     string? simulatedMouseId;
@@ -63,6 +68,7 @@ sealed partial class Editor : Form
     public Editor(LaunchMode mode)
     {
         smoke = mode.Smoke;
+        primaryRequested = mode.Primary;
         scenario = mode.Scenario;
         directory = smoke ? Directory.CreateTempSubdirectory("Decksmith-smoke-").FullName :
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Decksmith");
@@ -79,6 +85,24 @@ sealed partial class Editor : Form
         });
         monitor.Tick += (_, _) => Sample();
         accessoryWatch.Tick += async (_, _) => await RefreshAccessories();
+        if (!smoke)
+        {
+            deviceChangeWindow = new(() =>
+            {
+                if (!IsDisposed && !Disposing)
+                {
+                    deviceChangeWatch.Stop();
+                    deviceChangeWatch.Interval = 900;
+                    deviceChangeWatch.Start();
+                }
+            });
+            deviceChangeWatch.Tick += async (_, _) =>
+            {
+                deviceChangeWatch.Stop();
+                await HandleHardwareChangeAsync();
+            };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        }
         devices = new(this, signal => Send(new { type = "input", signal, ticket = live.Issue() }), reason =>
         {
             live.Set(false);
@@ -118,6 +142,82 @@ sealed partial class Editor : Form
         }
     }
     protected override bool ShowWithoutActivation => smoke || startingHidden;
+    sealed class DeviceChangeWindow(Action onDeviceChange) : NativeWindow
+    {
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == WM_DEVICECHANGE) onDeviceChange();
+        }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (deviceChangeWindow != null)
+        {
+            if (deviceChangeWindow.Handle != IntPtr.Zero) deviceChangeWindow.ReleaseHandle();
+            deviceChangeWindow.AssignHandle(Handle);
+        }
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        if (deviceChangeWindow != null && deviceChangeWindow.Handle != IntPtr.Zero)
+            deviceChangeWindow.ReleaseHandle();
+        base.OnHandleDestroyed(e);
+    }
+
+    void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume && !IsDisposed)
+        {
+            try
+            {
+                BeginInvoke(() =>
+                {
+                    if (!IsDisposed)
+                    {
+                        deviceChangeWatch.Stop();
+                        deviceChangeWatch.Interval = 2200;
+                        deviceChangeWatch.Start();
+                    }
+                });
+            }
+            catch (InvalidOperationException) { }
+        }
+    }
+
+    async Task HandleHardwareChangeAsync()
+    {
+        if (checkingHardware || IsDisposed || smoke) return;
+        checkingHardware = true;
+        try
+        {
+            var presence = await Task.Run(mouse.ScanDeskPresence);
+            if (IsDisposed) return;
+            Send(new { type = "desk", desk = presence });
+
+            var target = mouseAutoReconnect.PickReconnectTarget(mouse.Connected, mouse.ActiveCandidateId, presence.Mice);
+            if (target != null)
+                await TryAutoConnectMouseAsync(target);
+
+            if (!IsDisposed && primaryRequested && !devices.DeckConnected && presence.HasDeck)
+            {
+                try
+                {
+                    devices.ConnectDeck();
+                    try { devices.SetPrimaryBrightness(); }
+                    catch (NotSupportedException) { }
+                    live.Set(true);
+                    Status();
+                }
+                catch (Exception) { }
+            }
+        }
+        catch (Exception) { }
+        finally { checkingHardware = false; }
+    }
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
@@ -249,6 +349,8 @@ sealed partial class Editor : Form
                                 error = (string?)null
                             });
                         }
+                        if (!IsDisposed && mouseAutoReconnect.PickReconnectTarget(mouse.Connected, mouse.ActiveCandidateId, presence.Mice) is string target)
+                            _ = TryAutoConnectMouseAsync(target);
                     }
                     else if (scenario != null)
                     {
@@ -324,7 +426,7 @@ sealed partial class Editor : Form
             {
                 case "accessory":
                     var operation = TextOf("operation");
-                    if (operation is not ("connect" or "disconnect" or "apply" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host"))
+                    if (operation is not ("connect" or "disconnect" or "apply" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host" or "onboardMode" or "rgb" or "profileEnable"))
                         throw new ArgumentException("Unknown device request.");
                     await AccessoryCommand(TextOf("device"), operation, TextOf("value")); return;
                 case "deskProfile":
@@ -429,6 +531,11 @@ sealed partial class Editor : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        if (!smoke) Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        if (deviceChangeWindow != null && deviceChangeWindow.Handle != IntPtr.Zero)
+            deviceChangeWindow.ReleaseHandle();
+        deviceChangeWatch.Stop();
+        deviceChangeWatch.Dispose();
         wwwrootWatch?.Dispose();
         wwwrootWatch = null;
         CloseTray();

@@ -32,6 +32,20 @@ internal sealed record EasySwitchInfo(
     int HostCount,
     int CurrentHost); // 1-based
 
+internal sealed record MouseRgbInfo(
+    bool Supported,
+    int ZoneCount,
+    string Effect,      // "Off", "Fixed", "Breathing", "Cycle"
+    string Color,       // "#RRGGBB"
+    int Brightness,     // 0..100
+    int SpeedMs);       // 500..20000
+
+internal sealed record MouseRgbUpdate(
+    string Effect,      // "Off", "Fixed", "Breathing", "Cycle"
+    string Color,       // "#RRGGBB"
+    int Brightness,     // 0..100
+    int SpeedMs = 4000);
+
 internal sealed record MouseDetails(
     string Transport,
     string? Firmware,
@@ -53,7 +67,8 @@ internal sealed record MouseDetails(
     bool CanSetPollingRate = false,
     WheelSettingsInfo? Wheel = null,
     EasySwitchInfo? EasySwitch = null,
-    string[]? ExtraControls = null);
+    string[]? ExtraControls = null,
+    MouseRgbInfo? Rgb = null);
 
 internal sealed record LogitechReading(
     int? Battery,
@@ -93,6 +108,7 @@ internal sealed class LogitechMouse : IMouseAdapter
         public uint Unit { get; set; }
         public string Transport { get; set; } = "USB";
         public MouseDetails? CachedDetails { get; set; }
+        public MouseRgbInfo? LastRgb { get; set; }
     }
 
     private readonly object sync = new();
@@ -138,7 +154,8 @@ internal sealed class LogitechMouse : IMouseAdapter
             Disconnect();
             current = new() { CandidateId = candidateId };
             return ExecuteAsync(current, fullInspect: true, dpi: null, pollingRate: null, switchProfile: null,
-                update: null, backupDir: null, smartShift: null, scrollInvert: null, thumbInvert: null, hostIndex: null, token);
+                update: null, backupDir: null, smartShift: null, scrollInvert: null, thumbInvert: null, hostIndex: null,
+                onboardMode: null, rgbUpdate: null, profileEnabled: null, token);
         }
     }
 
@@ -169,23 +186,34 @@ internal sealed class LogitechMouse : IMouseAdapter
     public Task<LogitechReading> SwitchHostAsync(int hostIndex, CancellationToken token = default) =>
         Run(fullInspect: true, hostIndex: hostIndex, token: token);
 
+    public Task<LogitechReading> SetOnboardModeAsync(bool onboard, CancellationToken token = default) =>
+        Run(fullInspect: true, onboardMode: onboard, token: token);
+
+    public Task<LogitechReading> SetRgbAsync(MouseRgbUpdate update, CancellationToken token = default) =>
+        Run(fullInspect: true, rgbUpdate: update, token: token);
+
+    public Task<LogitechReading> SetProfileEnabledAsync(int profileIndex, bool enabled, string? backupDir, CancellationToken token = default) =>
+        Run(fullInspect: true, backupDir: backupDir, profileEnabled: (profileIndex, enabled), token: token);
+
     private Task<LogitechReading> Run(bool fullInspect = false, int? dpi = null, int? pollingRate = null,
         int? switchProfile = null, OnboardProfileUpdate? update = null, string? backupDir = null,
         SmartShiftUpdate? smartShift = null, bool? scrollInvert = null, bool? thumbInvert = null,
-        int? hostIndex = null, CancellationToken token = default)
+        int? hostIndex = null, bool? onboardMode = null, MouseRgbUpdate? rgbUpdate = null,
+        (int ProfileIndex, bool Enabled)? profileEnabled = null, CancellationToken token = default)
     {
         lock (sync)
         {
             if (current?.Device == null)
                 throw new InvalidOperationException("Connect your mouse first.");
             return ExecuteAsync(current, fullInspect, dpi, pollingRate, switchProfile, update, backupDir,
-                smartShift, scrollInvert, thumbInvert, hostIndex, token);
+                smartShift, scrollInvert, thumbInvert, hostIndex, onboardMode, rgbUpdate, profileEnabled, token);
         }
     }
 
     private async Task<LogitechReading> ExecuteAsync(Connection connection, bool fullInspect, int? dpi,
         int? pollingRate, int? switchProfile, OnboardProfileUpdate? update, string? backupDir,
-        SmartShiftUpdate? smartShift, bool? scrollInvert, bool? thumbInvert, int? hostIndex, CancellationToken caller)
+        SmartShiftUpdate? smartShift, bool? scrollInvert, bool? thumbInvert, int? hostIndex,
+        bool? onboardMode, MouseRgbUpdate? rgbUpdate, (int ProfileIndex, bool Enabled)? profileEnabled, CancellationToken caller)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(connection.Stop.Token, caller);
         var token = linked.Token;
@@ -197,7 +225,7 @@ internal sealed class LogitechMouse : IMouseAdapter
                 if (connection.Device != null)
                     return OperateOnDevice(connection, connection.Device, connection.Slot, connection.Transport,
                         fullInspect, dpi, pollingRate, switchProfile, update, backupDir,
-                        smartShift, scrollInvert, thumbInvert, hostIndex, token);
+                        smartShift, scrollInvert, thumbInvert, hostIndex, onboardMode, rgbUpdate, profileEnabled, token);
 
                 var candidates = FindCandidates(token);
                 if (!string.IsNullOrEmpty(connection.CandidateId))
@@ -268,7 +296,8 @@ internal sealed class LogitechMouse : IMouseAdapter
     private LogitechReading OperateOnDevice(Connection connection, HidDevice device, byte slot, string transport,
         bool fullInspect, int? dpi, int? pollingRate, int? switchProfile, OnboardProfileUpdate? update,
         string? backupDir, SmartShiftUpdate? smartShift, bool? scrollInvert, bool? thumbInvert,
-        int? hostIndex, CancellationToken token)
+        int? hostIndex, bool? onboardMode, MouseRgbUpdate? rgbUpdate, (int ProfileIndex, bool Enabled)? profileEnabled,
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!device.TryOpen(out HidStream stream))
@@ -281,6 +310,19 @@ internal sealed class LogitechMouse : IMouseAdapter
             if (switchProfile is int profileTarget)
             {
                 reading = protocol.SwitchOnboardProfile(connection.Unit, profileTarget, transport, token);
+            }
+            else if (onboardMode is bool modeTarget)
+            {
+                reading = protocol.SetOnboardMode(connection.Unit, modeTarget, transport, token);
+            }
+            else if (rgbUpdate != null)
+            {
+                reading = protocol.SetRgb(connection.Unit, rgbUpdate, transport, token);
+            }
+            else if (profileEnabled is (int slotIndex, bool slotEnabled))
+            {
+                reading = protocol.SetProfileEnabled(connection.Unit, slotIndex, slotEnabled, transport,
+                    MakeBackupCallback(connection.Unit, backupDir), token);
             }
             else if (pollingRate is int hzTarget)
             {
@@ -304,18 +346,12 @@ internal sealed class LogitechMouse : IMouseAdapter
             }
             else if (update != null)
             {
-                Action<int, byte[]>? backup = backupDir == null ? null : (sector, raw) =>
-                {
-                    string folder = Path.Combine(backupDir, "mouse-backups");
-                    Directory.CreateDirectory(folder);
-                    string file = $"{connection.Unit:X8}-sector{sector}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.bin";
-                    File.WriteAllBytes(Path.Combine(folder, file), raw);
-                };
-                reading = protocol.UpdateOnboardProfile(connection.Unit, update, transport, backup, token);
+                reading = protocol.UpdateOnboardProfile(connection.Unit, update, transport,
+                    MakeBackupCallback(connection.Unit, backupDir), token);
             }
             else if (fullInspect)
             {
-                reading = protocol.Inspect(connection.Unit, transport, token);
+                reading = protocol.Inspect(connection.Unit, transport, token, connection.LastRgb);
             }
             else
             {
@@ -326,17 +362,29 @@ internal sealed class LogitechMouse : IMouseAdapter
                     int? activeNow = protocol.ReadActiveProfileNumber(token);
                     int? rateNow = protocol.ReadCurrentReportRateHz(token);
                     if (activeNow != null && activeNow != cached.ActiveProfile)
-                        reading = protocol.Inspect(connection.Unit, transport, token);
+                        reading = protocol.Inspect(connection.Unit, transport, token, connection.LastRgb);
                     else
                     {
                         var updated = cached with
                         {
                             ReportRateHz = rateNow ?? cached.ReportRateHz,
-                            ActiveProfile = activeNow ?? cached.ActiveProfile
+                            ActiveProfile = activeNow ?? cached.ActiveProfile,
+                            Rgb = connection.LastRgb ?? cached.Rgb
                         };
                         reading = reading with { Details = updated };
                     }
                 }
+            }
+
+            if (rgbUpdate == null && connection.LastRgb != null && reading.Details?.Rgb != null)
+            {
+                reading = reading with
+                {
+                    Details = reading.Details with
+                    {
+                        Rgb = connection.LastRgb with { ZoneCount = reading.Details.Rgb.ZoneCount }
+                    }
+                };
             }
 
             lock (sync)
@@ -345,11 +393,21 @@ internal sealed class LogitechMouse : IMouseAdapter
                 connection.Unit = protocol.Unit;
                 connection.Device = device;
                 connection.Slot = slot;
+                if (rgbUpdate != null && reading.Details?.Rgb != null) connection.LastRgb = reading.Details.Rgb;
                 if (reading.Details != null) connection.CachedDetails = reading.Details;
             }
             return reading;
         }
     }
+
+    private static Action<int, byte[]>? MakeBackupCallback(uint unit, string? backupDir) =>
+        backupDir == null ? null : (sector, raw) =>
+        {
+            string folder = Path.Combine(backupDir, "mouse-backups");
+            Directory.CreateDirectory(folder);
+            string file = $"{unit:X8}-sector{sector}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.bin";
+            File.WriteAllBytes(Path.Combine(folder, file), raw);
+        };
 
     private static LogitechProtocol CreateProtocol(byte slot, HidStream stream) =>
         new(slot,
@@ -506,7 +564,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         return new(battery, dpi, canSet, name, charging);
     }
 
-    public LogitechReading Inspect(uint expectedUnit, string transport, CancellationToken token)
+    public LogitechReading Inspect(uint expectedUnit, string transport, CancellationToken token, MouseRgbInfo? lastKnownRgb = null)
     {
         var (unit, name, fwIndex, entityCount) = VerifyIdentity(expectedUnit, token);
         Unit = unit;
@@ -528,6 +586,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         var wheel = ReadWheelSettings(token);
         var easySwitch = ReadEasySwitch(token);
         string[]? extraControls = onboard.Profiles.Length == 0 ? ReadReprogControls(token) : null;
+        var rgb = ReadRgbInfo(token, lastKnownRgb);
 
         // Live polling rate changes work on extended-rate mice or when not locked by onboard mode.
         bool canSetPolling = supportedRates.Length > 1 && (isExtendedRate || onboard.Mode != "Onboard memory");
@@ -553,9 +612,210 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             CanSetPollingRate: canSetPolling,
             Wheel: wheel,
             EasySwitch: easySwitch,
-            ExtraControls: extraControls);
+            ExtraControls: extraControls,
+            Rgb: rgb);
 
         return new(battery, dpi, canSet, name, charging, details);
+    }
+
+    public LogitechReading SetOnboardMode(uint expectedUnit, bool onboard, string transport, CancellationToken token)
+    {
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+
+        var obIndex = Feature(0x8100, token);
+        if (obIndex == 0)
+            throw new InvalidOperationException("This mouse does not expose onboard memory mode switching.");
+
+        byte target = onboard ? (byte)1 : (byte)2;
+        Request(obIndex, 1, token, target);
+        byte confirmed = Request(obIndex, 2, token)[0];
+        if (confirmed != target)
+            throw new IOException("The mouse did not confirm the memory mode change.");
+
+        return Inspect(Unit, transport, token);
+    }
+
+    public LogitechReading SetRgb(uint expectedUnit, MouseRgbUpdate update, string transport, CancellationToken token)
+    {
+        _ = BuildRgbEffectPayload(0, update, false);
+        var (effect, color, _, _, _, brightness, speedMs) = ParseRgbUpdate(update);
+
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+
+        var (rgbIndex, isLegacy) = FindRgbFeature(token);
+        if (rgbIndex == 0)
+            throw new InvalidOperationException("This mouse does not support LIGHTSYNC RGB lighting.");
+
+        int zoneCount = ReadRgbZoneCount(rgbIndex, token);
+        if (!isLegacy)
+        {
+            try { Request(rgbIndex, 7, token, 0, 1); }
+            catch (IOException) { }
+            catch (TimeoutException) { }
+        }
+
+        for (int z = 0; z < zoneCount; z++)
+        {
+            byte[] payload = BuildRgbEffectPayload((byte)z, update, isLegacy);
+            Request(rgbIndex, 1, token, payload);
+        }
+
+        var applied = new MouseRgbInfo(true, zoneCount, effect, color, brightness, speedMs);
+        return Inspect(Unit, transport, token, applied);
+    }
+
+    public LogitechReading SetProfileEnabled(uint expectedUnit, int profileIndex, bool enabled, string transport,
+        Action<int, byte[]>? backupOriginal, CancellationToken token)
+    {
+        if (profileIndex is < 1 or > 16)
+            throw new ArgumentOutOfRangeException(nameof(profileIndex), "Invalid profile number.");
+        if (!enabled && profileIndex < 2)
+            throw new InvalidOperationException("Profile 1 cannot be disabled.");
+
+        var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
+        Unit = unit;
+
+        var obIndex = Feature(0x8100, token);
+        if (obIndex == 0)
+            throw new InvalidOperationException("This mouse does not expose onboard profiles.");
+
+        var desc = Request(obIndex, 0, token);
+        int profileCount = desc[3];
+        int sectorSize = Word(desc, 7);
+        if (profileIndex > profileCount)
+            throw new ArgumentOutOfRangeException(nameof(profileIndex), $"This mouse only has {profileCount} onboard profiles.");
+        if (sectorSize is < 64 or > 512)
+            throw new InvalidOperationException("Unsupported onboard directory sector size.");
+
+        int active = Word(Request(obIndex, 4, token), 0);
+        if (!enabled && active == profileIndex)
+            throw new InvalidOperationException($"Cannot disable Profile {profileIndex} while it is active. Switch to another profile first.");
+
+        var dir = ReadSector(obIndex, 0, sectorSize, token);
+        if (!VerifyCrc16(dir))
+            throw new IOException("Existing onboard directory checksum did not match. Refusing to write to protect mouse memory.");
+
+        backupOriginal?.Invoke(0, dir.ToArray());
+
+        var patched = PatchDirectorySlotEnabled(dir, profileIndex, enabled);
+        WriteSector(obIndex, 0, patched, token);
+
+        var verify = ReadSector(obIndex, 0, sectorSize, token);
+        int flagOffset = (profileIndex - 1) * 4 + 2;
+        if (!VerifyCrc16(verify) || verify[flagOffset] != patched[flagOffset])
+            throw new IOException("Mouse onboard directory readback did not match the written state.");
+
+        return Inspect(Unit, transport, token);
+    }
+
+    internal static byte[] PatchDirectorySlotEnabled(byte[] originalDir, int profileIndex, bool enabled)
+    {
+        ArgumentNullException.ThrowIfNull(originalDir);
+        if (originalDir.Length < 4)
+            throw new ArgumentException("Directory sector is too short.", nameof(originalDir));
+        if (profileIndex < 1)
+            throw new ArgumentOutOfRangeException(nameof(profileIndex), "Profile index must be at least 1.");
+        if (!enabled && profileIndex < 2)
+            throw new InvalidOperationException("Profile 1 cannot be disabled.");
+
+        int flagOffset = (profileIndex - 1) * 4 + 2;
+        if (flagOffset >= originalDir.Length - 2)
+            throw new ArgumentOutOfRangeException(nameof(profileIndex), "Profile index exceeds directory sector size.");
+
+        var next = originalDir.ToArray();
+        next[flagOffset] = enabled ? (byte)1 : (byte)0;
+        ushort crc = Crc16Ccitt(next.AsSpan(0, next.Length - 2));
+        BinaryPrimitives.WriteUInt16BigEndian(next.AsSpan(next.Length - 2, 2), crc);
+        return next;
+    }
+
+    internal static byte[] BuildRgbEffectPayload(byte zone, MouseRgbUpdate update, bool isLegacy8070)
+    {
+        var (effect, _, rRaw, gRaw, bRaw, brightness, speedMs) = ParseRgbUpdate(update);
+        double scale = brightness / 100.0;
+        byte r = (byte)Math.Round(rRaw * scale, MidpointRounding.AwayFromZero);
+        byte g = (byte)Math.Round(gRaw * scale, MidpointRounding.AwayFromZero);
+        byte b = (byte)Math.Round(bRaw * scale, MidpointRounding.AwayFromZero);
+        byte speedHi = (byte)(speedMs >> 8);
+        byte speedLo = (byte)(speedMs & 0xff);
+
+        return effect switch
+        {
+            "Off" => [zone, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01],
+            "Fixed" => [zone, 0x01, r, g, b, 0, 0, 0, 0, 0, 0, 0, 0, 0x01],
+            "Breathing" => [zone, isLegacy8070 ? (byte)0x02 : (byte)0x0a, rRaw, gRaw, bRaw, speedHi, speedLo, 0, (byte)brightness, 0, 0, 0, 0, 0x01],
+            "Cycle" => [zone, 0x03, 0, 0, 0, 0, 0, speedHi, speedLo, (byte)brightness, 0, 0, 0, 0x01],
+            _ => throw new ArgumentException($"Unsupported RGB effect '{update.Effect}'.")
+        };
+    }
+
+    private static (string Effect, string Color, byte R, byte G, byte B, int Brightness, int SpeedMs) ParseRgbUpdate(MouseRgbUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        string rawColor = (update.Color ?? "").Trim();
+        if (rawColor.Length != 7 || rawColor[0] != '#')
+            throw new ArgumentException($"Invalid RGB color '{update.Color}'. Expected #RRGGBB.");
+
+        ReadOnlySpan<char> hex = rawColor.AsSpan(1);
+        for (int i = 0; i < 6; i++)
+        {
+            if (!char.IsAsciiHexDigit(hex[i]))
+                throw new ArgumentException($"Invalid RGB color '{update.Color}'. Expected #RRGGBB.");
+        }
+
+        byte rRaw = byte.Parse(hex[..2], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        byte gRaw = byte.Parse(hex.Slice(2, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        byte bRaw = byte.Parse(hex.Slice(4, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        string normalizedColor = $"#{rawColor[1..].ToLowerInvariant()}";
+
+        int brightness = Math.Clamp(update.Brightness, 0, 100);
+        int speedMs = Math.Clamp(update.SpeedMs, 500, 20000);
+
+        string effect = (update.Effect ?? "").Trim().ToLowerInvariant() switch
+        {
+            "off" => "Off",
+            "fixed" or "static" => "Fixed",
+            "breathing" => "Breathing",
+            "cycle" => "Cycle",
+            _ => throw new ArgumentException($"Unsupported RGB effect '{update.Effect}'.")
+        };
+
+        return (effect, normalizedColor, rRaw, gRaw, bRaw, brightness, speedMs);
+    }
+
+    private (byte Index, bool IsLegacy) FindRgbFeature(CancellationToken token)
+    {
+        var rgbIndex = Feature(0x8071, token);
+        if (rgbIndex != 0) return (rgbIndex, false);
+        var legacyIndex = Feature(0x8070, token);
+        if (legacyIndex != 0) return (legacyIndex, true);
+        return (0, false);
+    }
+
+    private int ReadRgbZoneCount(byte rgbIndex, CancellationToken token)
+    {
+        try
+        {
+            int raw = Request(rgbIndex, 0, token)[0];
+            return Math.Clamp(raw, 1, 8);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException)
+        {
+            return 1;
+        }
+    }
+
+    private MouseRgbInfo? ReadRgbInfo(CancellationToken token, MouseRgbInfo? lastKnown = null)
+    {
+        var (rgbIndex, _) = FindRgbFeature(token);
+        if (rgbIndex == 0) return null;
+        int zoneCount = ReadRgbZoneCount(rgbIndex, token);
+        return lastKnown != null
+            ? lastKnown with { ZoneCount = zoneCount }
+            : new MouseRgbInfo(true, zoneCount, "Cycle", "#ff5422", 80, 4000);
     }
 
     public LogitechReading SetLivePollingRate(uint expectedUnit, int hz, string transport, CancellationToken token)

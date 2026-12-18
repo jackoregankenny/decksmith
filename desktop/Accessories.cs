@@ -6,6 +6,7 @@ sealed partial class Editor
 {
     readonly KeyLights lights = new();
     readonly MouseManager mouse = new();
+    readonly MouseAutoReconnectPolicy mouseAutoReconnect = new();
     readonly System.Windows.Forms.Timer accessoryWatch = new() { Interval = 15000 };
     BatteryHistory? batteryHistory;
     BatteryHistorySnapshot? mouseBatteryHistory;
@@ -13,6 +14,7 @@ sealed partial class Editor
     BluetoothBatteryInfo[] bluetooth = [];
     int lightVersion, mouseVersion;
     bool refreshingAccessories;
+    string? autoConnectTarget;
 
     bool AccessoryReady(Step step) => step.Kind switch
     {
@@ -54,8 +56,30 @@ sealed partial class Editor
         {
             if (lights.State != null) await AccessoryCommand("light", "refresh", "");
             if (mouse.Connected) await AccessoryCommand("mouse", "refresh", "");
+            else if (!smoke && mouseAutoReconnect.AutoConnectEnabled)
+            {
+                var mice = await Task.Run(mouse.ScanMice);
+                if (!IsDisposed && !mouse.Connected && mouseAutoReconnect.AutoConnectEnabled && mice.Length > 0)
+                    await TryAutoConnectMouseAsync(mice[0].Id);
+            }
         }
         finally { refreshingAccessories = false; }
+    }
+
+    async Task TryAutoConnectMouseAsync(string candidateId)
+    {
+        if (IsDisposed || smoke || !mouseAutoReconnect.AutoConnectEnabled) return;
+        if (string.Equals(autoConnectTarget, candidateId, StringComparison.OrdinalIgnoreCase)) return;
+        autoConnectTarget = candidateId;
+        try
+        {
+            await AccessoryCommand("mouse", "autoConnect", candidateId);
+        }
+        finally
+        {
+            if (string.Equals(autoConnectTarget, candidateId, StringComparison.OrdinalIgnoreCase))
+                autoConnectTarget = null;
+        }
     }
 
     Task ApplyAccessory(Step step, CancellationToken token) =>
@@ -66,7 +90,12 @@ sealed partial class Editor
     async Task AccessoryCommand(string device, string operation, string value, CancellationToken token = default)
     {
         if (device is not ("light" or "mouse")) throw new ArgumentException("Unknown accessory.");
-        if (operation is "connect" or "disconnect")
+        if (device == "mouse")
+        {
+            if (operation == "connect") mouseAutoReconnect.OnUserConnect();
+            else if (operation == "disconnect") mouseAutoReconnect.OnUserDisconnect();
+        }
+        if (operation is "connect" or "autoConnect" or "disconnect")
         {
             DisconnectAccessory(device);
         }
@@ -77,6 +106,7 @@ sealed partial class Editor
         {
             if (version != Version()) return;
             reading = sample;
+            mouseAutoReconnect.OnMouseConnected();
             if (!smoke && sample.Battery is int pct && mouse.DeviceKey is string key)
             {
                 batteryHistory ??= new(directory);
@@ -95,7 +125,10 @@ sealed partial class Editor
                 case "connect" when device == "light": await lights.ConnectAsync(value, token); break;
                 case "refresh" when device == "light": await lights.RefreshAsync(token); break;
                 case "connect":
+                case "autoConnect" when device == "mouse":
                     Accept(await mouse.ConnectAsync(string.IsNullOrWhiteSpace(value) ? null : value, token));
+                    if (operation == "autoConnect" && version == Version())
+                        bluetooth = await Task.Run(BluetoothBattery.Scan, token);
                     break;
                 case "refresh": Accept(await mouse.ReadAsync(token)); break;
                 case "profile" when device == "mouse":
@@ -131,6 +164,22 @@ sealed partial class Editor
                         ?? throw new ArgumentException("Invalid profile update.");
                     Accept(await mouse.SaveOnboardProfileAsync(update, directory, token));
                     break;
+                case "onboardMode" when device == "mouse":
+                    Accept(await mouse.SetOnboardModeAsync(value == "true", token));
+                    break;
+                case "rgb" when device == "mouse":
+                    var rgb = JsonSerializer.Deserialize<MouseRgbUpdate>(value, Json)
+                        ?? throw new ArgumentException("Invalid RGB update.");
+                    Accept(await mouse.SetRgbAsync(rgb, token));
+                    break;
+                case "profileEnable" when device == "mouse":
+                    using (var doc = JsonDocument.Parse(value))
+                    {
+                        int p = doc.RootElement.GetProperty("profile").GetInt32();
+                        bool en = doc.RootElement.GetProperty("enabled").GetBoolean();
+                        Accept(await mouse.SetProfileEnabledAsync(p, en, directory, token));
+                    }
+                    break;
                 case "apply" or "live":
                     var step = new Step(device == "light" ? "light" : "dpi", value);
                     if (!WindowsActions.Valid(step) || !AccessoryReady(step))
@@ -142,10 +191,17 @@ sealed partial class Editor
             }
         }
         catch (Exception) when (version != Version() || token.IsCancellationRequested) { return; }
+        catch (Exception ex) when (device == "mouse" && operation is "refresh" or "autoConnect" && ex is TimeoutException or IOException)
+        {
+            mouseAutoReconnect.OnMouseSleep();
+            DisconnectAccessory("mouse");
+            version = Version();
+            error = null;
+        }
         catch (Exception ex)
         {
             error = ex.Message;
-            if (operation is "connect" or "refresh" or "live")
+            if (operation is "connect" or "autoConnect" or "refresh" or "live")
             {
                 DisconnectAccessory(device);
                 version = Version();
@@ -160,10 +216,11 @@ sealed partial class Editor
         {
             if (!IsDisposed && version == Version())
             {
-                accessoryWatch.Enabled = lights.State != null || mouse.Connected;
+                accessoryWatch.Enabled = !smoke && (lights.State != null || mouse.Connected || mouseAutoReconnect.AutoConnectEnabled);
                 Send(new { type = "accessories", device, light = lights.State, mouse = reading,
                     activeMouseId = mouse.ActiveCandidateId, batteryHistory = mouseBatteryHistory, bluetooth,
-                    completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host", error });
+                    completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host" or "onboardMode" or "rgb" or "profileEnable"
+                        || (operation == "autoConnect" && mouse.Connected), error });
                 UpdateTrayAccessories();
             }
         }

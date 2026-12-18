@@ -664,6 +664,349 @@ public sealed class LogitechTests
         Assert.False(adapter.Connected);
         await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.ReadAsync());
         await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.SetDpiAsync(800));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.SetOnboardModeAsync(true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.SetRgbAsync(new("Fixed", "#ff5422", 80)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.SetProfileEnabledAsync(2, false, null));
         Assert.False(adapter.Connected);
+    }
+
+    [Fact]
+    public void BuildRgbEffectPayloadEncodesAllEffectsFor8071AndLegacy8070()
+    {
+        // Off
+        byte[] off8071 = LogitechProtocol.BuildRgbEffectPayload(0, new("Off", "#ff5422", 80, 4000), isLegacy8070: false);
+        byte[] off8070 = LogitechProtocol.BuildRgbEffectPayload(1, new("off", "#000000", 0, 500), isLegacy8070: true);
+        Assert.Equal(new byte[] { 0, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, off8071);
+        Assert.Equal(new byte[] { 1, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, off8070);
+
+        // Fixed with brightness scaling and "Static" alias
+        byte[] fixedHalf = LogitechProtocol.BuildRgbEffectPayload(0, new("Fixed", "#c86432", 50), isLegacy8070: false);
+        Assert.Equal(new byte[] { 0, 0x01, 100, 50, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, fixedHalf);
+
+        byte[] staticAlias = LogitechProtocol.BuildRgbEffectPayload(2, new("STATIC", "#FF8000", 150), isLegacy8070: true);
+        Assert.Equal(new byte[] { 2, 0x01, 0xff, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, staticAlias);
+
+        byte[] fixedZero = LogitechProtocol.BuildRgbEffectPayload(0, new("Fixed", "#ffffff", -10), isLegacy8070: false);
+        Assert.Equal(new byte[] { 0, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, fixedZero);
+
+        // Breathing (0x0A on 0x8071, 0x02 on 0x8070; raw RGB + speed clamped to 500..20000 + brightness)
+        byte[] breath8071 = LogitechProtocol.BuildRgbEffectPayload(1, new("Breathing", "#ff5422", 75, 4000), isLegacy8070: false);
+        Assert.Equal(new byte[] { 1, 0x0a, 0xff, 0x54, 0x22, 0x0f, 0xa0, 0, 75, 0, 0, 0, 0, 0x01 }, breath8071);
+
+        byte[] breath8070 = LogitechProtocol.BuildRgbEffectPayload(0, new("breathing", "#102030", 100, 100), isLegacy8070: true);
+        // 100 ms clamped to 500 ms (0x01F4)
+        Assert.Equal(new byte[] { 0, 0x02, 0x10, 0x20, 0x30, 0x01, 0xf4, 0, 100, 0, 0, 0, 0, 0x01 }, breath8070);
+
+        // Cycle (speed clamped to 20000 = 0x4E20)
+        byte[] cycle8071 = LogitechProtocol.BuildRgbEffectPayload(0, new("Cycle", "#112233", 80, 99999), isLegacy8070: false);
+        Assert.Equal(new byte[] { 0, 0x03, 0, 0, 0, 0, 0, 0x4e, 0x20, 80, 0, 0, 0, 0x01 }, cycle8071);
+
+        byte[] cycle8070 = LogitechProtocol.BuildRgbEffectPayload(1, new("CYCLE", "#abcdef", 40, 2000), isLegacy8070: true);
+        Assert.Equal(new byte[] { 1, 0x03, 0, 0, 0, 0, 0, 0x07, 0xd0, 40, 0, 0, 0, 0x01 }, cycle8070);
+    }
+
+    [Theory]
+    [InlineData("Fixed", "")]
+    [InlineData("Fixed", "#fff")]
+    [InlineData("Fixed", "ff5422")]
+    [InlineData("Fixed", "#gggggg")]
+    [InlineData("Fixed", "#1234567")]
+    [InlineData("Fixed", "red")]
+    [InlineData("", "#ff5422")]
+    [InlineData("Rainbow", "#ff5422")]
+    [InlineData("Wave", "#112233")]
+    public void BuildRgbEffectPayloadRejectsMalformedColorOrUnknownEffect(string effect, string color)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            LogitechProtocol.BuildRgbEffectPayload(0, new(effect, color, 80, 4000), isLegacy8070: false));
+    }
+
+    [Fact]
+    public void SetRgbWorksAcrossZonesOn8071AndLegacy8070()
+    {
+        bool useLegacy = false;
+        int persistCalls = 0;
+        List<byte[]> appliedPayloads = [];
+        var replies = new Queue<byte[]>();
+
+        void Send(byte[] pkt)
+        {
+            var r = new byte[20];
+            Array.Copy(pkt, r, 4);
+            switch (pkt[2], pkt[3] >> 4)
+            {
+                case (0, 0):
+                    r[4] = ((pkt[4] << 8) | pkt[5]) switch
+                    {
+                        0x0003 => 1,
+                        0x0005 => 2,
+                        0x1004 => 3,
+                        0x2201 => 4,
+                        0x8071 => useLegacy ? (byte)0 : (byte)7,
+                        0x8070 => useLegacy ? (byte)8 : (byte)0,
+                        _ => 0
+                    };
+                    break;
+                case (1, 0): r[4] = 1; r[8] = 5; break;
+                case (1, 1): r[4] = 0; r[5] = (byte)'M'; r[6] = (byte)'P'; r[7] = (byte)'M'; r[8] = 1; r[9] = 0; break;
+                case (2, 0): r[4] = 11; break;
+                case (2, 1): Encoding.UTF8.GetBytes("G502 X PLUS").CopyTo(r, 4); break;
+                case (2, 2): r[4] = 3; break;
+                case (3, 1): r[4] = 90; break;
+                case (4, 1): new byte[] { 0, 0, 100, 0xe0, 50, 0x64, 0 }.CopyTo(r, 4); break;
+                case (4, 2): r[5] = 0x03; r[6] = 0x20; break;
+                case (7, 0): r[4] = 3; break; // 3 zones on 0x8071
+                case (7, 1): appliedPayloads.Add(pkt[4..18]); break;
+                case (7, 7): persistCalls++; break;
+                case (8, 0): r[4] = 2; break; // 2 zones on legacy 0x8070
+                case (8, 1): appliedPayloads.Add(pkt[4..18]); break;
+            }
+            replies.Enqueue(r);
+        }
+
+        var proto = new LogitechProtocol(1, Send, (buf, _) => { var b = replies.Dequeue(); b.CopyTo(buf, 0); return b.Length; });
+
+        var initial = proto.Inspect(0, "Lightspeed Receiver", CancellationToken.None);
+        Assert.NotNull(initial.Details?.Rgb);
+        Assert.True(initial.Details!.Rgb!.Supported);
+        Assert.Equal(3, initial.Details.Rgb.ZoneCount);
+
+        var updated8071 = proto.SetRgb(5, new("Breathing", "#FF5422", 60, 3000), "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal(1, persistCalls);
+        Assert.Equal(3, appliedPayloads.Count);
+        for (byte z = 0; z < 3; z++)
+        {
+            Assert.Equal(z, appliedPayloads[z][0]);
+            Assert.Equal(0x0a, appliedPayloads[z][1]);
+            Assert.Equal(60, appliedPayloads[z][8]);
+        }
+        Assert.Equal(new MouseRgbInfo(true, 3, "Breathing", "#ff5422", 60, 3000), updated8071.Details?.Rgb);
+
+        // Legacy 0x8070 path
+        useLegacy = true;
+        appliedPayloads.Clear();
+        persistCalls = 0;
+        var updated8070 = proto.SetRgb(5, new("Static", "#0080ff", 50, 4000), "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal(0, persistCalls);
+        Assert.Equal(2, appliedPayloads.Count);
+        Assert.Equal(new byte[] { 0, 0x01, 0x00, 0x40, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, appliedPayloads[0]);
+        Assert.Equal(new byte[] { 1, 0x01, 0x00, 0x40, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, appliedPayloads[1]);
+        Assert.Equal(new MouseRgbInfo(true, 2, "Fixed", "#0080ff", 50, 4000), updated8070.Details?.Rgb);
+    }
+
+    [Fact]
+    public void SetOnboardModeSwitchesBetweenOnboardAndHostAndRejectsMismatch()
+    {
+        byte modeByte = 1; // 1 = Onboard memory, 2 = Host software
+        bool ignoreSet = false;
+        var replies = new Queue<byte[]>();
+
+        void Send(byte[] pkt)
+        {
+            var r = new byte[20];
+            Array.Copy(pkt, r, 4);
+            switch (pkt[2], pkt[3] >> 4)
+            {
+                case (0, 0):
+                    r[4] = ((pkt[4] << 8) | pkt[5]) switch
+                    {
+                        0x0003 => 1,
+                        0x0005 => 2,
+                        0x1004 => 3,
+                        0x2201 => 4,
+                        0x8100 => 6,
+                        _ => 0
+                    };
+                    break;
+                case (1, 0): r[4] = 1; r[8] = 11; break;
+                case (1, 1): r[4] = 0; r[5] = (byte)'M'; r[6] = (byte)'P'; r[7] = (byte)'M'; r[8] = 1; r[9] = 0; break;
+                case (2, 0): r[4] = 11; break;
+                case (2, 1): Encoding.UTF8.GetBytes("G502 X PLUS").CopyTo(r, 4); break;
+                case (2, 2): r[4] = 3; break;
+                case (3, 1): r[4] = 80; break;
+                case (4, 1): new byte[] { 0, 0, 100, 0xe0, 50, 0x64, 0 }.CopyTo(r, 4); break;
+                case (4, 2): r[5] = 0x03; r[6] = 0x20; break;
+                case (6, 0): r[5] = 5; r[7] = 0; r[9] = 13; r[11] = 0; r[12] = 0; break;
+                case (6, 1):
+                    if (!ignoreSet) modeByte = pkt[4];
+                    break;
+                case (6, 2):
+                    r[4] = modeByte;
+                    break;
+                case (6, 4):
+                    r[4] = 0; r[5] = 1;
+                    break;
+            }
+            replies.Enqueue(r);
+        }
+
+        var proto = new LogitechProtocol(1, Send, (buf, _) => { var b = replies.Dequeue(); b.CopyTo(buf, 0); return b.Length; });
+
+        var host = proto.SetOnboardMode(11, onboard: false, "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal("Host software", host.Details?.Mode);
+        Assert.Equal((byte)2, modeByte);
+
+        var onboard = proto.SetOnboardMode(11, onboard: true, "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal("Onboard memory", onboard.Details?.Mode);
+        Assert.Equal((byte)1, modeByte);
+
+        ignoreSet = true;
+        var ex = Assert.Throws<IOException>(() =>
+            proto.SetOnboardMode(11, onboard: false, "Lightspeed Receiver", CancellationToken.None));
+        Assert.Equal("The mouse did not confirm the memory mode change.", ex.Message);
+    }
+
+    [Fact]
+    public void PatchDirectorySlotEnabledUpdatesSlots2To5WithValidCrcAndProtectsProfile1()
+    {
+        var dir = new byte[255];
+        Array.Fill(dir, (byte)0xff);
+        for (int p = 1; p <= 5; p++)
+        {
+            int off = (p - 1) * 4;
+            dir[off] = 0x00;
+            dir[off + 1] = (byte)p;
+            dir[off + 2] = p <= 2 ? (byte)1 : (byte)0;
+            dir[off + 3] = 0x00;
+        }
+        ushort initCrc = LogitechProtocol.Crc16Ccitt(dir.AsSpan(0, 253));
+        dir[253] = (byte)(initCrc >> 8);
+        dir[254] = (byte)initCrc;
+        Assert.True(LogitechProtocol.VerifyCrc16(dir));
+
+        // Disable Profile 2
+        byte[] disabledP2 = LogitechProtocol.PatchDirectorySlotEnabled(dir, 2, enabled: false);
+        Assert.True(LogitechProtocol.VerifyCrc16(disabledP2));
+        Assert.Equal((byte)0, disabledP2[1 * 4 + 2]);
+        Assert.Equal((byte)1, disabledP2[0 * 4 + 2]); // Profile 1 untouched
+        Assert.True(dir.AsSpan(20, 233).SequenceEqual(disabledP2.AsSpan(20, 233)));
+
+        // Enable Profile 5
+        byte[] enabledP5 = LogitechProtocol.PatchDirectorySlotEnabled(disabledP2, 5, enabled: true);
+        Assert.True(LogitechProtocol.VerifyCrc16(enabledP5));
+        Assert.Equal((byte)1, enabledP5[4 * 4 + 2]);
+        Assert.Equal((byte)0, enabledP5[1 * 4 + 2]);
+
+        // Never allow disabling Profile 1
+        Assert.Throws<InvalidOperationException>(() => LogitechProtocol.PatchDirectorySlotEnabled(dir, 1, enabled: false));
+        // Reject invalid inputs
+        Assert.Throws<ArgumentException>(() => LogitechProtocol.PatchDirectorySlotEnabled(new byte[3], 2, enabled: true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LogitechProtocol.PatchDirectorySlotEnabled(dir, 0, enabled: true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LogitechProtocol.PatchDirectorySlotEnabled(new byte[8], 2, enabled: true));
+    }
+
+    [Fact]
+    public void SetProfileEnabledUpdatesDirectoryWithBackupAndRefusesActiveOrProfile1()
+    {
+        var dir = new byte[255];
+        Array.Fill(dir, (byte)0xff);
+        for (int p = 1; p <= 3; p++)
+        {
+            int off = (p - 1) * 4;
+            dir[off] = 0x00;
+            dir[off + 1] = (byte)p;
+            dir[off + 2] = p <= 2 ? (byte)1 : (byte)0;
+            dir[off + 3] = 0x00;
+        }
+        ushort dirCrc = LogitechProtocol.Crc16Ccitt(dir.AsSpan(0, 253));
+        dir[253] = (byte)(dirCrc >> 8);
+        dir[254] = (byte)dirCrc;
+
+        var profileSector = new byte[255];
+        Array.Fill(profileSector, (byte)0xff);
+        profileSector[0] = 1;
+        profileSector[1] = 0;
+        profileSector[2] = 0;
+        profileSector[3] = 0x20;
+        profileSector[4] = 0x03; // 800 DPI
+        ushort pCrc = LogitechProtocol.Crc16Ccitt(profileSector.AsSpan(0, 253));
+        profileSector[253] = (byte)(pCrc >> 8);
+        profileSector[254] = (byte)pCrc;
+
+        int activeProfile = 1;
+        byte[]? writeBuffer = null;
+        int writeOffset = 0;
+        var replies = new Queue<byte[]>();
+
+        void Send(byte[] pkt)
+        {
+            var r = new byte[20];
+            Array.Copy(pkt, r, 4);
+            switch (pkt[2], pkt[3] >> 4)
+            {
+                case (0, 0):
+                    r[4] = ((pkt[4] << 8) | pkt[5]) switch
+                    {
+                        0x0003 => 1,
+                        0x0005 => 2,
+                        0x1004 => 3,
+                        0x2201 => 4,
+                        0x8100 => 6,
+                        _ => 0
+                    };
+                    break;
+                case (1, 0): r[4] = 1; r[8] = 15; break;
+                case (1, 1): r[4] = 0; r[5] = (byte)'M'; r[6] = (byte)'P'; r[7] = (byte)'M'; r[8] = 1; r[9] = 0; break;
+                case (2, 0): r[4] = 11; break;
+                case (2, 1): Encoding.UTF8.GetBytes("G502 X PLUS").CopyTo(r, 4); break;
+                case (2, 2): r[4] = 3; break;
+                case (3, 1): r[4] = 75; break;
+                case (4, 1): new byte[] { 0, 0, 100, 0xe0, 50, 0x64, 0 }.CopyTo(r, 4); break;
+                case (4, 2): r[5] = 0x03; r[6] = 0x20; break;
+                case (6, 0): r[5] = 5; r[7] = 3; r[9] = 13; r[11] = 0; r[12] = 255; break;
+                case (6, 2): r[4] = 1; break;
+                case (6, 4): r[4] = 0; r[5] = (byte)activeProfile; break;
+                case (6, 5):
+                    int secId = (pkt[4] << 8) | pkt[5];
+                    int off = (pkt[6] << 8) | pkt[7];
+                    byte[] src = secId == 0 ? dir : profileSector;
+                    Array.Copy(src, off, r, 4, Math.Min(16, src.Length - off));
+                    break;
+                case (6, 6):
+                    int len = (pkt[8] << 8) | pkt[9];
+                    writeBuffer = new byte[len];
+                    writeOffset = 0;
+                    break;
+                case (6, 7):
+                    if (writeBuffer != null)
+                    {
+                        int copy = Math.Min(16, writeBuffer.Length - writeOffset);
+                        Array.Copy(pkt, 4, writeBuffer, writeOffset, copy);
+                        writeOffset += copy;
+                    }
+                    break;
+                case (6, 8):
+                    if (writeBuffer != null) dir = writeBuffer.ToArray();
+                    break;
+            }
+            replies.Enqueue(r);
+        }
+
+        var proto = new LogitechProtocol(1, Send, (buf, _) => { var b = replies.Dequeue(); b.CopyTo(buf, 0); return b.Length; });
+
+        // Refuses disabling Profile 1 without talking to the mouse
+        Assert.Throws<InvalidOperationException>(() =>
+            proto.SetProfileEnabled(15, 1, enabled: false, "Lightspeed Receiver", null, CancellationToken.None));
+
+        // Refuses disabling currently active profile (Profile 2)
+        activeProfile = 2;
+        Assert.Throws<InvalidOperationException>(() =>
+            proto.SetProfileEnabled(15, 2, enabled: false, "Lightspeed Receiver", null, CancellationToken.None));
+
+        // Switch active back to Profile 1, then disable Profile 2 and enable Profile 3
+        activeProfile = 1;
+        int? backedUpSector = null;
+        byte[]? backedUpBytes = null;
+        var afterDisable = proto.SetProfileEnabled(15, 2, enabled: false, "Lightspeed Receiver",
+            (sec, raw) => { backedUpSector = sec; backedUpBytes = raw; }, CancellationToken.None);
+        Assert.Equal(0, backedUpSector);
+        Assert.NotNull(backedUpBytes);
+        Assert.Equal(255, backedUpBytes!.Length);
+        Assert.False(afterDisable.Details!.Profiles.Single(p => p.Index == 2).Enabled);
+        Assert.True(LogitechProtocol.VerifyCrc16(dir));
+
+        var afterEnable = proto.SetProfileEnabled(15, 3, enabled: true, "Lightspeed Receiver", null, CancellationToken.None);
+        Assert.True(afterEnable.Details!.Profiles.Single(p => p.Index == 3).Enabled);
+        Assert.True(LogitechProtocol.VerifyCrc16(dir));
     }
 }

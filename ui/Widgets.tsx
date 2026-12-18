@@ -28,6 +28,14 @@ export type EasySwitchInfo = {
   hostCount: number;
   currentHost: number;
 };
+export type MouseRgbInfo = {
+  supported: boolean;
+  zoneCount: number;
+  effect: "Off" | "Fixed" | "Breathing" | "Cycle" | string;
+  color: string;
+  brightness: number;
+  speedMs: number;
+};
 export type MouseDetails = {
   transport: string;
   firmware: string | null;
@@ -50,6 +58,7 @@ export type MouseDetails = {
   wheel?: WheelSettingsInfo | null;
   easySwitch?: EasySwitchInfo | null;
   extraControls?: string[] | null;
+  rgb?: MouseRgbInfo | null;
 };
 export type BluetoothBatteryInfo = {
   name: string;

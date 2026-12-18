@@ -321,5 +321,117 @@ public sealed class PrimaryTests
         Assert.Equal("P3", TrayFormatter.FormatMouseProfileLabel(withoutRate));
     }
 
+    [Fact]
+    public void TrayFormatterFormatsSleepingMouseLabel()
+    {
+        Assert.Equal("Mouse: Disconnected", TrayFormatter.FormatMouseLabel(null));
+        Assert.Equal("Mouse: Disconnected", TrayFormatter.FormatMouseLabel(null, sleeping: false));
+        Assert.Equal("Mouse: Sleeping (move to wake)", TrayFormatter.FormatMouseLabel(null, sleeping: true));
+
+        var awake = new LogitechReading(82, 1600, true, "G502 X PLUS", false);
+        Assert.Equal("G502 X PLUS · 82% · 1600 DPI", TrayFormatter.FormatMouseLabel(awake, sleeping: true));
+    }
+
+    [Fact]
+    public void MouseAutoReconnectAutoConnectsHighestPriorityOnStartup()
+    {
+        var policy = new MouseAutoReconnectPolicy();
+        DetectedMouse wired = new("logi:C095", "G502 X PLUS (Wired)", "Logitech", "USB");
+        DetectedMouse wireless = new("logi:C547", "LIGHTSPEED Receiver", "Logitech", "LIGHTSPEED");
+
+        Assert.True(policy.AutoConnectEnabled);
+        Assert.False(policy.Sleeping);
+        Assert.Null(policy.PickReconnectTarget(currentlyConnected: false, activeCandidateId: null, []));
+        Assert.Equal("logi:C095", policy.PickReconnectTarget(currentlyConnected: false, activeCandidateId: null, [wired, wireless]));
+        Assert.Equal("logi:C547", policy.PickReconnectTarget(currentlyConnected: false, activeCandidateId: null, [wireless]));
+    }
+
+    [Fact]
+    public void MouseAutoReconnectRespectsExplicitUserDisconnectUntilUserReconnects()
+    {
+        var policy = new MouseAutoReconnectPolicy();
+        DetectedMouse wireless = new("logi:C547", "LIGHTSPEED Receiver", "Logitech", "LIGHTSPEED");
+
+        policy.OnUserDisconnect();
+        Assert.False(policy.AutoConnectEnabled);
+        Assert.False(policy.Sleeping);
+        Assert.Null(policy.PickReconnectTarget(currentlyConnected: false, activeCandidateId: null, [wireless]));
+        Assert.Null(policy.PickReconnectTarget(currentlyConnected: true, activeCandidateId: "logi:C095", [wireless]));
+
+        policy.OnUserConnect();
+        Assert.True(policy.AutoConnectEnabled);
+        Assert.False(policy.Sleeping);
+        Assert.Equal("logi:C547", policy.PickReconnectTarget(currentlyConnected: false, activeCandidateId: null, [wireless]));
+    }
+
+    [Fact]
+    public void MouseAutoReconnectKeepsAutoConnectEnabledAcrossWirelessSleep()
+    {
+        var policy = new MouseAutoReconnectPolicy();
+        DetectedMouse wireless = new("logi:C547", "LIGHTSPEED Receiver", "Logitech", "LIGHTSPEED");
+
+        policy.OnMouseSleep();
+        Assert.True(policy.AutoConnectEnabled);
+        Assert.True(policy.Sleeping);
+        Assert.Equal("logi:C547", policy.PickReconnectTarget(currentlyConnected: false, activeCandidateId: null, [wireless]));
+
+        policy.OnMouseConnected();
+        Assert.True(policy.AutoConnectEnabled);
+        Assert.False(policy.Sleeping);
+    }
+
+    [Fact]
+    public void MouseAutoReconnectHandsOffSeamlesslyBetweenWiredAndWireless()
+    {
+        var policy = new MouseAutoReconnectPolicy();
+        DetectedMouse wired = new("logi:C095", "G502 X PLUS (Wired)", "Logitech", "USB");
+        DetectedMouse wireless = new("logi:C547", "LIGHTSPEED Receiver", "Logitech", "LIGHTSPEED");
+
+        // Plugging in wired USB-C while connected to wireless receiver hands off to wired.
+        Assert.Equal("logi:C095", policy.PickReconnectTarget(
+            currentlyConnected: true,
+            activeCandidateId: "logi:C547",
+            [wired, wireless]));
+
+        // Unplugging wired USB-C when wireless receiver is still present falls back to wireless.
+        Assert.Equal("logi:C547", policy.PickReconnectTarget(
+            currentlyConnected: true,
+            activeCandidateId: "logi:C095",
+            [wireless]));
+    }
+
+    [Fact]
+    public void MouseAutoReconnectStaysPutWhenActiveConnectionStillPresentAndNoWiredUpgrade()
+    {
+        var policy = new MouseAutoReconnectPolicy();
+        DetectedMouse wired = new("logi:C095", "G502 X PLUS (Wired)", "Logitech", "USB");
+        DetectedMouse wireless = new("logi:C547", "LIGHTSPEED Receiver", "Logitech", "LIGHTSPEED");
+        DetectedMouse razer = new("razer:00B6", "Razer Viper V3 Pro (Wired)", "Razer", "USB");
+
+        // Already connected to wired Logitech -> stay put.
+        Assert.Null(policy.PickReconnectTarget(
+            currentlyConnected: true,
+            activeCandidateId: "logi:C095",
+            [wired, wireless]));
+
+        // Already connected to wireless Logitech and only wireless is present -> stay put.
+        Assert.Null(policy.PickReconnectTarget(
+            currentlyConnected: true,
+            activeCandidateId: "logi:C547",
+            [wireless]));
+
+        // Already connected to wireless Logitech and a non-Logitech USB mouse appears -> stay put.
+        Assert.Null(policy.PickReconnectTarget(
+            currentlyConnected: true,
+            activeCandidateId: "logi:C547",
+            [razer, wireless]));
+
+        // Case-insensitive match on active candidate ID -> stay put.
+        Assert.Null(policy.PickReconnectTarget(
+            currentlyConnected: true,
+            activeCandidateId: "LOGI:c095",
+            [wired, wireless]));
+    }
+
     static void Unexpected() => Assert.Fail("Unexpected device operation.");
 }

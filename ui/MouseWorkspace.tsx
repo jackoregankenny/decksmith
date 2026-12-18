@@ -5,6 +5,7 @@ import {
   BatteryWarning,
   Check,
   ChevronDown,
+  Cpu,
   Crosshair,
   Grid2X2,
   Mouse,
@@ -12,11 +13,16 @@ import {
   Plug,
   RefreshCw,
   Save,
+  Sparkles,
   X,
 } from "lucide-react";
 import { InputLedger, deskInputs } from "./DeskHome";
 import type { useAccessories } from "./Accessories";
-import type { BatteryHistorySnapshot, MouseProfileInfo } from "./Widgets";
+import type {
+  BatteryHistorySnapshot,
+  MouseProfileInfo,
+  MouseRgbInfo,
+} from "./Widgets";
 
 const G502_BUTTON_LABELS: Record<number, string> = {
   1: "Left Click",
@@ -966,6 +972,258 @@ function OnboardProfilePanel({
   );
 }
 
+const RGB_SWATCHES = [
+  { hex: "#ff5422", name: "Decksmith Orange" },
+  { hex: "#fafaf9", name: "Pure White" },
+  { hex: "#38bdf8", name: "Ice Blue" },
+  { hex: "#a855f7", name: "Violet" },
+  { hex: "#22c55e", name: "Emerald" },
+  { hex: "#facc15", name: "Amber" },
+  { hex: "#fb7185", name: "Coral" },
+  { hex: "#6366f1", name: "Indigo" },
+] as const;
+
+const RGB_EFFECTS = [
+  { value: "Off", label: "Off" },
+  { value: "Fixed", label: "Static" },
+  { value: "Breathing", label: "Breathing" },
+  { value: "Cycle", label: "Cycle" },
+] as const;
+
+const RGB_SPEEDS = [
+  { ms: 8000, label: "Slow" },
+  { ms: 4000, label: "Medium" },
+  { ms: 1500, label: "Fast" },
+] as const;
+
+type RgbEffect = (typeof RGB_EFFECTS)[number]["value"];
+
+function normalizeRgbEffect(effect: string): RgbEffect {
+  const lower = (effect || "").toLowerCase();
+  if (lower === "off") return "Off";
+  if (lower === "breathing" || lower === "breathe") return "Breathing";
+  if (lower === "cycle" || lower === "colorcycle") return "Cycle";
+  return "Fixed";
+}
+
+function normalizeRgbHex(color: string): string {
+  const trimmed = (color || "").trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(trimmed)) return trimmed;
+  if (/^[0-9a-f]{6}$/.test(trimmed)) return `#${trimmed}`;
+  return "#ff5422";
+}
+
+function clampRgbBrightness(value: number): number {
+  if (!Number.isFinite(value)) return 80;
+  return Math.max(10, Math.min(100, Math.round(value)));
+}
+
+function nearestSpeedMs(speedMs: number): 8000 | 4000 | 1500 {
+  if (speedMs >= 6000) return 8000;
+  if (speedMs <= 2500) return 1500;
+  return 4000;
+}
+
+function LightsyncRgbCard({
+  rgb,
+  pending,
+  onApply,
+}: {
+  rgb: MouseRgbInfo;
+  pending?: boolean;
+  onApply: (payload: string) => void;
+}) {
+  const serverEffect = normalizeRgbEffect(rgb.effect);
+  const serverColor = normalizeRgbHex(rgb.color);
+  const serverBrightness = clampRgbBrightness(rgb.brightness);
+  const serverSpeed = rgb.speedMs > 0 ? rgb.speedMs : 4000;
+
+  const [effect, setEffect] = useState<RgbEffect>(serverEffect);
+  const [color, setColor] = useState<string>(serverColor);
+  const [brightness, setBrightness] = useState<number>(serverBrightness);
+  const [speedMs, setSpeedMs] = useState<number>(serverSpeed);
+
+  useEffect(() => {
+    setEffect(serverEffect);
+    setColor(serverColor);
+    setBrightness(serverBrightness);
+    setSpeedMs(serverSpeed);
+  }, [serverEffect, serverColor, serverBrightness, serverSpeed]);
+
+  const showColor = effect === "Fixed" || effect === "Breathing";
+  const showSpeed = effect === "Breathing" || effect === "Cycle";
+  const isDirty =
+    effect !== serverEffect ||
+    (effect !== "Off" && brightness !== serverBrightness) ||
+    (showColor && color !== serverColor) ||
+    (showSpeed && speedMs !== serverSpeed);
+
+  const selectedSpeedPreset = nearestSpeedMs(speedMs);
+
+  return (
+    <section className="msSurface" aria-label="LIGHTSYNC RGB lighting">
+      <div className="msSectionBar">
+        <span className="msMicroLabel">
+          <Sparkles size={12} aria-hidden />
+          LIGHTSYNC RGB
+        </span>
+        <span className="msMicroRight">
+          {rgb.effect === "Off"
+            ? "Off · Max battery life"
+            : `${rgb.zoneCount} LED ${rgb.zoneCount === 1 ? "zone" : "zones"}`}
+        </span>
+      </div>
+
+      <div className="msRgbGrid">
+        <div className="msRgbRow">
+          <span className="msRgbLabel">Effect</span>
+          <div className="msSegmentGroup" role="group" aria-label="RGB effect">
+            {RGB_EFFECTS.map((opt) => {
+              const isActive = effect === opt.value;
+              const disableOff =
+                opt.value === "Off" && isActive && serverEffect === "Off";
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={"msSegBtn" + (isActive ? " active" : "")}
+                  disabled={pending || disableOff}
+                  onClick={() => {
+                    setEffect(opt.value);
+                    if (opt.value === "Off") {
+                      onApply(
+                        JSON.stringify({
+                          effect: "Off",
+                          color,
+                          brightness,
+                          speedMs,
+                        }),
+                      );
+                    }
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {showColor && (
+          <div className="msRgbRow">
+            <span className="msRgbLabel">Color</span>
+            <div className="msRgbSwatches">
+              {RGB_SWATCHES.map((swatch) => {
+                const selected = color.toLowerCase() === swatch.hex;
+                return (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    className={"msRgbSwatch" + (selected ? " active" : "")}
+                    style={{ background: swatch.hex }}
+                    aria-label={swatch.name}
+                    aria-pressed={selected}
+                    title={`${swatch.name} (${swatch.hex.toUpperCase()})`}
+                    disabled={pending}
+                    onClick={() => setColor(swatch.hex)}
+                  />
+                );
+              })}
+              <input
+                type="color"
+                aria-label="Custom RGB color"
+                className="msRgbColorPick"
+                value={color}
+                disabled={pending}
+                title="Custom RGB color"
+                onChange={(e) => setColor(e.target.value.toLowerCase())}
+              />
+              <span className="msRgbHex">{color.toUpperCase()}</span>
+            </div>
+          </div>
+        )}
+
+        {effect !== "Off" && (
+          <>
+            <div className="msRgbRow msRgbSliderRow">
+              <span className="msRgbLabel">Brightness</span>
+              <div className="msRgbSliderWrap">
+                <input
+                  aria-label="RGB brightness"
+                  className="msRange"
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={1}
+                  value={brightness}
+                  disabled={pending}
+                  style={
+                    {
+                      "--progress": `${((brightness - 10) / 90) * 100}%`,
+                    } as CSSProperties
+                  }
+                  onChange={(e) => setBrightness(Number(e.target.value))}
+                />
+                <output className="msRgbValue">{brightness}%</output>
+              </div>
+            </div>
+
+            <div className="msRgbRow msRgbFooter">
+              {showSpeed ? (
+                <div className="msRgbSpeedWrap">
+                  <span className="msRgbLabel">Speed</span>
+                  <div
+                    className="msSegmentGroup"
+                    role="group"
+                    aria-label="RGB effect speed"
+                  >
+                    {RGB_SPEEDS.map((s) => (
+                      <button
+                        key={s.ms}
+                        type="button"
+                        className={
+                          "msSegBtn" +
+                          (selectedSpeedPreset === s.ms ? " active" : "")
+                        }
+                        disabled={pending}
+                        onClick={() => setSpeedMs(s.ms)}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <span className="msRgbPreviewMeta">
+                  <i className="msRgbDot" style={{ background: color }} />
+                  Static · {brightness}% brightness
+                </span>
+              )}
+              <button
+                type="button"
+                className={(isDirty ? "primary" : "soft") + " msRgbApplyBtn"}
+                disabled={pending}
+                onClick={() =>
+                  onApply(
+                    JSON.stringify({
+                      effect,
+                      color,
+                      brightness,
+                      speedMs,
+                    }),
+                  )
+                }
+              >
+                {pending ? "Applying…" : "Apply lighting"}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function MouseWorkspace({
   state,
   openControllers,
@@ -1343,6 +1601,37 @@ export function MouseWorkspace({
                 </div>
               </section>
 
+              {/* G HUB Host Mode Helper Banner */}
+              {details?.mode === "Host software" && (
+                <div
+                  className="msModeBanner"
+                  role="region"
+                  aria-label="G HUB Host Mode active"
+                >
+                  <div className="msModeBannerInfo">
+                    <span className="msModeBannerIcon" aria-hidden>
+                      <Cpu size={16} />
+                    </span>
+                    <div className="msModeBannerCopy">
+                      <strong>G HUB Host Mode active</strong>
+                      <small>
+                        Switch to Onboard Memory so your DPI stages, Sniper
+                        button, and profiles run natively without Logitech
+                        software.
+                      </small>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="primary msModeBannerBtn"
+                    disabled={feedback.mouse.pending}
+                    onClick={() => request("mouse", "onboardMode", "true")}
+                  >
+                    Switch to Onboard Memory
+                  </button>
+                </div>
+              )}
+
               {/* Precision Sensitivity & Polling Console */}
               <section className="msSurface">
                 <div className="msSectionBar">
@@ -1650,6 +1939,15 @@ export function MouseWorkspace({
                 </section>
               )}
 
+              {/* LIGHTSYNC RGB Lighting Studio (only when mouse reports RGB support) */}
+              {details?.rgb?.supported && (
+                <LightsyncRgbCard
+                  rgb={details.rgb}
+                  pending={feedback.mouse.pending}
+                  onApply={(payload) => request("mouse", "rgb", payload)}
+                />
+              )}
+
               {/* Onboard Profiles & Stored Button Ledger */}
               {((details && details.profiles.length > 0) ||
                 buttonRows.length > 0) && (
@@ -1660,39 +1958,113 @@ export function MouseWorkspace({
                         ? "Onboard profiles & buttons"
                         : "Hardware controls"}
                     </span>
-                    {details && details.profiles.length > 0 && (
-                      <span className="msMicroRight">
-                        {details.profiles.filter((p) => p.enabled).length} of{" "}
-                        {details.profileCount ?? details.profiles.length}{" "}
-                        enabled
-                        {canRemapButtons ? " · Click any button to remap" : ""}
-                      </span>
-                    )}
+                    <div className="msSectionRight">
+                      {details && details.profiles.length > 0 && (
+                        <span className="msMicroRight">
+                          {details.profiles.filter((p) => p.enabled).length} of{" "}
+                          {details.profileCount ?? details.profiles.length}{" "}
+                          enabled
+                          {canRemapButtons ? " · Click any button to remap" : ""}
+                        </span>
+                      )}
+                      {(details?.mode === "Onboard memory" ||
+                        details?.mode === "Host software") && (
+                        <div
+                          className="msSegmentGroup msCompactSeg"
+                          role="group"
+                          aria-label="Memory mode"
+                        >
+                          <button
+                            type="button"
+                            className={
+                              "msSegBtn" +
+                              (details.mode === "Onboard memory"
+                                ? " active"
+                                : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending ||
+                              details.mode === "Onboard memory"
+                            }
+                            title="Run profiles, DPI stages, and buttons natively from onboard memory"
+                            onClick={() =>
+                              request("mouse", "onboardMode", "true")
+                            }
+                          >
+                            Onboard
+                          </button>
+                          <button
+                            type="button"
+                            className={
+                              "msSegBtn" +
+                              (details.mode === "Host software"
+                                ? " active"
+                                : "")
+                            }
+                            disabled={
+                              feedback.mouse.pending ||
+                              details.mode === "Host software"
+                            }
+                            title="Delegate mouse profiles to host software"
+                            onClick={() =>
+                              request("mouse", "onboardMode", "false")
+                            }
+                          >
+                            Host
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {details && details.profiles.length > 0 && (
                     <div className="msProfileToolbar">
                       <div className="msSegmentGroup">
-                        {details.profiles.map((p) => (
-                          <button
-                            key={p.index}
-                            type="button"
-                            className={"msSegBtn" + (p.active ? " active" : "")}
-                            disabled={
-                              feedback.mouse.pending || !p.enabled || p.active
-                            }
-                            onClick={() =>
-                              request("mouse", "profile", String(p.index))
-                            }
-                          >
-                            P{p.index}
-                            {p.enabled && p.reportRateHz
-                              ? ` · ${p.reportRateHz}Hz`
-                              : !p.enabled
-                                ? " · Off"
-                                : ""}
-                          </button>
-                        ))}
+                        {details.profiles.map((p) => {
+                          const canEnable = !p.enabled && p.index >= 2;
+                          return (
+                            <button
+                              key={p.index}
+                              type="button"
+                              className={
+                                "msSegBtn" +
+                                (p.active ? " active" : "") +
+                                (canEnable ? " msSlotOff" : "")
+                              }
+                              disabled={
+                                feedback.mouse.pending ||
+                                p.active ||
+                                (!p.enabled && !canEnable)
+                              }
+                              title={
+                                canEnable
+                                  ? `Click to enable onboard Profile ${p.index}`
+                                  : p.active
+                                    ? `Profile ${p.index} is active`
+                                    : `Switch to onboard Profile ${p.index}`
+                              }
+                              onClick={() =>
+                                canEnable
+                                  ? request(
+                                      "mouse",
+                                      "profileEnable",
+                                      JSON.stringify({
+                                        profile: p.index,
+                                        enabled: true,
+                                      }),
+                                    )
+                                  : request("mouse", "profile", String(p.index))
+                              }
+                            >
+                              P{p.index}
+                              {p.enabled && p.reportRateHz
+                                ? ` · ${p.reportRateHz}Hz`
+                                : !p.enabled
+                                  ? " · Off"
+                                  : ""}
+                            </button>
+                          );
+                        })}
                       </div>
                       {activeProfile && activeProfile.buttons.length > 0 && (
                         <div className="msSegmentGroup">

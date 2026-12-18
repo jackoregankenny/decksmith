@@ -80,7 +80,10 @@ type Operation =
   | "smartShift"
   | "scrollInvert"
   | "thumbInvert"
-  | "host";
+  | "host"
+  | "onboardMode"
+  | "rgb"
+  | "profileEnable";
 type Feedback = { pending?: boolean; error?: string };
 export function useAccessories(snapshot?: Snapshot) {
   const [values, update] = useState<Accessories>({});

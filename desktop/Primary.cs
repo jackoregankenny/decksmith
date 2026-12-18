@@ -159,6 +159,58 @@ internal sealed class LowBatteryAlertTracker
     }
 }
 
+internal sealed class MouseAutoReconnectPolicy
+{
+    public bool AutoConnectEnabled { get; private set; } = true;
+    public bool Sleeping { get; private set; }
+
+    public void OnUserConnect()
+    {
+        AutoConnectEnabled = true;
+        Sleeping = false;
+    }
+
+    public void OnUserDisconnect()
+    {
+        AutoConnectEnabled = false;
+        Sleeping = false;
+    }
+
+    public void OnMouseSleep()
+    {
+        Sleeping = true;
+    }
+
+    public void OnMouseConnected()
+    {
+        Sleeping = false;
+    }
+
+    public string? PickReconnectTarget(bool currentlyConnected, string? activeCandidateId, DetectedMouse[] detected)
+    {
+        if (!AutoConnectEnabled || detected is not { Length: > 0 }) return null;
+        if (!currentlyConnected) return detected[0].Id;
+
+        if (activeCandidateId != null)
+        {
+            if (!detected.Any(m => string.Equals(m.Id, activeCandidateId, StringComparison.OrdinalIgnoreCase)))
+                return detected[0].Id;
+
+            if (IsLogitechWired(detected[0]) && !IsLogitechWiredId(activeCandidateId))
+                return detected[0].Id;
+        }
+
+        return null;
+    }
+
+    static bool IsLogitechWired(DetectedMouse m) =>
+        string.Equals(m.Vendor, "Logitech", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(m.Transport, "USB", StringComparison.OrdinalIgnoreCase);
+
+    static bool IsLogitechWiredId(string id) =>
+        id.StartsWith("logi:C0", StringComparison.OrdinalIgnoreCase);
+}
+
 internal sealed record TrayPageItem(string Id, string Name);
 
 internal sealed record TrayDeskProfileItem(
@@ -341,9 +393,9 @@ internal static class TrayFormatter
         return trimmed.Length > 0 ? trimmed : "Mouse";
     }
 
-    public static string FormatMouseLabel(LogitechReading? mouse)
+    public static string FormatMouseLabel(LogitechReading? mouse, bool sleeping = false)
     {
-        if (mouse == null) return "Mouse: Disconnected";
+        if (mouse == null) return sleeping ? "Mouse: Sleeping (move to wake)" : "Mouse: Disconnected";
 
         List<string> parts = [ShortMouseName(mouse.Name)];
         if (mouse.Battery is int battery)
@@ -460,7 +512,7 @@ sealed partial class Editor
 
         menu.Items.Add(new ToolStripSeparator());
 
-        trayMouseStatusItem = new ToolStripMenuItem(TrayFormatter.FormatMouseLabel(reading))
+        trayMouseStatusItem = new ToolStripMenuItem(TrayFormatter.FormatMouseLabel(reading, mouseAutoReconnect.Sleeping))
         {
             Enabled = false
         };
@@ -703,7 +755,7 @@ sealed partial class Editor
             trayDeckLiveItem.Text = TrayFormatter.FormatDeckActionLabel(devices.DeckConnected, live.Armed);
 
         if (trayMouseStatusItem != null)
-            trayMouseStatusItem.Text = TrayFormatter.FormatMouseLabel(reading);
+            trayMouseStatusItem.Text = TrayFormatter.FormatMouseLabel(reading, mouseAutoReconnect.Sleeping);
 
         if (trayMouseProfilesMenu != null)
         {

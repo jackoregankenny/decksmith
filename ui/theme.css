@@ -1061,6 +1061,70 @@ html[data-theme="dark"] .msPowerSummary strong {
   color: #e8eaf0;
 }
 
+/* Onboard Mode Banner, Disabled Slot Enable & LIGHTSYNC RGB Studio (Dark) */
+html[data-theme="dark"] .msSegBtn.msSlotOff {
+  color: #7c808e;
+}
+
+html[data-theme="dark"] .msSegBtn.msSlotOff:hover:not(:disabled) {
+  background: #ffffff12;
+  color: #f0f2f6;
+  border-color: #464a58;
+}
+
+html[data-theme="dark"] .msModeBanner {
+  background: #281d1a;
+  border-color: #5b3224;
+  box-shadow: 0 1px 2px #00000044;
+}
+
+html[data-theme="dark"] .msModeBannerIcon {
+  background: #ff622b26;
+  color: #ff946b;
+}
+
+html[data-theme="dark"] .msModeBannerCopy strong {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .msModeBannerCopy small {
+  color: #b4b8c4;
+}
+
+html[data-theme="dark"] .msRgbRow + .msRgbRow {
+  border-top-color: var(--line);
+}
+
+html[data-theme="dark"] .msRgbLabel,
+html[data-theme="dark"] .msRgbValue {
+  color: #e4e6ee;
+}
+
+html[data-theme="dark"] .msRgbSwatch {
+  border-color: #ffffff28;
+}
+
+html[data-theme="dark"] .msRgbSwatch.active {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px #f0f2f6;
+}
+
+html[data-theme="dark"] .msRgbColorPick {
+  background: #23252d;
+  border-color: #3a3e4c;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .msRgbHex {
+  background: #24262f;
+  color: #b8bcc8;
+}
+
+html[data-theme="dark"] .msRgbDot {
+  border-color: #ffffff30;
+}
+
 /* Unified Desk Profiles Strip & Customize Editor (Dark) */
 html[data-theme="dark"] .dhCustomizeBtn {
   color: #a6aab6;
