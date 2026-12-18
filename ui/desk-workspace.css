@@ -1261,10 +1261,184 @@
 }
 
 @container studio (max-width: 820px) {
-  .dhWorkbench {
+  .dhWorkbench,
+  .dhGlanceGrid,
+  .dhAdvGrid {
     grid-template-columns: minmax(0, 1fr);
   }
   .dhLightBarSliders {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Calm Glance Desk Layout */
+main.deviceWorkspace.dhCalmRoot {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dhCalmWrap {
+  min-width: 0;
+}
+
+.dhCalmScroll {
+  padding: 20px 24px 28px;
+}
+
+.dhCalmContainer {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dhGlanceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.dhGlanceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.dhMouseGlanceBody {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.dhMouseGlanceBody .msHardwareStage {
+  width: 122px;
+  min-height: 174px;
+  padding: 10px 6px;
+}
+
+.dhMouseGlanceBody .msSvg {
+  width: 106px;
+  height: auto;
+}
+
+.dhMouseGlanceMetrics {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dhStatPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dhGlanceMeta {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.dhDeckGlance {
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.dhDeckGlance:hover {
+  border-color: #3d404b;
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 12px 24px -16px #000000aa;
+}
+
+.dhCardFootAction {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.dhStudioBtn {
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-weight: 560;
+}
+
+.dhInputsStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid #e4e3de;
+}
+
+.dhInputPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dhInputPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f3f2ee;
+  border: 1px solid #e3e2dd;
+  font-size: 11.5px;
+  font-weight: 540;
+  color: #24262b;
+}
+
+.dhInputPillName {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dhInputPillPct {
+  font:
+    650 10.5px Consolas,
+    monospace;
+  color: var(--charge);
+}
+
+.dhInputPillPct.warn {
+  color: #c27803;
+}
+
+.dhInputPillPct.critical {
+  color: #c93b2b;
+}
+
+.dhAdvDrawer {
+  padding: 16px 18px;
+}
+
+.dhAdvGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.dhAdvCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dhAdvCol h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 640;
+  color: #1c1d20;
 }

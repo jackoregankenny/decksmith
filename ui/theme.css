@@ -1622,3 +1622,18 @@ html[data-theme="dark"] .wsProfileSelect {
 html[data-theme="dark"] .wsProfileSelect:hover {
   border-color: #464b5c;
 }
+
+html[data-theme="dark"] .dhInputsStrip {
+  background: #1a1c22;
+  border-color: #2a2d37;
+}
+
+html[data-theme="dark"] .dhInputPill {
+  background: #22252e;
+  border-color: #323643;
+  color: #e6e8ef;
+}
+
+html[data-theme="dark"] .dhAdvCol h3 {
+  color: #f0f2f6;
+}
