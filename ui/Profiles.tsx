@@ -1,6 +1,11 @@
 import { ArrowRight, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { type Config, profileAppSchema } from "./model";
+import {
+  type Config,
+  type DeskProfile,
+  defaultDeskProfiles,
+  profileAppSchema,
+} from "./model";
 
 export function appPage(config: Config, app: string | null): string | null {
   if (!config.followApps || !app || !profileAppSchema.safeParse(app).success)
@@ -10,6 +15,19 @@ export function appPage(config: Config, app: string | null): string | null {
   return rule && config.pages.some((p) => p.id === rule.page)
     ? rule.page
     : null;
+}
+
+export function appDeskProfile(
+  config: Config,
+  deskProfiles: DeskProfile[],
+  app: string | null,
+): DeskProfile | null {
+  if (!config.followApps || !app || !profileAppSchema.safeParse(app).success)
+    return null;
+  const name = app.toLowerCase();
+  return (
+    deskProfiles.find((p) => p.app && p.app.toLowerCase() === name) ?? null
+  );
 }
 
 export function Profiles({
@@ -174,6 +192,21 @@ export function Profiles({
           })}
         </ul>
       )}
+      {(() => {
+        const linked = (
+          config.deskProfiles?.length
+            ? config.deskProfiles
+            : defaultDeskProfiles(pages)
+        ).filter((p) => Boolean(p.app));
+        if (!linked.length) return null;
+        return (
+          <p className="deskProfileAppNote">
+            Desk Profiles also follow:{" "}
+            {linked.map((p) => `${p.app} → ${p.name}`).join(" · ")}. Edit them
+            in Desk → Customize.
+          </p>
+        );
+      })()}
     </div>
   );
 }

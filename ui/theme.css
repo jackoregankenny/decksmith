@@ -981,3 +981,155 @@ html[data-theme="dark"] .canvas .deck {
   outline: 1px solid #ffffff21;
   outline-offset: -1px;
 }
+
+/* Interactive Mouse Button Mapper, DPI-Shift Bar & Power-User Drawer (Dark) */
+html[data-theme="dark"] .msLedgerItem {
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .msLedgerItem.editing {
+  background: #23252d;
+  border-color: #363946;
+}
+
+html[data-theme="dark"] .msLedgerRowBtn {
+  color: #e4e6ee;
+}
+
+html[data-theme="dark"] .msLedgerRowBtn:hover:not(:disabled) {
+  background: #252730;
+}
+
+html[data-theme="dark"] .msLedgerItem.editing .msLedgerRowBtn:hover:not(:disabled) {
+  background: transparent;
+}
+
+html[data-theme="dark"] .msBtnPhysical {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .msBtnAction {
+  color: #a4a8b4;
+}
+
+html[data-theme="dark"] .msBtnAction.inherited {
+  color: #747885;
+}
+
+html[data-theme="dark"] .msBtnEditor {
+  border-top-color: #333642;
+}
+
+html[data-theme="dark"] .msShiftBar {
+  background: #22242c;
+  border-color: #323542;
+}
+
+html[data-theme="dark"] .msShiftBar.needsWire {
+  background: #2a1e1b;
+  border-color: #5b3124;
+}
+
+html[data-theme="dark"] .msShiftIcon {
+  background: #2c2f39;
+  color: #d8dbe4;
+}
+
+html[data-theme="dark"] .msShiftBar.needsWire .msShiftIcon {
+  background: #ff622b26;
+  color: #ff946b;
+}
+
+html[data-theme="dark"] .msShiftTitle {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .msShiftTag {
+  background: #2e313c;
+  color: #b8bcc8;
+}
+
+html[data-theme="dark"] .msShiftCopy small b {
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .msPowerSummary:hover {
+  background: #ffffff06;
+}
+
+html[data-theme="dark"] .msPowerSummary strong {
+  color: #e8eaf0;
+}
+
+/* Unified Desk Profiles Strip & Customize Editor (Dark) */
+html[data-theme="dark"] .dhCustomizeBtn {
+  color: #a6aab6;
+}
+
+html[data-theme="dark"] .dhCustomizeBtn:hover:not(:disabled) {
+  background: #262932;
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .dhCustomizeBtn.active {
+  background: #eceef2;
+  color: #141518;
+}
+
+html[data-theme="dark"] .dhProfilePill {
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .dhProfilePill:hover:not(:disabled) {
+  background: #24262e;
+  border-color: #424656;
+}
+
+html[data-theme="dark"] .dhProfilePill.active {
+  background: #121317;
+  border-color: var(--accent);
+  color: #f4f5f8;
+  box-shadow:
+    0 6px 18px -8px #00000099,
+    inset 0 0 0 1px #ff622b40;
+}
+
+html[data-theme="dark"] .dhProfilePill.active:hover:not(:disabled) {
+  background: #181a20;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dhProfileDot {
+  background: #484b56;
+}
+
+html[data-theme="dark"] .dhEditorHeadCopy strong,
+html[data-theme="dark"] .dhEditorRowInfo strong {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .dhFollowToggle {
+  color: #b4b8c4;
+}
+
+html[data-theme="dark"] .dhFollowToggle code {
+  background: #262932;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .dhEditorRow {
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .dhEditorRow.editing {
+  background: #ff622b1e;
+}
+
+html[data-theme="dark"] .dhProfileForm {
+  background: #22242c;
+  border-color: #323542;
+}
+
+html[data-theme="dark"] .dhFormGrid label {
+  color: #a6aab6;
+}

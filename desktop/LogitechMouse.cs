@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using HidSharp;
 
@@ -62,12 +63,18 @@ internal sealed record LogitechReading(
     bool? Charging = null,
     MouseDetails? Details = null);
 
+internal sealed record OnboardButtonPatch(
+    int Index,      // 1-based button slot (1..16)
+    string Layer,   // "normal" or "shift"
+    string Action); // canonical action name
+
 internal sealed record OnboardProfileUpdate(
     int Profile,
     int[] DpiStages,
     int DefaultIndex,
     int ShiftIndex,
-    int ReportRateHz);
+    int ReportRateHz,
+    OnboardButtonPatch[]? Buttons = null);
 
 internal sealed record SmartShiftUpdate(
     string Mode, // "Ratchet" or "Free-spin"
@@ -677,6 +684,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         if (update.DefaultIndex < 0 || update.DefaultIndex >= update.DpiStages.Length ||
             update.ShiftIndex < 0 || update.ShiftIndex >= update.DpiStages.Length)
             throw new ArgumentOutOfRangeException(nameof(update), "Default and DPI-Shift indices must point to a valid stage.");
+        ValidateButtonPatches(update.Buttons);
 
         var (unit, _, _, _) = VerifyIdentity(expectedUnit, token);
         Unit = unit;
@@ -721,7 +729,9 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         WriteSector(obIndex, update.Profile, patched, token);
 
         var verify = ReadSector(obIndex, update.Profile, sectorSize, token);
-        if (!VerifyCrc16(verify) || !verify.AsSpan(0, 13).SequenceEqual(patched.AsSpan(0, 13)))
+        bool buttonsMatch = update.Buttons is not { Length: > 0 } ||
+            verify.AsSpan(0x20, 0x80).SequenceEqual(patched.AsSpan(0x20, 0x80));
+        if (!VerifyCrc16(verify) || !verify.AsSpan(0, 13).SequenceEqual(patched.AsSpan(0, 13)) || !buttonsMatch)
             throw new IOException("Mouse onboard memory readback did not match the written profile.");
 
         int active = Word(Request(obIndex, 4, token), 0);
@@ -729,6 +739,22 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             Request(obIndex, 3, token, 0, (byte)update.Profile);
 
         return Inspect(Unit, transport, token);
+    }
+
+    private static void ValidateButtonPatches(OnboardButtonPatch[]? buttons)
+    {
+        if (buttons is not { Length: > 0 }) return;
+        foreach (var patch in buttons)
+        {
+            if (patch is null)
+                throw new ArgumentException("Button patch entry cannot be null.");
+            if (patch.Index is < 1 or > 16)
+                throw new ArgumentOutOfRangeException(nameof(buttons), $"Button index {patch.Index} out of range (expected 1..16).");
+            if (!string.Equals(patch.Layer, "normal", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(patch.Layer, "shift", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"Unsupported button layer '{patch.Layer}' (expected 'normal' or 'shift').");
+            _ = EncodeButton(patch.Action);
+        }
     }
 
     internal static byte[] PatchFormat5Profile(byte[] original, OnboardProfileUpdate update)
@@ -742,6 +768,27 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         {
             ushort dpi = i < update.DpiStages.Length ? (ushort)update.DpiStages[i] : (ushort)0;
             BinaryPrimitives.WriteUInt16LittleEndian(next.AsSpan(3 + i * 2, 2), dpi);
+        }
+        if (update.Buttons is { Length: > 0 })
+        {
+            foreach (var patch in update.Buttons)
+            {
+                if (patch is null)
+                    throw new ArgumentException("Button patch entry cannot be null.");
+                if (patch.Index is < 1 or > 16)
+                    throw new ArgumentOutOfRangeException(nameof(update), $"Button index {patch.Index} out of range (expected 1..16).");
+                int baseOff;
+                if (string.Equals(patch.Layer, "normal", StringComparison.OrdinalIgnoreCase))
+                    baseOff = 0x20;
+                else if (string.Equals(patch.Layer, "shift", StringComparison.OrdinalIgnoreCase))
+                    baseOff = 0x60;
+                else
+                    throw new ArgumentException($"Unsupported button layer '{patch.Layer}' (expected 'normal' or 'shift').");
+
+                int off = baseOff + (patch.Index - 1) * 4;
+                byte[] encoded = EncodeButton(patch.Action);
+                encoded.CopyTo(next.AsSpan(off, 4));
+            }
         }
         ushort crc = Crc16Ccitt(next.AsSpan(0, next.Length - 2));
         BinaryPrimitives.WriteUInt16BigEndian(next.AsSpan(next.Length - 2, 2), crc);
@@ -1091,6 +1138,110 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         };
         if (key.Length > 0) parts.Add(key);
         return parts.Count > 0 ? string.Join("+", parts) : "Key";
+    }
+
+    internal static byte[] EncodeButton(string action)
+    {
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException($"Unsupported mouse button action '{action}'.");
+
+        string trimmed = action.Trim();
+        byte[]? known = trimmed.ToLowerInvariant() switch
+        {
+            "disabled" => [0x00, 0x00, 0x00, 0x00],
+            // Mouse buttons
+            "left click" => [0x80, 0x01, 0x00, 0x01],
+            "right click" => [0x80, 0x01, 0x00, 0x02],
+            "middle click" => [0x80, 0x01, 0x00, 0x04],
+            "back" => [0x80, 0x01, 0x00, 0x08],
+            "forward" => [0x80, 0x01, 0x00, 0x10],
+            // Logitech Special / DPI / Profile functions
+            "dpi down" => [0x90, 0x01, 0x00, 0x00],
+            "dpi up" => [0x90, 0x02, 0x00, 0x00],
+            "dpi cycle" => [0x90, 0x03, 0x00, 0x00],
+            "dpi shift" => [0x90, 0x04, 0x00, 0x00],
+            "default dpi" => [0x90, 0x05, 0x00, 0x00],
+            "profile up" => [0x90, 0x06, 0x00, 0x00],
+            "profile down" => [0x90, 0x07, 0x00, 0x00],
+            "profile cycle" => [0x90, 0x08, 0x00, 0x00],
+            "g-shift" => [0x90, 0x0a, 0x00, 0x00],
+            "tilt left" => [0x90, 0x10, 0x00, 0x00],
+            "tilt right" => [0x90, 0x11, 0x00, 0x00],
+            "battery level" => [0x90, 0x12, 0x00, 0x00],
+            // Consumer / Media
+            "next track" => [0x80, 0x03, 0x00, 0xb5],
+            "prev track" => [0x80, 0x03, 0x00, 0xb6],
+            "stop" => [0x80, 0x03, 0x00, 0xb7],
+            "play / pause" => [0x80, 0x03, 0x00, 0xcd],
+            "mute" => [0x80, 0x03, 0x00, 0xe2],
+            "vol up" => [0x80, 0x03, 0x00, 0xe9],
+            "vol down" => [0x80, 0x03, 0x00, 0xea],
+            _ => null
+        };
+        if (known != null) return known;
+
+        string[] tokens = trimmed.Split('+');
+        byte mods = 0;
+        byte usage = 0;
+        bool hasKey = false;
+        foreach (string raw in tokens)
+        {
+            string tok = raw.Trim();
+            if (tok.Length == 0)
+                throw new ArgumentException($"Unsupported mouse button action '{action}'.");
+
+            byte modBit = tok.ToLowerInvariant() switch
+            {
+                "ctrl" => 0x01,
+                "shift" => 0x02,
+                "alt" => 0x04,
+                "win" => 0x08,
+                _ => 0
+            };
+            if (modBit != 0)
+            {
+                if (hasKey || (mods & modBit) != 0)
+                    throw new ArgumentException($"Unsupported mouse button action '{action}'.");
+                mods |= modBit;
+                continue;
+            }
+
+            if (hasKey || !TryParseKeyUsage(tok, out usage))
+                throw new ArgumentException($"Unsupported mouse button action '{action}'.");
+            hasKey = true;
+        }
+
+        if (mods == 0 && !hasKey)
+            throw new ArgumentException($"Unsupported mouse button action '{action}'.");
+
+        return [0x80, 0x02, mods, usage];
+    }
+
+    private static bool TryParseKeyUsage(string token, out byte usage)
+    {
+        if (token.Length == 1)
+        {
+            char c = char.ToUpperInvariant(token[0]);
+            if (c is >= 'A' and <= 'Z') { usage = (byte)(0x04 + (c - 'A')); return true; }
+            if (c is >= '1' and <= '9') { usage = (byte)(0x1e + (c - '1')); return true; }
+            if (c == '0') { usage = 0x27; return true; }
+        }
+        if (token.Length is 2 or 3 && (token[0] is 'F' or 'f') && token[1] != '0' &&
+            int.TryParse(token.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out int fn))
+        {
+            if (fn is >= 1 and <= 12) { usage = (byte)(0x39 + fn); return true; }
+            if (fn is >= 13 and <= 24) { usage = (byte)(0x68 + fn - 13); return true; }
+        }
+        usage = token.ToLowerInvariant() switch
+        {
+            "enter" => 0x28,
+            "esc" => 0x29,
+            "backspace" => 0x2a,
+            "tab" => 0x2b,
+            "space" => 0x2c,
+            _ => 0
+        };
+        return usage != 0;
     }
 
     private string[] ReadFeatureLabels(CancellationToken token)

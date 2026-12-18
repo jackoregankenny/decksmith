@@ -3,15 +3,252 @@ import {
   Battery,
   BatteryCharging,
   BatteryWarning,
+  Check,
+  ChevronDown,
+  Crosshair,
   Grid2X2,
   Mouse,
+  Pencil,
   Plug,
   RefreshCw,
   Save,
+  X,
 } from "lucide-react";
 import { InputLedger, deskInputs } from "./DeskHome";
 import type { useAccessories } from "./Accessories";
 import type { BatteryHistorySnapshot, MouseProfileInfo } from "./Widgets";
+
+const G502_BUTTON_LABELS: Record<number, string> = {
+  1: "Left Click",
+  2: "Right Click",
+  3: "Middle Click",
+  4: "Thumb Back (G4)",
+  5: "Thumb Forward (G5)",
+  6: "Thumb Sniper / DPI-Shift",
+  7: "Index Down (G7)",
+  8: "Index Up (G8)",
+  9: "Wheel Tilt Left",
+  10: "Wheel Tilt Right",
+  11: "Top Mode (G9)",
+};
+
+const GENERIC_BUTTON_LABELS: Record<number, string> = {
+  1: "Left Click",
+  2: "Right Click",
+  3: "Middle Click",
+  4: "Side Back",
+  5: "Side Forward",
+  6: "Button 6",
+  7: "Button 7",
+  8: "Button 8",
+  9: "Wheel Tilt Left",
+  10: "Wheel Tilt Right",
+  11: "Button 11",
+};
+
+function physicalButtonLabel(
+  btnIndex: number,
+  mouseName?: string | null,
+): string {
+  const isG502 = /g502/i.test(mouseName ?? "");
+  if (isG502 && G502_BUTTON_LABELS[btnIndex]) {
+    return G502_BUTTON_LABELS[btnIndex];
+  }
+  return GENERIC_BUTTON_LABELS[btnIndex] ?? `Button ${btnIndex}`;
+}
+
+type ActionOption = { value: string; label?: string };
+type ActionGroup = { group: string; options: ActionOption[] };
+
+const MOUSE_BUTTON_ACTION_GROUPS: ActionGroup[] = [
+  {
+    group: "DPI & Mouse Modes",
+    options: [
+      { value: "DPI Shift", label: "DPI Shift (Hold to slow)" },
+      { value: "DPI Up" },
+      { value: "DPI Down" },
+      { value: "DPI Cycle" },
+      { value: "Default DPI" },
+      { value: "G-Shift" },
+      { value: "Profile Cycle" },
+      { value: "Profile Up" },
+      { value: "Profile Down" },
+      { value: "Battery Level" },
+    ],
+  },
+  {
+    group: "Mouse",
+    options: [
+      { value: "Left click" },
+      { value: "Right click" },
+      { value: "Middle click" },
+      { value: "Back" },
+      { value: "Forward" },
+      { value: "Tilt Left" },
+      { value: "Tilt Right" },
+    ],
+  },
+  {
+    group: "Media",
+    options: [
+      { value: "Play / Pause" },
+      { value: "Mute" },
+      { value: "Vol Up" },
+      { value: "Vol Down" },
+      { value: "Next track" },
+      { value: "Prev track" },
+      { value: "Stop" },
+    ],
+  },
+  {
+    group: "Shortcuts",
+    options: [
+      { value: "Ctrl+C" },
+      { value: "Ctrl+V" },
+      { value: "Ctrl+Z" },
+      { value: "Ctrl+Shift+S" },
+      { value: "Alt+Tab" },
+      { value: "Win+D" },
+      { value: "Esc" },
+      { value: "Enter" },
+      { value: "Space" },
+      { value: "Tab" },
+      { value: "Backspace" },
+    ],
+  },
+  {
+    group: "Power-User Decksmith Bridge (F13–F24)",
+    options: [
+      { value: "F13" },
+      { value: "F14" },
+      { value: "F15" },
+      { value: "F16" },
+      { value: "F17" },
+      { value: "F18" },
+      { value: "F19" },
+      { value: "F20" },
+    ],
+  },
+  {
+    group: "Disabled",
+    options: [{ value: "Disabled" }],
+  },
+];
+
+const KNOWN_ACTION_VALUES = new Set(
+  MOUSE_BUTTON_ACTION_GROUPS.flatMap((g) => g.options.map((o) => o.value)),
+);
+
+function canonicalAction(raw: string): string {
+  const trimmed = raw.trim();
+  if (KNOWN_ACTION_VALUES.has(trimmed)) return trimmed;
+  const lower = trimmed.toLowerCase();
+  for (const known of KNOWN_ACTION_VALUES) {
+    if (known.toLowerCase() === lower) return known;
+  }
+  return trimmed;
+}
+
+type ParsedButtonRow = {
+  key: string;
+  keycap: string;
+  btnIndex: number | null;
+  physicalName: string | null;
+  action: string;
+  inherited?: boolean;
+};
+
+function parseButtonEntry(
+  entry: string,
+  mouseName?: string | null,
+): ParsedButtonRow {
+  const sep = entry.indexOf(": ");
+  const keycap = sep >= 0 ? entry.slice(0, sep) : entry;
+  const action = sep >= 0 ? entry.slice(sep + 2) : "";
+  const match = /^B(\d+)$/i.exec(keycap.trim());
+  const btnIndex = match ? Number(match[1]) : null;
+  return {
+    key: entry,
+    keycap,
+    btnIndex,
+    physicalName:
+      btnIndex != null ? physicalButtonLabel(btnIndex, mouseName) : null,
+    action,
+  };
+}
+
+function buildQuickShiftPlan(
+  profile: MouseProfileInfo,
+  dpiMin: number,
+  dpiMax: number,
+  dpiStep: number,
+) {
+  const stages = profile.dpiStages.slice();
+  const defaultIndex = profile.defaultDpiIndex;
+  const target400 = Math.max(
+    dpiMin,
+    Math.min(
+      dpiMax,
+      Math.round((400 - dpiMin) / dpiStep) * dpiStep + dpiMin,
+    ),
+  );
+
+  // 1. If 400 DPI already exists on a non-default stage, pick it.
+  const exactIdx = stages.findIndex(
+    (v, i) => i !== defaultIndex && v === target400,
+  );
+  if (exactIdx >= 0) {
+    return {
+      dpiStages: stages,
+      defaultIndex,
+      shiftIndex: exactIdx,
+      shiftDpi: stages[exactIdx],
+    };
+  }
+
+  // 2. Otherwise pick the lowest non-default stage if <= 600 DPI.
+  let lowestIdx = -1;
+  for (let i = 0; i < stages.length; i++) {
+    if (i === defaultIndex) continue;
+    if (lowestIdx < 0 || stages[i] < stages[lowestIdx]) lowestIdx = i;
+  }
+  if (lowestIdx >= 0 && stages[lowestIdx] <= 600) {
+    return {
+      dpiStages: stages,
+      defaultIndex,
+      shiftIndex: lowestIdx,
+      shiftDpi: stages[lowestIdx],
+    };
+  }
+
+  // 3. Otherwise put 400 DPI into the lowest non-default stage (or append if only 1 stage).
+  if (lowestIdx >= 0) {
+    stages[lowestIdx] = target400;
+    return {
+      dpiStages: stages,
+      defaultIndex,
+      shiftIndex: lowestIdx,
+      shiftDpi: target400,
+    };
+  }
+
+  if (stages.length < 5) {
+    stages.push(target400);
+    return {
+      dpiStages: stages,
+      defaultIndex,
+      shiftIndex: stages.length - 1,
+      shiftDpi: target400,
+    };
+  }
+
+  return {
+    dpiStages: stages,
+    defaultIndex,
+    shiftIndex: 0,
+    shiftDpi: stages[0] ?? target400,
+  };
+}
 
 export function shortMouseName(name: string) {
   return name.replace(/\s*\((?:Wireless|Wired)\)\s*$/i, "").trim();
@@ -745,6 +982,8 @@ export function MouseWorkspace({
   } = state;
   const [dpi, setDpi] = useState(String(mouse?.dpi ?? 1600));
   const [layer, setLayer] = useState<"normal" | "shift">("normal");
+  const [editingButton, setEditingButton] = useState<number | null>(null);
+  const [selectedAction, setSelectedAction] = useState<string>("DPI Shift");
 
   useEffect(() => {
     if (mouse?.dpi != null) setDpi(String(mouse.dpi));
@@ -756,6 +995,10 @@ export function MouseWorkspace({
   );
   const details = mouse?.details ?? null;
   const activeProfile = details?.profiles?.find((p) => p.active) ?? null;
+
+  useEffect(() => {
+    setEditingButton(null);
+  }, [activeProfile?.index, layer, activeMouseId]);
   const dpiMin = details?.dpiMin ?? 100;
   const dpiMax = details?.dpiMax ?? 25600;
   const dpiStep = details?.dpiStep ?? 50;
@@ -783,11 +1026,126 @@ export function MouseWorkspace({
         ? "warn"
         : "good";
 
-  const visibleButtons = activeProfile
-    ? layer === "normal"
-      ? activeProfile.buttons
-      : activeProfile.shiftButtons
-    : (details?.extraControls ?? []);
+  const canRemapButtons = Boolean(details?.canEditOnboard && activeProfile);
+
+  const parsedNormalButtons: ParsedButtonRow[] = activeProfile
+    ? activeProfile.buttons.map((entry) =>
+        parseButtonEntry(entry, mouse?.name),
+      )
+    : [];
+
+  const buttonRows: ParsedButtonRow[] = (() => {
+    if (!activeProfile) {
+      return (details?.extraControls ?? []).map((entry) =>
+        parseButtonEntry(entry, mouse?.name),
+      );
+    }
+    if (layer === "normal") return parsedNormalButtons;
+    if (!canRemapButtons) {
+      return activeProfile.shiftButtons.map((entry) =>
+        parseButtonEntry(entry, mouse?.name),
+      );
+    }
+    const shiftMap = new Map<number, string>();
+    for (const entry of activeProfile.shiftButtons) {
+      const parsed = parseButtonEntry(entry, mouse?.name);
+      if (parsed.btnIndex != null) shiftMap.set(parsed.btnIndex, parsed.action);
+    }
+    const total = Math.max(
+      parsedNormalButtons.length,
+      details?.buttonCount ?? 0,
+    );
+    return Array.from({ length: total }, (_, idx) => {
+      const btnIndex = idx + 1;
+      const override = shiftMap.get(btnIndex);
+      return {
+        key: `shift-B${btnIndex}`,
+        keycap: `B${btnIndex}`,
+        btnIndex,
+        physicalName: physicalButtonLabel(btnIndex, mouse?.name),
+        action: override ?? "(same as normal)",
+        inherited: override == null,
+      };
+    });
+  })();
+
+  const dpiShiftRow = parsedNormalButtons.find((b) =>
+    /^dpi[\s-]?shift$/i.test(b.action.trim()),
+  );
+  const shiftDpi =
+    activeProfile?.dpiStages[activeProfile.shiftDpiIndex] ?? null;
+  const defaultDpi =
+    activeProfile?.dpiStages[activeProfile.defaultDpiIndex] ?? null;
+  const needsQuickShiftWire = Boolean(
+    canRemapButtons &&
+      activeProfile &&
+      (!dpiShiftRow ||
+        (shiftDpi != null && defaultDpi != null && shiftDpi === defaultDpi)),
+  );
+  const quickShiftPlan =
+    canRemapButtons && activeProfile
+      ? buildQuickShiftPlan(activeProfile, dpiMin, dpiMax, dpiStep)
+      : null;
+
+  function openButtonEditor(row: ParsedButtonRow) {
+    if (!canRemapButtons || row.btnIndex == null) return;
+    if (editingButton === row.btnIndex) {
+      setEditingButton(null);
+      return;
+    }
+    setEditingButton(row.btnIndex);
+    setSelectedAction(
+      row.inherited ? "Play / Pause" : canonicalAction(row.action),
+    );
+  }
+
+  function saveButtonMapping(btnIndex: number, action: string) {
+    if (!activeProfile) return;
+    request(
+      "mouse",
+      "saveProfile",
+      JSON.stringify({
+        profile: activeProfile.index,
+        dpiStages: activeProfile.dpiStages,
+        defaultIndex: activeProfile.defaultDpiIndex,
+        shiftIndex: activeProfile.shiftDpiIndex,
+        reportRateHz: activeProfile.reportRateHz ?? 1000,
+        buttons: [{ index: btnIndex, layer, action }],
+      }),
+    );
+    setEditingButton(null);
+  }
+
+  function saveShiftStage(nextShiftIndex: number) {
+    if (!activeProfile) return;
+    request(
+      "mouse",
+      "saveProfile",
+      JSON.stringify({
+        profile: activeProfile.index,
+        dpiStages: activeProfile.dpiStages,
+        defaultIndex: activeProfile.defaultDpiIndex,
+        shiftIndex: nextShiftIndex,
+        reportRateHz: activeProfile.reportRateHz ?? 1000,
+      }),
+    );
+  }
+
+  function wireThumbSniper() {
+    if (!activeProfile || !quickShiftPlan) return;
+    request(
+      "mouse",
+      "saveProfile",
+      JSON.stringify({
+        profile: activeProfile.index,
+        dpiStages: quickShiftPlan.dpiStages,
+        defaultIndex: quickShiftPlan.defaultIndex,
+        shiftIndex: quickShiftPlan.shiftIndex,
+        reportRateHz: activeProfile.reportRateHz ?? 1000,
+        buttons: [{ index: 6, layer: "normal", action: "DPI Shift" }],
+      }),
+    );
+  }
 
   return (
     <main className="deviceWorkspace">
@@ -1294,7 +1652,7 @@ export function MouseWorkspace({
 
               {/* Onboard Profiles & Stored Button Ledger */}
               {((details && details.profiles.length > 0) ||
-                visibleButtons.length > 0) && (
+                buttonRows.length > 0) && (
                 <section className="msSurface">
                   <div className="msSectionBar">
                     <span className="msMicroLabel">
@@ -1307,6 +1665,7 @@ export function MouseWorkspace({
                         {details.profiles.filter((p) => p.enabled).length} of{" "}
                         {details.profileCount ?? details.profiles.length}{" "}
                         enabled
+                        {canRemapButtons ? " · Click any button to remap" : ""}
                       </span>
                     )}
                   </div>
@@ -1351,7 +1710,10 @@ export function MouseWorkspace({
                             className={
                               "msSegBtn" + (layer === "shift" ? " active" : "")
                             }
-                            disabled={activeProfile.shiftButtons.length === 0}
+                            disabled={
+                              !canRemapButtons &&
+                              activeProfile.shiftButtons.length === 0
+                            }
                             onClick={() => setLayer("shift")}
                           >
                             G-Shift ({activeProfile.shiftButtons.length})
@@ -1361,14 +1723,203 @@ export function MouseWorkspace({
                     </div>
                   )}
 
-                  {visibleButtons.length > 0 && (
+                  {/* Dead-simple DPI-Shift ("Hold to slow") Helper Bar */}
+                  {canRemapButtons && activeProfile && (
+                    <div
+                      className={
+                        "msShiftBar" + (needsQuickShiftWire ? " needsWire" : "")
+                      }
+                      role="region"
+                      aria-label="DPI Shift Hold to slow"
+                    >
+                      <div className="msShiftInfo">
+                        <span className="msShiftIcon" aria-hidden>
+                          <Crosshair size={15} />
+                        </span>
+                        <div className="msShiftCopy">
+                          <div className="msShiftTitle">
+                            <strong>DPI-Shift</strong>
+                            <span className="msShiftTag">Hold to slow</span>
+                          </div>
+                          <small>
+                            Trigger:{" "}
+                            <b>
+                              {dpiShiftRow
+                                ? `${dpiShiftRow.physicalName ?? dpiShiftRow.keycap} (${dpiShiftRow.keycap})`
+                                : "Not assigned"}
+                            </b>
+                            {" · "}
+                            Drops to{" "}
+                            <b>
+                              {shiftDpi != null ? `${shiftDpi} DPI` : "—"}
+                            </b>{" "}
+                            while held
+                          </small>
+                        </div>
+                      </div>
+                      <div className="msShiftActions">
+                        {activeProfile.dpiStages.length > 0 && (
+                          <label className="msShiftSelect">
+                            <span>Hold-to-slow DPI</span>
+                            <select
+                              aria-label="Hold-to-slow DPI stage"
+                              value={activeProfile.shiftDpiIndex}
+                              disabled={feedback.mouse.pending}
+                              onChange={(e) =>
+                                saveShiftStage(Number(e.target.value))
+                              }
+                            >
+                              {activeProfile.dpiStages.map((v, i) => (
+                                <option key={i} value={i}>
+                                  {v} DPI (Stage {i + 1})
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        {needsQuickShiftWire && quickShiftPlan && (
+                          <button
+                            type="button"
+                            className="primary msShiftWireBtn"
+                            disabled={feedback.mouse.pending}
+                            onClick={wireThumbSniper}
+                          >
+                            <Crosshair size={13} />
+                            Wire Thumb Sniper → {quickShiftPlan.shiftDpi} DPI
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {buttonRows.length > 0 && (
                     <div className="msKeyLedger">
-                      {visibleButtons.map((entry) => {
-                        const [id, ...rest] = entry.split(": ");
+                      {buttonRows.map((row) => {
+                        const isEditing =
+                          canRemapButtons &&
+                          row.btnIndex != null &&
+                          editingButton === row.btnIndex;
+                        const isCustomAction =
+                          isEditing && !KNOWN_ACTION_VALUES.has(selectedAction);
                         return (
-                          <div key={entry} className="msLedgerRow">
-                            <kbd className="msKeycap">{id}</kbd>
-                            <span>{rest.join(": ")}</span>
+                          <div
+                            key={row.key}
+                            className={
+                              "msLedgerItem" +
+                              (canRemapButtons && row.btnIndex != null
+                                ? " editable"
+                                : "") +
+                              (isEditing ? " editing" : "")
+                            }
+                          >
+                            {canRemapButtons && row.btnIndex != null ? (
+                              <button
+                                type="button"
+                                className="msLedgerRowBtn"
+                                aria-expanded={isEditing}
+                                data-mouse-btn={`${layer}-${row.btnIndex}`}
+                                onClick={() => openButtonEditor(row)}
+                              >
+                                <kbd className="msKeycap">{row.keycap}</kbd>
+                                <span className="msBtnLabels">
+                                  {row.physicalName && (
+                                    <span className="msBtnPhysical">
+                                      {row.physicalName}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={
+                                      "msBtnAction" +
+                                      (row.inherited ? " inherited" : "")
+                                    }
+                                  >
+                                    {row.action}
+                                  </span>
+                                </span>
+                                <Pencil
+                                  size={12}
+                                  className="msEditHint"
+                                  aria-hidden
+                                />
+                              </button>
+                            ) : (
+                              <div className="msLedgerRow">
+                                <kbd className="msKeycap">{row.keycap}</kbd>
+                                <span className="msBtnLabels">
+                                  {row.physicalName && (
+                                    <span className="msBtnPhysical">
+                                      {row.physicalName}
+                                    </span>
+                                  )}
+                                  <span className="msBtnAction">
+                                    {row.action}
+                                  </span>
+                                </span>
+                              </div>
+                            )}
+
+                            {isEditing && row.btnIndex != null && (
+                              <div className="msBtnEditor">
+                                <div className="msBtnEditorRow">
+                                  <select
+                                    aria-label={`Action for ${row.physicalName ?? row.keycap} (${layer})`}
+                                    value={selectedAction}
+                                    onChange={(e) =>
+                                      setSelectedAction(e.target.value)
+                                    }
+                                  >
+                                    {isCustomAction && (
+                                      <optgroup label="Current">
+                                        <option value={selectedAction}>
+                                          {selectedAction}
+                                        </option>
+                                      </optgroup>
+                                    )}
+                                    {MOUSE_BUTTON_ACTION_GROUPS.map((grp) => (
+                                      <optgroup
+                                        key={grp.group}
+                                        label={grp.group}
+                                      >
+                                        {grp.options.map((opt) => (
+                                          <option
+                                            key={opt.value}
+                                            value={opt.value}
+                                          >
+                                            {opt.label ?? opt.value}
+                                          </option>
+                                        ))}
+                                      </optgroup>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    className="primary msBtnSave"
+                                    disabled={feedback.mouse.pending}
+                                    onClick={() =>
+                                      saveButtonMapping(
+                                        row.btnIndex!,
+                                        selectedAction,
+                                      )
+                                    }
+                                  >
+                                    <Check size={13} />
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="soft msBtnCancel"
+                                    aria-label="Cancel button edit"
+                                    onClick={() => setEditingButton(null)}
+                                  >
+                                    <X size={13} />
+                                  </button>
+                                </div>
+                                <small className="msBridgeHint">
+                                  Map to F13–F20 to bind Tap / Hold / Double-Tap
+                                  in Controllers
+                                </small>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -1417,53 +1968,6 @@ export function MouseWorkspace({
               />
             )}
 
-          {details && (
-            <section className="msAsideBlock">
-              <h3>Hardware specs</h3>
-              <dl className="msSpecList">
-                {details.firmware && (
-                  <>
-                    <dt>Firmware</dt>
-                    <dd>{details.firmware}</dd>
-                  </>
-                )}
-                {details.dpiMin != null && details.dpiMax != null && (
-                  <>
-                    <dt>Sensor</dt>
-                    <dd>
-                      {details.dpiMin}–{details.dpiMax.toLocaleString()} DPI
-                    </dd>
-                  </>
-                )}
-                {details.supportedReportRates.length > 0 && (
-                  <>
-                    <dt>Polling</dt>
-                    <dd>
-                      {details.supportedReportRates.length > 2
-                        ? `${details.supportedReportRates[0]}–${details.supportedReportRates[details.supportedReportRates.length - 1]} Hz`
-                        : `${details.supportedReportRates.join(" / ")} Hz`}
-                    </dd>
-                  </>
-                )}
-                {details.profileCount != null && (
-                  <>
-                    <dt>Onboard</dt>
-                    <dd>{details.profileCount} profiles · 5 DPI stages</dd>
-                  </>
-                )}
-                {details.buttonCount != null && (
-                  <>
-                    <dt>Controls</dt>
-                    <dd>{details.buttonCount}+ hardware buttons</dd>
-                  </>
-                )}
-              </dl>
-              {details.features.length > 0 && (
-                <div className="msSpecCaps">{details.features.join(" · ")}</div>
-              )}
-            </section>
-          )}
-
           {inputs.length > 0 && (
             <section className="msAsideBlock">
               <h3>Keyboards &amp; Bluetooth</h3>
@@ -1471,17 +1975,78 @@ export function MouseWorkspace({
             </section>
           )}
 
-          <section className="msAsideBlock">
-            <h3>Button automation</h3>
-            <p className="msCaption">
-              Assign mouse buttons and wheel gestures to shortcuts, lighting
-              controls or pad pages.
-            </p>
-            <button className="soft fullBtn" onClick={openControllers}>
-              <Grid2X2 size={14} />
-              Open button bindings
-            </button>
-          </section>
+          {/* Power-User Second Layer: Hardware specs & Software Tap/Hold/Chord bridge */}
+          <details className="msPowerDetails">
+            <summary className="msPowerSummary">
+              <span>
+                <strong>Power-user tools</strong>
+                <small>Hardware specs &amp; Tap / Hold / Chord bridge</small>
+              </span>
+              <ChevronDown size={15} className="msPowerChev" aria-hidden />
+            </summary>
+
+            {details && (
+              <section className="msAsideBlock msPowerBlock">
+                <h3>Hardware specs</h3>
+                <dl className="msSpecList">
+                  {details.firmware && (
+                    <>
+                      <dt>Firmware</dt>
+                      <dd>{details.firmware}</dd>
+                    </>
+                  )}
+                  {details.dpiMin != null && details.dpiMax != null && (
+                    <>
+                      <dt>Sensor</dt>
+                      <dd>
+                        {details.dpiMin}–{details.dpiMax.toLocaleString()} DPI
+                      </dd>
+                    </>
+                  )}
+                  {details.supportedReportRates.length > 0 && (
+                    <>
+                      <dt>Polling</dt>
+                      <dd>
+                        {details.supportedReportRates.length > 2
+                          ? `${details.supportedReportRates[0]}–${details.supportedReportRates[details.supportedReportRates.length - 1]} Hz`
+                          : `${details.supportedReportRates.join(" / ")} Hz`}
+                      </dd>
+                    </>
+                  )}
+                  {details.profileCount != null && (
+                    <>
+                      <dt>Onboard</dt>
+                      <dd>{details.profileCount} profiles · 5 DPI stages</dd>
+                    </>
+                  )}
+                  {details.buttonCount != null && (
+                    <>
+                      <dt>Controls</dt>
+                      <dd>{details.buttonCount}+ hardware buttons</dd>
+                    </>
+                  )}
+                </dl>
+                {details.features.length > 0 && (
+                  <div className="msSpecCaps">
+                    {details.features.join(" · ")}
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className="msAsideBlock msPowerBlock">
+              <h3>Button automation</h3>
+              <p className="msCaption">
+                Software Tap / Hold / Double-Tap &amp; Chord bridge: map onboard
+                buttons to F13–F20, then assign gestures to shortcuts, lighting
+                or pad pages.
+              </p>
+              <button className="soft fullBtn" onClick={openControllers}>
+                <Grid2X2 size={14} />
+                Open button bindings
+              </button>
+            </section>
+          </details>
         </div>
       </aside>
     </main>

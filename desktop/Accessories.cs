@@ -68,9 +68,6 @@ sealed partial class Editor
         if (device is not ("light" or "mouse")) throw new ArgumentException("Unknown accessory.");
         if (operation is "connect" or "disconnect")
         {
-            primary.Cancel();
-            live.Set(false);
-            Status();
             DisconnectAccessory(device);
         }
 
@@ -154,9 +151,8 @@ sealed partial class Editor
                 version = Version();
             }
             if (operation == "live") throw;
-            if (operation == "refresh" || live.Armed)
+            if (operation == "refresh")
             {
-                live.Set(false);
                 Status(error);
             }
         }

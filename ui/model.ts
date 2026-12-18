@@ -107,6 +107,22 @@ export const profileAppSchema = z
   .min(5)
   .max(100)
   .regex(/^[^\x00-\x1f\\/:*?"<>|]+\.exe$/i);
+export const deskProfileSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  name: z.string().trim().min(1).max(28),
+  pageId: z.string().max(40).optional(),
+  mouseProfile: z.int().min(1).max(5).optional(),
+  mouseDpi: z.int().min(100).max(35000).optional(),
+  light: z
+    .object({
+      on: z.boolean(),
+      brightness: z.int().min(1).max(100).optional(),
+      kelvin: z.int().min(2900).max(7000).optional(),
+    })
+    .optional(),
+  app: profileAppSchema.optional(),
+});
+export type DeskProfile = z.infer<typeof deskProfileSchema>;
 export const configSchema = z
   .object({
     version: z.literal(1),
@@ -141,6 +157,8 @@ export const configSchema = z
       .max(50)
       .optional(),
     followApps: z.boolean().optional(),
+    deskProfiles: z.array(deskProfileSchema).max(16).optional(),
+    activeDeskProfile: z.string().max(40).optional(),
     bindings: z
       .array(
         z.object({
@@ -203,6 +221,36 @@ export function newPage(
   id = crypto.randomUUID() as string,
 ): Page {
   return { id, name, keys: Array.from({ length: 15 }, blank) };
+}
+function firstExisting(preferred: string, pages: Page[]): string | undefined {
+  return pages.some((p) => p.id === preferred) ? preferred : pages[0]?.id;
+}
+export function defaultDeskProfiles(pages: Page[]): DeskProfile[] {
+  return [
+    {
+      id: "work",
+      name: "Daily / Work",
+      pageId: firstExisting("everyday", pages),
+      mouseProfile: 1,
+      mouseDpi: 1600,
+      light: { on: true, brightness: 55, kelvin: 4500 },
+    },
+    {
+      id: "gaming",
+      name: "Gaming",
+      pageId: firstExisting("work", pages),
+      mouseProfile: 2,
+      mouseDpi: 800,
+      light: { on: false },
+    },
+    {
+      id: "call",
+      name: "Video Call",
+      pageId: firstExisting("media", pages),
+      mouseProfile: 1,
+      light: { on: true, brightness: 70, kelvin: 4200 },
+    },
+  ];
 }
 export function starter(): Config {
   const key = (

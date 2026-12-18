@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace Decksmith;
 
@@ -158,10 +159,176 @@ internal sealed class LowBatteryAlertTracker
     }
 }
 
+internal sealed record TrayPageItem(string Id, string Name);
+
+internal sealed record TrayDeskProfileItem(
+    string Id,
+    string Name,
+    string? PageId,
+    int? MouseProfile,
+    int? MouseDpi,
+    bool? LightOn,
+    int? LightBrightness,
+    int? LightKelvin);
+
+internal sealed record TrayConfigSummary(
+    TrayPageItem[] Pages,
+    string? ActivePageId,
+    TrayDeskProfileItem[] DeskProfiles,
+    string? ActiveDeskProfileId)
+{
+    public static readonly TrayDeskProfileItem[] DefaultDeskProfiles =
+    [
+        new("work", "Daily / Work", "everyday", 1, 1600, true, 55, 4500),
+        new("gaming", "Gaming", "work", 2, 800, false, null, null),
+        new("call", "Video Call", "media", 1, null, true, 70, 4200)
+    ];
+
+    public static TrayConfigSummary Parse(string? pagesJson)
+    {
+        if (string.IsNullOrWhiteSpace(pagesJson))
+            return new([], null, DefaultDeskProfiles, null);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(pagesJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return new([], null, DefaultDeskProfiles, null);
+
+            List<TrayPageItem> pages = [];
+            HashSet<string> seenPages = new(StringComparer.Ordinal);
+            if (root.TryGetProperty("pages", out var pagesEl) && pagesEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var pageEl in pagesEl.EnumerateArray())
+                {
+                    if (pageEl.ValueKind != JsonValueKind.Object) continue;
+                    string? id = ReadNonEmptyString(pageEl, "id");
+                    if (id == null || !seenPages.Add(id)) continue;
+                    string name = ReadNonEmptyString(pageEl, "name") ?? id;
+                    pages.Add(new(id, name));
+                }
+            }
+
+            string? activePageId = ReadNonEmptyString(root, "active");
+
+            List<TrayDeskProfileItem> deskProfiles = [];
+            HashSet<string> seenProfiles = new(StringComparer.Ordinal);
+            if (root.TryGetProperty("deskProfiles", out var profilesEl) && profilesEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var profileEl in profilesEl.EnumerateArray())
+                {
+                    var item = ParseDeskProfileElement(profileEl);
+                    if (item == null || !seenProfiles.Add(item.Id)) continue;
+                    deskProfiles.Add(item);
+                }
+            }
+
+            string? activeDeskProfileId = ReadNonEmptyString(root, "activeDeskProfile");
+
+            return new(
+                pages.ToArray(),
+                activePageId,
+                deskProfiles.Count > 0 ? deskProfiles.ToArray() : DefaultDeskProfiles,
+                activeDeskProfileId);
+        }
+        catch (JsonException)
+        {
+            return new([], null, DefaultDeskProfiles, null);
+        }
+    }
+
+    internal static TrayDeskProfileItem? ParseDeskProfileElement(JsonElement el, TrayDeskProfileItem? fallback = null)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return null;
+        string? id = ReadNonEmptyString(el, "id") ?? fallback?.Id;
+        if (id == null) return null;
+
+        string name = ReadNonEmptyString(el, "name") ?? fallback?.Name ?? id;
+
+        string? pageId = fallback?.PageId;
+        if (el.TryGetProperty("pageId", out var pageIdEl))
+            pageId = pageIdEl.ValueKind == JsonValueKind.String ? TrimOrNull(pageIdEl.GetString()) : null;
+        else if (el.TryGetProperty("page", out var pageEl))
+            pageId = pageEl.ValueKind == JsonValueKind.String ? TrimOrNull(pageEl.GetString()) : null;
+
+        int? mouseProfile = fallback?.MouseProfile;
+        if (el.TryGetProperty("mouseProfile", out var mpEl))
+            mouseProfile = ReadNullableInt(mpEl);
+
+        int? mouseDpi = fallback?.MouseDpi;
+        if (el.TryGetProperty("mouseDpi", out var dpiEl))
+            mouseDpi = ReadNullableInt(dpiEl);
+
+        bool? lightOn = fallback?.LightOn;
+        int? lightBrightness = fallback?.LightBrightness;
+        int? lightKelvin = fallback?.LightKelvin;
+
+        if (el.TryGetProperty("light", out var lightEl))
+        {
+            if (lightEl.ValueKind == JsonValueKind.Object)
+            {
+                lightOn = lightEl.TryGetProperty("on", out var onEl) ? ReadNullableBool(onEl) : null;
+                lightBrightness = lightEl.TryGetProperty("brightness", out var brEl) ? ReadNullableInt(brEl) : null;
+                lightKelvin = lightEl.TryGetProperty("kelvin", out var kEl)
+                    ? ReadNullableInt(kEl)
+                    : lightEl.TryGetProperty("temperature", out var tEl) ? ReadNullableInt(tEl) : null;
+            }
+            else if (lightEl.ValueKind == JsonValueKind.Null)
+            {
+                lightOn = null;
+                lightBrightness = null;
+                lightKelvin = null;
+            }
+        }
+        else
+        {
+            if (el.TryGetProperty("lightOn", out var loEl))
+                lightOn = ReadNullableBool(loEl);
+            if (el.TryGetProperty("lightBrightness", out var lbEl))
+                lightBrightness = ReadNullableInt(lbEl);
+            if (el.TryGetProperty("lightKelvin", out var lkEl))
+                lightKelvin = ReadNullableInt(lkEl);
+        }
+
+        return new(id, name, pageId, mouseProfile, mouseDpi, lightOn, lightBrightness, lightKelvin);
+    }
+
+    static string? ReadNonEmptyString(JsonElement obj, string name) =>
+        obj.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String
+            ? TrimOrNull(el.GetString())
+            : null;
+
+    static string? TrimOrNull(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    static int? ReadNullableInt(JsonElement el) =>
+        el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int value) ? value : null;
+
+    static bool? ReadNullableBool(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        _ => null
+    };
+}
+
 internal static class TrayFormatter
 {
     public const int MaxTooltipLength = 63;
     public static readonly int[] QuickDpiSteps = [800, 1200, 1600, 2400];
+
+    public static string FormatDeckActionLabel(bool deckConnected, bool armed) =>
+        !deckConnected
+            ? "Stream Deck: Connect MK.2"
+            : armed
+                ? "Stream Deck: Live (Pause)"
+                : "Stream Deck: Preview (Go Live)";
+
+    public static string FormatMouseProfileLabel(MouseProfileInfo profile) =>
+        profile.ReportRateHz is int hz
+            ? $"P{profile.Index} · {hz}Hz"
+            : $"P{profile.Index}";
 
     static string ShortMouseName(string? name)
     {
@@ -218,8 +385,19 @@ sealed partial class Editor
     readonly PrimarySession primary;
     readonly LowBatteryAlertTracker lowBatteryAlert = new();
     readonly Dictionary<int, ToolStripMenuItem> trayDpiItems = new();
+    readonly Dictionary<string, ToolStripMenuItem> trayDeskProfileItems = new(StringComparer.Ordinal);
+    readonly Dictionary<string, ToolStripMenuItem> trayPageItems = new(StringComparer.Ordinal);
+    readonly Dictionary<int, ToolStripMenuItem> trayMouseProfileItems = new();
+    TrayConfigSummary trayConfig = TrayConfigSummary.Parse(null);
+    string? activePageId;
+    string? activeDeskProfileId;
+    string? lastMouseProfilesKey;
     NotifyIcon? tray;
+    ToolStripMenuItem? trayDeskProfilesMenu;
+    ToolStripMenuItem? trayDeckLiveItem;
+    ToolStripMenuItem? trayPagesMenu;
     ToolStripMenuItem? trayMouseStatusItem;
+    ToolStripMenuItem? trayMouseProfilesMenu;
     ToolStripMenuItem? trayDpiMenu;
     ToolStripMenuItem? trayLightToggleItem;
     RegisteredWaitHandle? restoreRequest;
@@ -258,17 +436,41 @@ sealed partial class Editor
         }, null, Timeout.Infinite, false);
     }
 
-    void StartInTray()
+    void StartInTray(bool startHidden)
     {
-        startingHidden = true;
-        WindowState = FormWindowState.Minimized;
+        if (startHidden)
+        {
+            startingHidden = true;
+            WindowState = FormWindowState.Minimized;
+        }
+
         var menu = new ContextMenuStrip();
+
+        trayDeskProfilesMenu = new ToolStripMenuItem("Desk Profiles");
+        menu.Items.Add(trayDeskProfilesMenu);
+
+        trayDeckLiveItem = new ToolStripMenuItem(
+            TrayFormatter.FormatDeckActionLabel(devices.DeckConnected, live.Armed),
+            null,
+            (_, _) => OnTrayDeckLiveClicked());
+        menu.Items.Add(trayDeckLiveItem);
+
+        trayPagesMenu = new ToolStripMenuItem("Stream Deck Pages");
+        menu.Items.Add(trayPagesMenu);
+
+        menu.Items.Add(new ToolStripSeparator());
 
         trayMouseStatusItem = new ToolStripMenuItem(TrayFormatter.FormatMouseLabel(reading))
         {
             Enabled = false
         };
         menu.Items.Add(trayMouseStatusItem);
+
+        trayMouseProfilesMenu = new ToolStripMenuItem("Mouse Profile")
+        {
+            Enabled = false
+        };
+        menu.Items.Add(trayMouseProfilesMenu);
 
         trayDpiMenu = new ToolStripMenuItem("Quick DPI");
         trayDpiItems.Clear();
@@ -291,8 +493,9 @@ sealed partial class Editor
         menu.Items.Add(trayLightToggleItem);
 
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Show Decksmith", null, (_, _) => RestoreEditor());
-        menu.Items.Add("Exit", null, (_, _) => { allowClose = true; Close(); });
+        menu.Items.Add("Open Decksmith", null, (_, _) => RestoreEditor());
+        menu.Items.Add("Quit Decksmith", null, (_, _) => { allowClose = true; Close(); });
+
         tray = new NotifyIcon
         {
             Icon = Icon ?? SystemIcons.Application,
@@ -300,7 +503,176 @@ sealed partial class Editor
             ContextMenuStrip = menu,
             Visible = true
         };
+        tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) RestoreEditor(); };
         tray.DoubleClick += (_, _) => RestoreEditor();
+        UpdateTrayConfig(store.Read());
+        UpdateTrayAccessories();
+    }
+
+    static void ClearDropDownItems(ToolStripMenuItem menu)
+    {
+        while (menu.DropDownItems.Count > 0)
+        {
+            var item = menu.DropDownItems[0];
+            menu.DropDownItems.RemoveAt(0);
+            item.Dispose();
+        }
+    }
+
+    void UpdateTrayConfig(string? pagesJson)
+    {
+        trayConfig = TrayConfigSummary.Parse(pagesJson);
+        if (trayConfig.ActivePageId != null)
+            activePageId = trayConfig.ActivePageId;
+        if (trayConfig.ActiveDeskProfileId != null)
+            activeDeskProfileId = trayConfig.ActiveDeskProfileId;
+        else if (activeDeskProfileId != null &&
+            !trayConfig.DeskProfiles.Any(p => string.Equals(p.Id, activeDeskProfileId, StringComparison.Ordinal)))
+            activeDeskProfileId = null;
+
+        if (IsDisposed || tray == null) return;
+
+        if (trayDeskProfilesMenu != null)
+        {
+            ClearDropDownItems(trayDeskProfilesMenu);
+            trayDeskProfileItems.Clear();
+            foreach (var profile in trayConfig.DeskProfiles)
+            {
+                var target = profile;
+                var item = new ToolStripMenuItem(target.Name, null, (_, _) => _ = ApplyDeskProfileAsync(target, notifyWebView: true));
+                trayDeskProfileItems[target.Id] = item;
+                trayDeskProfilesMenu.DropDownItems.Add(item);
+            }
+            trayDeskProfilesMenu.Enabled = trayConfig.DeskProfiles.Length > 0;
+        }
+
+        if (trayPagesMenu != null)
+        {
+            ClearDropDownItems(trayPagesMenu);
+            trayPageItems.Clear();
+            foreach (var page in trayConfig.Pages)
+            {
+                string pageId = page.Id;
+                var item = new ToolStripMenuItem(page.Name, null, (_, _) => OnTrayPageSelected(pageId));
+                trayPageItems[pageId] = item;
+                trayPagesMenu.DropDownItems.Add(item);
+            }
+            trayPagesMenu.Enabled = trayConfig.Pages.Length > 0;
+        }
+
+        RefreshTrayCheckmarks();
+    }
+
+    void RefreshTrayCheckmarks()
+    {
+        foreach (var (id, item) in trayDeskProfileItems)
+            item.Checked = string.Equals(activeDeskProfileId, id, StringComparison.Ordinal);
+
+        foreach (var (id, item) in trayPageItems)
+            item.Checked = string.Equals(activePageId, id, StringComparison.Ordinal);
+    }
+
+    void OnTrayDeckLiveClicked()
+    {
+        if (IsDisposed) return;
+        primary.Cancel();
+        if (!devices.DeckConnected)
+        {
+            try
+            {
+                devices.ConnectDeck();
+                try { devices.SetPrimaryBrightness(); }
+                catch (NotSupportedException) { }
+                live.Set(true);
+                Status();
+            }
+            catch (Exception ex)
+            {
+                primary.Error("MK.2 connection", ex);
+                Status(ex.Message);
+            }
+            return;
+        }
+
+        live.Set(!live.Armed && Environment.TickCount64 >= learnUntil);
+        Status();
+    }
+
+    void OnTrayPageSelected(string pageId)
+    {
+        if (IsDisposed) return;
+        activePageId = pageId;
+        Send(new { type = "page", id = pageId });
+        RefreshTrayCheckmarks();
+    }
+
+    async Task HandleWebDeskProfileAsync(JsonElement msg)
+    {
+        string? id = msg.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+            ? idEl.GetString()
+            : null;
+        var fallback = string.IsNullOrWhiteSpace(id)
+            ? null
+            : trayConfig.DeskProfiles.FirstOrDefault(p => string.Equals(p.Id, id.Trim(), StringComparison.Ordinal));
+        var profile = TrayConfigSummary.ParseDeskProfileElement(msg, fallback);
+        if (profile == null) return;
+        await ApplyDeskProfileAsync(profile, notifyWebView: false);
+    }
+
+    async Task ApplyDeskProfileAsync(TrayDeskProfileItem profile, bool notifyWebView = true)
+    {
+        if (IsDisposed) return;
+
+        activeDeskProfileId = profile.Id;
+        bool hasPage = !string.IsNullOrWhiteSpace(profile.PageId) &&
+            trayConfig.Pages.Any(p => string.Equals(p.Id, profile.PageId, StringComparison.Ordinal));
+        if (hasPage)
+            activePageId = profile.PageId;
+
+        RefreshTrayCheckmarks();
+
+        if (notifyWebView)
+        {
+            if (hasPage)
+                Send(new { type = "page", id = profile.PageId });
+            Send(new { type = "deskProfile", id = profile.Id });
+        }
+
+        if (mouse.Connected)
+        {
+            bool hasProfile = profile.MouseProfile is int mp &&
+                reading?.Details?.Profiles is { Length: > 0 } profiles &&
+                profiles.Any(p => p.Enabled && p.Index == mp);
+            if (hasProfile && profile.MouseProfile is int targetProfile)
+            {
+                await AccessoryCommand("mouse", "profile", targetProfile.ToString(CultureInfo.InvariantCulture));
+            }
+            else if (profile.MouseDpi is int dpi && reading?.CanSetDpi == true)
+            {
+                int clampedDpi = Math.Clamp(dpi, 100, 35000);
+                await AccessoryCommand("mouse", "apply", clampedDpi.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        if (!IsDisposed && lights.State != null && profile.LightOn is bool lightOn)
+        {
+            await AccessoryCommand("light", "apply", lightOn ? "on" : "off");
+            if (!IsDisposed && lightOn && lights.State != null)
+            {
+                if (profile.LightBrightness is int brightness)
+                {
+                    int clampedBrightness = Math.Clamp(brightness, 1, 100);
+                    await AccessoryCommand("light", "apply", $"brightness:{clampedBrightness.ToString(CultureInfo.InvariantCulture)}");
+                }
+                if (!IsDisposed && lights.State != null && profile.LightKelvin is int kelvin)
+                {
+                    int clampedKelvin = Math.Clamp(kelvin, 2900, 7000);
+                    await AccessoryCommand("light", "apply", $"temperature:{clampedKelvin.ToString(CultureInfo.InvariantCulture)}");
+                }
+            }
+        }
+
+        RefreshTrayCheckmarks();
         UpdateTrayAccessories();
     }
 
@@ -327,8 +699,46 @@ sealed partial class Editor
 
         if (tray == null) return;
 
+        if (trayDeckLiveItem != null)
+            trayDeckLiveItem.Text = TrayFormatter.FormatDeckActionLabel(devices.DeckConnected, live.Armed);
+
         if (trayMouseStatusItem != null)
             trayMouseStatusItem.Text = TrayFormatter.FormatMouseLabel(reading);
+
+        if (trayMouseProfilesMenu != null)
+        {
+            MouseProfileInfo[] enabledProfiles = mouse.Connected && reading?.Details?.Profiles is { Length: > 0 } allProfiles
+                ? allProfiles.Where(p => p.Enabled).ToArray()
+                : [];
+            string profilesKey = string.Join("|", enabledProfiles.Select(p => $"{p.Index}:{p.ReportRateHz}"));
+            if (!string.Equals(lastMouseProfilesKey, profilesKey, StringComparison.Ordinal))
+            {
+                lastMouseProfilesKey = profilesKey;
+                ClearDropDownItems(trayMouseProfilesMenu);
+                trayMouseProfileItems.Clear();
+                foreach (var profile in enabledProfiles)
+                {
+                    int profileIndex = profile.Index;
+                    var item = new ToolStripMenuItem(
+                        TrayFormatter.FormatMouseProfileLabel(profile),
+                        null,
+                        (_, _) =>
+                        {
+                            if (mouse.Connected)
+                                _ = AccessoryCommand("mouse", "profile", profileIndex.ToString(CultureInfo.InvariantCulture));
+                        });
+                    trayMouseProfileItems[profileIndex] = item;
+                    trayMouseProfilesMenu.DropDownItems.Add(item);
+                }
+            }
+
+            foreach (var profile in enabledProfiles)
+            {
+                if (trayMouseProfileItems.TryGetValue(profile.Index, out var item))
+                    item.Checked = profile.Active;
+            }
+            trayMouseProfilesMenu.Enabled = enabledProfiles.Length > 0;
+        }
 
         if (trayDpiMenu != null)
             trayDpiMenu.Enabled = mouse.Connected && reading?.CanSetDpi == true;
@@ -374,7 +784,15 @@ sealed partial class Editor
     {
         restoreRequest?.Unregister(null);
         trayDpiItems.Clear();
+        trayDeskProfileItems.Clear();
+        trayPageItems.Clear();
+        trayMouseProfileItems.Clear();
+        lastMouseProfilesKey = null;
+        trayDeskProfilesMenu = null;
+        trayDeckLiveItem = null;
+        trayPagesMenu = null;
         trayMouseStatusItem = null;
+        trayMouseProfilesMenu = null;
         trayDpiMenu = null;
         trayLightToggleItem = null;
         if (tray == null) return;

@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   configSchema,
+  defaultDeskProfiles,
+  deskProfileSchema,
   importLayout,
   moveKey,
   plan,
@@ -142,4 +144,71 @@ test("reject arbitrary commands and ambiguous shortcuts", () => {
   for (const text of ["Ctrl+Ctrl+C", "Win+", "Ctrl+Q+R", "Alt+Tab+Enter"])
     assert.ok(!validHotkey(text));
   assert.ok(validHotkey("Ctrl+Shift+F12"));
+});
+test("deskProfiles parse, validate, and default cleanly", () => {
+  const c = starter();
+  const defaults = defaultDeskProfiles(c.pages);
+  assert.equal(defaults.length, 3);
+  assert.deepEqual(
+    defaults.map((d) => d.id),
+    ["work", "gaming", "call"],
+  );
+  assert.deepEqual(
+    defaults.map((d) => d.pageId),
+    ["everyday", "work", "media"],
+  );
+  for (const profile of defaults) {
+    assert.deepEqual(deskProfileSchema.parse(profile), profile);
+  }
+  const withDesk = {
+    ...c,
+    deskProfiles: [
+      ...defaults,
+      {
+        id: "focus-edit",
+        name: "Focus Edit",
+        pageId: "work",
+        mouseProfile: 3,
+        mouseDpi: 1200,
+        light: { on: true, brightness: 45, kelvin: 5000 },
+        app: "Resolve.exe",
+      },
+    ],
+    activeDeskProfile: "focus-edit",
+  };
+  assert.deepEqual(configSchema.parse(withDesk), withDesk);
+  // Falls back to first page when preferred starter ids are absent
+  const customOnly = [c.pages[3]];
+  assert.deepEqual(
+    defaultDeskProfiles(customOnly).map((d) => d.pageId),
+    ["system", "system", "system"],
+  );
+});
+test("deskProfiles reject invalid fields and enforce limits while preserving legacy configs", () => {
+  const legacy = starter();
+  assert.equal("deskProfiles" in legacy, false);
+  assert.equal("activeDeskProfile" in legacy, false);
+  assert.deepEqual(configSchema.parse(legacy), legacy);
+
+  const badProfiles = [
+    { id: "BAD ID!", name: "Work" },
+    { id: "empty-name", name: "   " },
+    { id: "bad-mp", name: "Bad", mouseProfile: 6 },
+    { id: "bad-dpi", name: "Bad", mouseDpi: 50 },
+    { id: "bad-kelvin", name: "Bad", light: { on: true, kelvin: 1000 } },
+    { id: "bad-bright", name: "Bad", light: { on: true, brightness: 0 } },
+    { id: "bad-app", name: "Bad", app: "C:\\bad\\app.exe" },
+  ];
+  for (const bad of badProfiles) {
+    assert.equal(deskProfileSchema.safeParse(bad).success, false);
+  }
+
+  const tooMany = Array.from({ length: 17 }, (_, i) => ({
+    id: `p-${i}`,
+    name: `Profile ${i}`,
+  }));
+  assert.equal(
+    configSchema.safeParse({ ...legacy, deskProfiles: tooMany }).success,
+    false,
+  );
 });

@@ -108,7 +108,7 @@ sealed partial class Editor : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = view.DefaultBackgroundColor;
         Controls.Add(view);
-        if (mode.Background) StartInTray();
+        if (!smoke) StartInTray(startHidden: mode.Background);
         if (smoke)
         {
             Result = 1;
@@ -176,17 +176,15 @@ sealed partial class Editor : Form
     }
     void Send(object value)
     {
-        if (!IsDisposed) view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(value, Json));
+        if (!IsDisposed && view.CoreWebView2 != null)
+            view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(value, Json));
     }
     void Status(string? error = null)
     {
         primary.State(devices.DeckConnected, live.Armed);
-        if (tray != null)
-        {
-            tray.Text = TrayFormatter.FormatTooltip(devices.DeckConnected, live.Armed, reading, lights.State);
-            if (error != null && !Visible)
-                tray.ShowBalloonTip(5000, "Decksmith", "Open Decksmith to check the connection.", ToolTipIcon.Warning);
-        }
+        UpdateTrayAccessories();
+        if (tray != null && error != null && !Visible)
+            tray.ShowBalloonTip(5000, "Decksmith", "Open Decksmith to check the connection.", ToolTipIcon.Warning);
         Send(new { type = "status", deck = devices.DeckConnected, midi = devices.MidiName, controller = ActiveController, armed = live.Armed, error });
     }
 
@@ -228,7 +226,9 @@ sealed partial class Editor : Form
                         live.Set(false);
                         ResetAccessories();
                     }
-                    Send(new { type = "load", data = store.Read(), smoke, scenario });
+                    var savedData = store.Read();
+                    Send(new { type = "load", data = savedData, smoke, scenario });
+                    UpdateTrayConfig(savedData);
                     Status();
                     if (!smoke)
                     {
@@ -265,7 +265,9 @@ sealed partial class Editor : Form
                     if (primary.Start(devices.ConnectDeck, devices.SetPrimaryBrightness, () => live.Set(true))) Status();
                     return;
                 case "save":
-                    store.Save(msg.GetProperty("config").GetRawText());
+                    var configJson = msg.GetProperty("config").GetRawText();
+                    store.Save(configJson);
+                    UpdateTrayConfig(configJson);
                     Send(new { type = "saved" }); return;
                 case "done" when smoke:
                     var error = TextOf("error");
@@ -325,6 +327,8 @@ sealed partial class Editor : Form
                     if (operation is not ("connect" or "disconnect" or "apply" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host"))
                         throw new ArgumentException("Unknown device request.");
                     await AccessoryCommand(TextOf("device"), operation, TextOf("value")); return;
+                case "deskProfile":
+                    await HandleWebDeskProfileAsync(msg); return;
                 case "discover": Send(new { type = "controllers", items = controllers.Scan() }); return;
                 case "controller": ChangeController(TextOf("id")); break;
                 case "listen": WatchControls(msg); return;
@@ -352,7 +356,12 @@ sealed partial class Editor : Form
                 case "execute":
                     await live.Run(msg.GetProperty("ticket").GetGuid(), msg.GetProperty("steps").Deserialize<Step[]>(Json)!, step =>
                     {
-                        if (step.Kind == "page") Send(new { type = "page", id = step.Value });
+                        if (step.Kind == "page")
+                        {
+                            activePageId = step.Value;
+                            RefreshTrayCheckmarks();
+                            Send(new { type = "page", id = step.Value });
+                        }
                         else if (step.Kind == "local") targets.Open(step.Value);
                         else WindowsActions.Perform(step);
                     }, targets, ApplyAccessory, AccessoryReady); return;

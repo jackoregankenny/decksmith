@@ -488,16 +488,272 @@
 .msKeyLedger {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 20px;
+  column-gap: 16px;
 }
-.msLedgerRow {
+.msLedgerItem {
+  border-bottom: 1px solid #f0f0ec;
+  min-width: 0;
+}
+.msLedgerItem.editing {
+  grid-column: 1 / -1;
+  background: #f6f5f1;
+  border: 1px solid #e1e0db;
+  border-radius: 10px;
+  padding: 6px 10px 10px;
+  margin: 4px 0;
+}
+.msLedgerRow,
+.msLedgerRowBtn {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 7px 0;
-  border-bottom: 1px solid #f0f0ec;
   font-size: 12.5px;
   color: #2d2e32;
+  width: 100%;
+  text-align: left;
+  min-width: 0;
+}
+.msLedgerRowBtn {
+  background: transparent;
+  border-radius: 8px;
+  padding: 7px 6px;
+  margin-inline: -6px;
+  width: calc(100% + 12px);
+  justify-content: flex-start;
+  transition: background-color 0.12s ease;
+}
+.msLedgerItem.editing .msLedgerRowBtn {
+  margin-inline: 0;
+  width: 100%;
+  padding: 4px 2px 6px;
+}
+.msLedgerRowBtn:hover:not(:disabled) {
+  background: #f3f2ee;
+}
+.msLedgerItem.editing .msLedgerRowBtn:hover:not(:disabled) {
+  background: transparent;
+}
+.msBtnLabels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.msBtnPhysical {
+  font-weight: 550;
+  color: #1f2024;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msBtnAction {
+  font-size: 12px;
+  color: #5b5d62;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+}
+.msBtnAction.inherited {
+  font-style: italic;
+  color: #8a8c92;
+}
+.msEditHint {
+  color: #9a9ca2;
+  opacity: 0;
+  flex: none;
+  transition: opacity 0.12s ease;
+}
+.msLedgerRowBtn:hover .msEditHint,
+.msLedgerRowBtn:focus-visible .msEditHint,
+.msLedgerItem.editing .msEditHint {
+  opacity: 1;
+}
+.msBtnEditor {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #e6e5e0;
+}
+.msBtnEditorRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.msBtnEditorRow select {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  font-size: 12.5px;
+}
+.msBtnSave {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+  gap: 5px;
+  flex: none;
+}
+.msBtnCancel {
+  min-height: 34px;
+  width: 34px;
+  padding: 0;
+  flex: none;
+}
+.msBridgeHint {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Dead-simple DPI-Shift ("Hold to slow") Helper Bar */
+.msShiftBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f4f3ef;
+  border: 1px solid #e3e2dd;
+}
+.msShiftBar.needsWire {
+  background: #fff7f3;
+  border-color: #f4cfc0;
+}
+.msShiftInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.msShiftIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #eae9e4;
+  color: #36383d;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.msShiftBar.needsWire .msShiftIcon {
+  background: #ff5b241c;
+  color: #c24014;
+}
+.msShiftCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.msShiftTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #1f2024;
+}
+.msShiftTag {
+  font:
+    600 10px Consolas,
+    monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #e6e5e0;
+  color: #4f5156;
+}
+.msShiftCopy small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.msShiftCopy small b {
+  color: #242529;
+  font-weight: 580;
+}
+.msShiftActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.msShiftSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.msShiftSelect select {
+  height: 32px;
+  font-size: 12px;
+  padding-inline: 8px 24px;
+}
+.msShiftWireBtn {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Right Inspector Power-User Second Layer */
+.msPowerDetails {
+  border-bottom: 1px solid var(--line);
+}
+.msPowerSummary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 24px;
+  cursor: pointer;
+  user-select: none;
+}
+.msPowerSummary::-webkit-details-marker {
+  display: none;
+}
+.msPowerSummary:hover {
+  background: #00000005;
+}
+.msPowerSummary span {
+  display: grid;
+  gap: 2px;
+}
+.msPowerSummary strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #242529;
+}
+.msPowerSummary small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.msPowerChev {
+  color: var(--muted);
+  transition: transform 0.16s ease;
+  flex: none;
+}
+.msPowerDetails[open] .msPowerChev {
+  transform: rotate(180deg);
+}
+.msPowerBlock {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.deskProfileAppNote {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 .msKeycap {
   min-width: 30px;
@@ -512,6 +768,7 @@
   box-shadow:
     inset 0 -1px 0 #d5d4cf,
     0 0 0 1px #e2e1dc;
+  flex: none;
 }
 
 /* Empty Hero */

@@ -1,4 +1,295 @@
 /* Desk Peripheral Hub Workspace (.dh* classes) */
+.dhProfilesWrap {
+  max-width: var(--studio-width);
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+
+.dhProfilesHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dhCustomizeBtn {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 540;
+  color: #55575c;
+  background: transparent;
+  gap: 5px;
+}
+
+.dhCustomizeBtn:hover:not(:disabled) {
+  background: #eae9e4;
+  color: #1c1d20;
+}
+
+.dhCustomizeBtn.active {
+  background: #1f2024;
+  color: #fafaf9;
+}
+
+.dhProfileStrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 10px;
+}
+
+.dhProfilePill {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  text-align: left;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  box-shadow: var(--card-shadow);
+  color: #1f2024;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.dhProfilePill:hover:not(:disabled) {
+  border-color: #cfcec8;
+  background: #ffffff;
+}
+
+.dhProfilePill.active {
+  background: #1f2024;
+  border-color: #1f2024;
+  color: #fafaf9;
+  box-shadow: 0 6px 18px -8px #00000048;
+}
+
+.dhProfilePill.active:hover:not(:disabled) {
+  background: #282a30;
+  border-color: #282a30;
+  color: #ffffff;
+}
+
+.dhProfileTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  max-width: 100%;
+}
+
+.dhProfileTop strong {
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dhProfileDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c5c5bf;
+  flex: none;
+}
+
+.dhProfilePill.active .dhProfileDot {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.dhProfileMeta {
+  font:
+    550 11px Consolas,
+    monospace;
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dhProfilePill.active .dhProfileMeta {
+  color: #b4b7bf;
+}
+
+/* Second-layer Desk Profile Customize Panel */
+.dhProfileEditor {
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 15px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+  box-shadow: var(--card-shadow);
+}
+
+.dhEditorTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.dhEditorHeadCopy {
+  display: grid;
+  gap: 2px;
+}
+
+.dhEditorHeadCopy strong {
+  font-size: 13.5px;
+  font-weight: 620;
+  color: #1f2024;
+}
+
+.dhEditorHeadCopy small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dhEditorActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dhEditorActions button {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  gap: 5px;
+}
+
+.dhFollowToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #4b4d52;
+  cursor: pointer;
+}
+
+.dhFollowToggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  box-shadow: none;
+  accent-color: var(--accent);
+}
+
+.dhFollowToggle code {
+  font:
+    600 11px Consolas,
+    monospace;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #efeee9;
+}
+
+.dhEditorList {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.dhEditorRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #efefe9;
+}
+
+.dhEditorRow.editing {
+  background: #ff5b240e;
+  border-radius: 8px;
+  padding-inline: 8px;
+}
+
+.dhEditorRowInfo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dhEditorRowInfo strong {
+  font-size: 13px;
+  font-weight: 580;
+  color: #1f2024;
+}
+
+.dhEditorRowInfo small {
+  font:
+    520 11px Consolas,
+    monospace;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dhEditorRowBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.dhEditorRowBtns button {
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+  gap: 5px;
+}
+
+.dhProfileForm {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f5f4f0;
+  border: 1px solid #e4e3de;
+}
+
+.dhFormGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.dhFormGrid label {
+  display: grid;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #5b5d62;
+}
+
+.dhFormGrid input,
+.dhFormGrid select {
+  height: 34px;
+  font-size: 12.5px;
+}
+
+.dhFormFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dhFormFoot button {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  gap: 5px;
+}
+
 .dhGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

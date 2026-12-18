@@ -4,21 +4,34 @@ import {
   Battery,
   BatteryCharging,
   BatteryWarning,
+  Check,
   ChevronRight,
   Footprints,
   Grid2X2,
   Lightbulb,
   LayoutGrid,
   Mouse,
+  Pencil,
   Plug,
+  Plus,
   Power,
   RefreshCw,
   RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  X,
 } from "lucide-react";
 import type { useAccessories } from "./Accessories";
 import type { DeskPresence, RuntimeInfo } from "./bridge";
 import type { DeckHardwareModel } from "./DeckHardware";
-import { empty, type Page } from "./model";
+import {
+  defaultDeskProfiles,
+  deskProfileSchema,
+  empty,
+  profileAppSchema,
+  type DeskProfile,
+  type Page,
+} from "./model";
 import { InputLedger, deskInputs } from "./DeskHome";
 import { Glyph } from "./icons";
 import { MouseSilhouette, shortMouseName } from "./MouseWorkspace";
@@ -32,11 +45,94 @@ import "./desk-workspace.css";
 
 const QUICK_DPI_STEPS = [800, 1600, 2400] as const;
 
+type ProfileDraft = {
+  id: string | null;
+  name: string;
+  pageId: string;
+  mouseProfile: string;
+  mouseDpi: string;
+  lightMode: "unchanged" | "on" | "off";
+  lightBrightness: string;
+  lightKelvin: string;
+  app: string;
+};
+
+function draftFromProfile(profile?: DeskProfile): ProfileDraft {
+  if (!profile) {
+    return {
+      id: null,
+      name: "",
+      pageId: "",
+      mouseProfile: "",
+      mouseDpi: "",
+      lightMode: "unchanged",
+      lightBrightness: "60",
+      lightKelvin: "4500",
+      app: "",
+    };
+  }
+  return {
+    id: profile.id,
+    name: profile.name,
+    pageId: profile.pageId ?? "",
+    mouseProfile: profile.mouseProfile ? String(profile.mouseProfile) : "",
+    mouseDpi: profile.mouseDpi ? String(profile.mouseDpi) : "",
+    lightMode: !profile.light
+      ? "unchanged"
+      : profile.light.on
+        ? "on"
+        : "off",
+    lightBrightness: String(profile.light?.brightness ?? 60),
+    lightKelvin: String(profile.light?.kelvin ?? 4500),
+    app: profile.app ?? "",
+  };
+}
+
+function slugifyProfileId(name: string, existing: DeskProfile[]): string {
+  const base =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 32) || "profile";
+  const taken = new Set(existing.map((p) => p.id));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`.slice(0, 40);
+}
+
+function profileBadges(profile: DeskProfile, pages: Page[]): string[] {
+  const items: string[] = [];
+  if (profile.mouseProfile) items.push(`P${profile.mouseProfile}`);
+  if (profile.mouseDpi) items.push(`${profile.mouseDpi} DPI`);
+  if (profile.light) {
+    items.push(
+      profile.light.on
+        ? `Light ${profile.light.brightness ?? 60}%`
+        : "Light Off",
+    );
+  }
+  if (!items.length && profile.pageId) {
+    const pageName = pages.find((p) => p.id === profile.pageId)?.name;
+    if (pageName) items.push(pageName);
+  }
+  if (profile.app) items.push(profile.app);
+  return items;
+}
+
 export function DeskWorkspace({
   accessories,
   desk,
   runtime,
   activePage,
+  pages,
+  deskProfiles,
+  activeDeskProfile,
+  followApps,
+  onApplyDeskProfile,
+  onSaveDeskProfiles,
+  onToggleFollowApps,
   deckConnected,
   deckModel,
   onOpenWorkspace,
@@ -49,6 +145,13 @@ export function DeskWorkspace({
   desk: DeskPresence | null;
   runtime: RuntimeInfo | null;
   activePage: Page;
+  pages: Page[];
+  deskProfiles: DeskProfile[];
+  activeDeskProfile?: string;
+  followApps?: boolean;
+  onApplyDeskProfile: (profile: DeskProfile) => void;
+  onSaveDeskProfiles: (profiles: DeskProfile[]) => void;
+  onToggleFollowApps?: (enabled: boolean) => void;
   deckConnected: boolean;
   deckModel: DeckHardwareModel;
   onOpenWorkspace: (ws: "desk" | "mouse" | "lights" | "deck") => void;
@@ -58,6 +161,88 @@ export function DeskWorkspace({
   onRollbackOverlay?: () => void;
 }) {
   const [reloaded, setReloaded] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
+  const [draft, setDraft] = useState<ProfileDraft | null>(null);
+  const [draftError, setDraftError] = useState<string>("");
+
+  function startNewProfile() {
+    setDraft(draftFromProfile());
+    setDraftError("");
+  }
+
+  function startEditProfile(profile: DeskProfile) {
+    setDraft(draftFromProfile(profile));
+    setDraftError("");
+  }
+
+  function deleteProfile(id: string) {
+    if (deskProfiles.length <= 1) return;
+    const next = deskProfiles.filter((p) => p.id !== id);
+    onSaveDeskProfiles(next);
+    if (draft?.id === id) setDraft(null);
+  }
+
+  function submitDraft(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draft) return;
+    const trimmedName = draft.name.trim();
+    if (!trimmedName) {
+      setDraftError("Enter a profile name.");
+      return;
+    }
+    const trimmedApp = draft.app.trim();
+    if (trimmedApp && !profileAppSchema.safeParse(trimmedApp).success) {
+      setDraftError("Enter just the .exe name, like Valorant.exe.");
+      return;
+    }
+    const dpiVal = draft.mouseDpi.trim() ? Number(draft.mouseDpi) : undefined;
+    if (
+      dpiVal !== undefined &&
+      (!Number.isInteger(dpiVal) || dpiVal < 100 || dpiVal > 35000)
+    ) {
+      setDraftError("DPI must be a whole number from 100 to 35000.");
+      return;
+    }
+    const mpVal = draft.mouseProfile ? Number(draft.mouseProfile) : undefined;
+    const light =
+      draft.lightMode === "unchanged"
+        ? undefined
+        : draft.lightMode === "off"
+          ? { on: false }
+          : {
+              on: true,
+              brightness: Math.max(
+                1,
+                Math.min(100, Math.round(Number(draft.lightBrightness) || 60)),
+              ),
+              kelvin: Math.max(
+                2900,
+                Math.min(7000, Math.round(Number(draft.lightKelvin) || 4500)),
+              ),
+            };
+    const id = draft.id ?? slugifyProfileId(trimmedName, deskProfiles);
+    const candidate: DeskProfile = {
+      id,
+      name: trimmedName,
+      ...(draft.pageId ? { pageId: draft.pageId } : {}),
+      ...(mpVal != null ? { mouseProfile: mpVal } : {}),
+      ...(dpiVal != null ? { mouseDpi: dpiVal } : {}),
+      ...(light ? { light } : {}),
+      ...(trimmedApp ? { app: trimmedApp } : {}),
+    };
+    const parsed = deskProfileSchema.safeParse(candidate);
+    if (!parsed.success) {
+      setDraftError("Check profile settings and try again.");
+      return;
+    }
+    const exists = deskProfiles.some((p) => p.id === id);
+    const next = exists
+      ? deskProfiles.map((p) => (p.id === id ? parsed.data : p))
+      : [...deskProfiles, parsed.data];
+    onSaveDeskProfiles(next);
+    setDraft(null);
+    setDraftError("");
+  }
 
   const {
     data: { mouse, light, bluetooth },
@@ -156,6 +341,295 @@ export function DeskWorkspace({
               {feedback.mouse.error || feedback.light.error}
             </div>
           )}
+
+          {/* Unified Desk Profiles Strip — Dead-simple surface + Customize second layer */}
+          <section className="dhProfilesWrap" aria-label="Desk Profiles">
+            <div className="dhProfilesHead">
+              <span className="msMicroLabel">DESK PROFILES</span>
+              <button
+                type="button"
+                className={
+                  "dhCustomizeBtn" + (customizing ? " active" : "")
+                }
+                aria-expanded={customizing}
+                onClick={() => {
+                  setCustomizing((open) => !open);
+                  setDraft(null);
+                  setDraftError("");
+                }}
+              >
+                <SlidersHorizontal size={12} />
+                {customizing ? "Done" : "Customize"}
+              </button>
+            </div>
+
+            <div className="dhProfileStrip" role="group" aria-label="Switch desk profile">
+              {deskProfiles.map((profile) => {
+                const isActive = activeDeskProfile === profile.id;
+                const badges = profileBadges(profile, pages);
+                return (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    data-desk-profile={profile.id}
+                    aria-pressed={isActive}
+                    className={"dhProfilePill" + (isActive ? " active" : "")}
+                    onClick={() => onApplyDeskProfile(profile)}
+                  >
+                    <span className="dhProfileTop">
+                      <i className="dhProfileDot" aria-hidden />
+                      <strong>{profile.name}</strong>
+                    </span>
+                    {badges.length > 0 && (
+                      <span className="dhProfileMeta">
+                        {badges.join(" · ")}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {customizing && (
+              <div className="dhProfileEditor">
+                <div className="dhEditorTop">
+                  <div className="dhEditorHeadCopy">
+                    <strong>Manage Desk Profiles</strong>
+                    <small>
+                      Coordinate Stream Deck page, mouse profile / DPI, Key
+                      Light and optional app auto-switch in one click.
+                    </small>
+                  </div>
+                  <div className="dhEditorActions">
+                    <button
+                      type="button"
+                      className="soft"
+                      onClick={() => {
+                        onSaveDeskProfiles(defaultDeskProfiles(pages));
+                        setDraft(null);
+                        setDraftError("");
+                      }}
+                    >
+                      <RotateCcw size={13} />
+                      Reset defaults
+                    </button>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={deskProfiles.length >= 16}
+                      onClick={startNewProfile}
+                    >
+                      <Plus size={13} />
+                      New profile
+                    </button>
+                  </div>
+                </div>
+
+                {onToggleFollowApps && (
+                  <label className="dhFollowToggle">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(followApps)}
+                      onChange={(e) => onToggleFollowApps(e.target.checked)}
+                    />
+                    <span>
+                      Auto-switch Desk Profile when a matching <code>.exe</code>{" "}
+                      is focused
+                    </span>
+                  </label>
+                )}
+
+                <div className="dhEditorList">
+                  {deskProfiles.map((profile) => (
+                    <div
+                      key={profile.id}
+                      className={
+                        "dhEditorRow" +
+                        (draft?.id === profile.id ? " editing" : "")
+                      }
+                    >
+                      <div className="dhEditorRowInfo">
+                        <strong>{profile.name}</strong>
+                        <small>
+                          {profileBadges(profile, pages).join(" · ") ||
+                            "No hardware overrides"}
+                        </small>
+                      </div>
+                      <div className="dhEditorRowBtns">
+                        <button
+                          type="button"
+                          className="soft"
+                          aria-label={`Edit ${profile.name}`}
+                          onClick={() => startEditProfile(profile)}
+                        >
+                          <Pencil size={13} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${profile.name}`}
+                          disabled={deskProfiles.length <= 1}
+                          onClick={() => deleteProfile(profile.id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {draft && (
+                  <form className="dhProfileForm" onSubmit={submitDraft}>
+                    <div className="dhFormGrid">
+                      <label>
+                        Profile name
+                        <input
+                          required
+                          maxLength={28}
+                          placeholder="Streaming"
+                          value={draft.name}
+                          onChange={(e) =>
+                            setDraft({ ...draft, name: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Control pad page
+                        <select
+                          value={draft.pageId}
+                          onChange={(e) =>
+                            setDraft({ ...draft, pageId: e.target.value })
+                          }
+                        >
+                          <option value="">Unchanged</option>
+                          {pages.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Mouse onboard profile
+                        <select
+                          value={draft.mouseProfile}
+                          onChange={(e) =>
+                            setDraft({ ...draft, mouseProfile: e.target.value })
+                          }
+                        >
+                          <option value="">Unchanged</option>
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <option key={n} value={n}>
+                              Profile P{n}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Mouse DPI
+                        <input
+                          type="number"
+                          min={100}
+                          max={35000}
+                          step={50}
+                          placeholder="Unchanged"
+                          value={draft.mouseDpi}
+                          onChange={(e) =>
+                            setDraft({ ...draft, mouseDpi: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Key Light
+                        <select
+                          value={draft.lightMode}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              lightMode: e.target
+                                .value as ProfileDraft["lightMode"],
+                            })
+                          }
+                        >
+                          <option value="unchanged">Unchanged</option>
+                          <option value="on">Turn on</option>
+                          <option value="off">Turn off</option>
+                        </select>
+                      </label>
+                      <label>
+                        Auto-switch app (.exe)
+                        <input
+                          placeholder="Valorant.exe"
+                          spellCheck={false}
+                          value={draft.app}
+                          onChange={(e) =>
+                            setDraft({ ...draft, app: e.target.value })
+                          }
+                        />
+                      </label>
+                      {draft.lightMode === "on" && (
+                        <>
+                          <label>
+                            Brightness (%)
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              value={draft.lightBrightness}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  lightBrightness: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Temperature (K)
+                            <input
+                              type="number"
+                              min={2900}
+                              max={7000}
+                              step={100}
+                              value={draft.lightKelvin}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  lightKelvin: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                        </>
+                      )}
+                    </div>
+                    {draftError && (
+                      <small className="error" role="alert">
+                        {draftError}
+                      </small>
+                    )}
+                    <div className="dhFormFoot">
+                      <button
+                        type="button"
+                        className="soft"
+                        onClick={() => {
+                          setDraft(null);
+                          setDraftError("");
+                        }}
+                      >
+                        <X size={13} />
+                        Cancel
+                      </button>
+                      <button type="submit" className="primary">
+                        <Check size={13} />
+                        {draft.id ? "Save profile" : "Add profile"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+          </section>
 
           <div className="dhGrid">
             {/* 1. Mice Card */}

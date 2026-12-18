@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import {
   configSchema,
+  defaultDeskProfiles,
   empty,
   importLayout,
   midiId,
@@ -53,6 +54,7 @@ import {
   moveKey,
   blank,
   type Config,
+  type DeskProfile,
   type Input,
   type Face,
   type Page,
@@ -88,7 +90,7 @@ import {
   type DeckModelId,
 } from "./DeckHardware";
 import { createPageFromPreset, deckPresets } from "./presets";
-import { Profiles } from "./Profiles";
+import { Profiles, appDeskProfile } from "./Profiles";
 import "./profiles.css";
 import { useControls } from "./useControls";
 import { Pedals, ControlPanel } from "./Controls";
@@ -183,6 +185,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const [dialReadout, setDialReadout] = useState<string>("");
   const autoMouseTried = useRef(false);
   const adaptedDesk = useRef(false);
+  const lastAutoDeskApp = useRef<string | null>(null);
   const [saved, save] = useState("Saved locally");
   const [index, select] = useState(0);
   const [clipboard, copy] = useState<Face>();
@@ -207,6 +210,9 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
   const blink = useRef(0);
   const frames = useRef(new Set<number>());
   const { pages } = config;
+  const deskProfiles = config.deskProfiles?.length
+    ? config.deskProfiles
+    : defaultDeskProfiles(pages);
   const c = useControls(config, status, (binding, ticket) => {
     const from = pages.find((p) => p.id === binding.page);
     if (from)
@@ -299,6 +305,32 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     press(-1);
     change({ ...config, active: id });
   }
+  function applyDeskProfile(profile: DeskProfile) {
+    const nextPage =
+      profile.pageId && pages.some((p) => p.id === profile.pageId)
+        ? profile.pageId
+        : config.active;
+    if (nextPage !== config.active) {
+      select(0);
+      press(-1);
+    }
+    change({
+      ...config,
+      activeDeskProfile: profile.id,
+      active: nextPage,
+    });
+    send("deskProfile", {
+      id: profile.id,
+      pageId: profile.pageId,
+      mouseProfile: profile.mouseProfile,
+      mouseDpi: profile.mouseDpi,
+      light: profile.light,
+    });
+    if (rustDaemon && accessories.data.mouse && profile.mouseDpi != null) {
+      accessories.request("mouse", "apply", String(profile.mouseDpi));
+    }
+    notify(`Switched to ${profile.name}`);
+  }
   function add(p: Page) {
     const original = p.name;
     let suffix = 2;
@@ -382,6 +414,26 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       case "page":
         selectPage(m.id);
         break;
+      case "deskProfile": {
+        const match = deskProfiles.find((p) => p.id === m.id);
+        const nextPage =
+          match?.pageId && pages.some((p) => p.id === match.pageId)
+            ? match.pageId
+            : config.active;
+        if (nextPage !== config.active) {
+          select(0);
+          press(-1);
+        }
+        if (config.activeDeskProfile !== m.id || nextPage !== config.active) {
+          change({
+            ...config,
+            activeDeskProfile: m.id,
+            active: nextPage,
+          });
+        }
+        if (match) notify(`Switched to ${match.name}`);
+        break;
+      }
       case "ports":
         setPorts(m.ports);
         choose(0);
@@ -439,18 +491,67 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     }
     if (!desk.hasDeck && !status.deck && desk.mice.length > 0) {
       setView("mouse");
-      if (
-        !smoke &&
-        !mac &&
-        !accessories.data.mouse &&
-        !accessories.feedback.mouse.pending &&
-        !autoMouseTried.current
-      ) {
-        autoMouseTried.current = true;
-        accessories.request("mouse", "connect");
-      }
     }
   }, [effectiveDesk, status.deck, smoke]);
+  useEffect(() => {
+    if (
+      !smoke &&
+      !mac &&
+      (effectiveDesk?.mice.length ?? 0) > 0 &&
+      !accessories.data.mouse &&
+      !accessories.feedback.mouse.pending &&
+      !autoMouseTried.current
+    ) {
+      autoMouseTried.current = true;
+      accessories.request("mouse", "connect");
+    }
+  }, [
+    smoke,
+    effectiveDesk,
+    accessories.data.mouse,
+    accessories.feedback.mouse.pending,
+  ]);
+  const hasDeskProfileApps = deskProfiles.some((p) => Boolean(p.app));
+  useEffect(() => {
+    if (
+      mac ||
+      !config.followApps ||
+      !hasDeskProfileApps ||
+      config.profiles?.length
+    )
+      return;
+    const channels = page.keys
+      .filter((k) => k.widget === "status" && k.channel)
+      .map((k) => k.channel!);
+    const audio = page.keys.some(
+      (k) => k.widget === "volume" || k.widget === "mic",
+    );
+    send("monitor", {
+      enabled: true,
+      audio,
+      foreground: true,
+      channels,
+    });
+  }, [config.followApps, hasDeskProfileApps, config.profiles?.length, page]);
+  useEffect(() => {
+    if (!config.followApps) {
+      lastAutoDeskApp.current = null;
+      return;
+    }
+    const currentApp = c.snapshot?.app ?? null;
+    const normalized = currentApp?.toLowerCase() ?? null;
+    if (!normalized || normalized === lastAutoDeskApp.current) return;
+    const matched = appDeskProfile(config, deskProfiles, currentApp);
+    lastAutoDeskApp.current = normalized;
+    if (matched && config.activeDeskProfile !== matched.id) {
+      applyDeskProfile(matched);
+    }
+  }, [
+    config.followApps,
+    c.snapshot?.app,
+    deskProfiles,
+    config.activeDeskProfile,
+  ]);
   useEffect(() => {
     learning(false);
   }, [index, active, status.midi]);
@@ -1133,6 +1234,17 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           desk={effectiveDesk}
           runtime={runtime}
           activePage={page}
+          pages={pages}
+          deskProfiles={deskProfiles}
+          activeDeskProfile={config.activeDeskProfile}
+          followApps={Boolean(config.followApps)}
+          onApplyDeskProfile={applyDeskProfile}
+          onSaveDeskProfiles={(next) =>
+            change({ ...config, deskProfiles: next })
+          }
+          onToggleFollowApps={(enabled) =>
+            change({ ...config, followApps: enabled })
+          }
           deckConnected={status.deck}
           deckModel={deckModel}
           onOpenWorkspace={openWorkspace}

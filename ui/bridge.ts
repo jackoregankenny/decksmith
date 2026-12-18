@@ -94,6 +94,7 @@ export type Message =
   | { type: "ports"; ports: string[] }
   | { type: "input"; signal: Input; ticket: string | null }
   | { type: "page"; id: string }
+  | { type: "deskProfile"; id: string }
   | { type: "load"; data: string | null; smoke: boolean; scenario?: string | null }
   | { type: "storageError"; error: string }
   | { type: "saved" | "captured" };

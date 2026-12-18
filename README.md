@@ -25,20 +25,21 @@ Replace **Logitech G HUB & Options+**, **Razer Synapse**, **Elgato Control Cente
 
 ## Why Decksmith
 
-- **Minimal RAM footprint**: The cross-platform Rust background daemon (`decksmithd`) is a **~0.6 MB** binary that idles at **~1 MB private / ~6 MB working-set RAM**. The OS WebView UI (`decksmith-ui`) exits completely when closed—**0 MB UI RAM** in the background.
+- **Always-on system tray & unified Desk Profiles**: Lives quietly in the tray with 1-click **Desk Profiles** (switching Mouse onboard profile/DPI + Stream Deck page + Key Light scene together), Quick DPI, live battery + one-shot `<= 15%` low-battery alerts, and Stream Deck page controls—closing the window never blanks your deck.
+- **Minimal RAM footprint**: The cross-platform Rust background daemon (`decksmithd`) is a **~0.8 MB** binary that idles at **~1 MB private / ~6 MB working-set RAM**. The OS WebView UI (`decksmith-ui`) exits completely when closed—**0 MB UI RAM** in the background.
 - **Zero kernel drivers**: Pure user-mode HID, Raw Input, and native OS APIs only. Portable, inspectable, and anti-cheat friendly.
 - **Local-first privacy**: No cloud accounts, no background telemetry, no auto-installing bundled suites. Your profiles, battery history, and onboard backups stay on disk.
 - **Zero-restart hot updates**: The Rust runtime applies **SHA-256 verified A/B overlays** (`slot-a` / `slot-b`) for UI bundles and `devices/*.json` catalogs with pre-flip validation and 1-call rollback—without restarting the daemon or dropping connected hardware.
-- **Safe hardware writes**: Passive scanning never opens HID handles. Onboard mouse memory writes require CRC-16/CCITT-FALSE verification, automatic local sector backup, and readback confirmation.
+- **Safe hardware writes**: Passive scanning never opens HID handles. Onboard mouse memory writes (DPI stages, polling rate, normal & G-Shift button remapping, and DPI-Shift) require CRC-16/CCITT-FALSE verification, automatic local sector backup, and full byte-level readback confirmation.
 - **Easy community contributions**: Add new mice, LCD decks, or macro pads with a few lines of declarative JSON in `devices/*.json`, or ship a 1-click workflow page in [`ui/presets.ts`](ui/presets.ts).
 
 ## Supported hardware
 
-Decksmith's workspaces (**Mouse**, **Deck**, and **Lights**) adapt to the gear on your desk—combining self-describing HID protocols with **64 declarative device definitions** across `devices/*.json`.
+Decksmith's workspaces (**Desk**, **Mouse**, **Lights**, and **Control Pad**) adapt to the gear on your desk—combining self-describing HID protocols with **64 declarative device definitions** across `devices/*.json`.
 
 | Category | Hardware | Capabilities & status |
 | --- | --- | --- |
-| **Logitech mice** *(replaces G HUB & Options+)* | [Logitech HID++ 2.0 mice](docs/logitech.md) — G / Pro / MX / Ergo over USB, LIGHTSPEED, Bolt, Unifying & Bluetooth | **Live (verified on G502 X PLUS; MX/Options+ ready)**: live battery % & local history sparkline, arbitrary DPI, polling up to 8,000 Hz, onboard profile switching & CRC-16-verified editing, MX SmartShift, Hi-Res scroll, thumb wheel, Easy-Switch |
+| **Logitech mice** *(replaces G HUB & Options+)* | [Logitech HID++ 2.0 mice](docs/logitech.md) — G / Pro / MX / Ergo over USB, LIGHTSPEED, Bolt, Unifying & Bluetooth | **Live (verified on G502 X PLUS; MX/Options+ ready)**: live battery % & local history sparkline, arbitrary DPI, polling up to 8,000 Hz, onboard profile switching, interactive Normal & G-Shift button remapping + 1-click **DPI-Shift (Hold to slow)** with CRC-16 readback verification, MX SmartShift, Hi-Res scroll, thumb wheel, Easy-Switch |
 | **Razer mice** *(replaces Synapse)* | [24 models](devices/razer.json) (Viper V2/V3/Pro, DeathAdder V2/V3/Pro, Basilisk V3/Pro, Orochi V2, Naga V2 Pro, Cobra Pro) + generic `0x1532` fallback | **Protocol-tested (user-mode 90-byte HID, no kernel drivers)**: wireless battery % & history graph, live DPI up to 35,000, polling rates 125–8,000 Hz |
 | **Affordable LCD decks & rotary controllers** | **[Ulanzi D200 / D200H / D200X](devices/ulanzi.json)** (14 LCD keys, 3 rotary dials, 2 side buttons, status strip) · **[31 Mirabox / Ajazz / OEM models](devices/mirajazz.json)** (Ajazz AKP153/AKP03/AKP05, Mirabox N1/N3/N4/M18/HSV293S, Soomfon, VSDinside, Fifine D6, Redragon, Womier, Mars Gaming) · **[CH57x & SayoDevice mini pads](devices/macropads.json)** | **Implemented + interactive simulator** (hardware verification reports welcome): LCD key rendering, rotary dial events, CH57x 65-byte HID key/knob/LED programming |
 | **Elgato decks & lighting** | [Stream Deck MK.2](docs/guide.md#stream-deck-mk2) (`0FD9:0080`), [Stream Deck Pedal](docs/guide.md#map-a-pedal-or-button) (`0FD9:0086`), [Key Light, Air & Mini](docs/lights.md) | **Live (verified on hardware)**: 15 LCD keys (72 × 72), 20 pages, per-app auto-switching, local-network lighting power/brightness/color temp & MIDI fader dimming |
@@ -66,7 +67,7 @@ cargo build --manifest-path rust/Cargo.toml --workspace --release
 ./rust/target/release/decksmithd --scan
 ```
 
-See [`rust/README.md`](rust/README.md) for daemon CLI commands (`--client status`, `--apply-overlay`, `--client rollback`) and Linux package dependencies (`libhidapi-dev`, `libudev-dev`, `libwebkit2gtk-4.1-dev`).
+See [`rust/README.md`](rust/README.md) for daemon CLI commands (`--client status`, `--apply-overlay`, `--client rollback`) and [`packaging/linux/README.md`](packaging/linux/README.md) for Linux non-root `udev` rules (`99-decksmith.rules`), `systemd --user` service setup, and macOS notes.
 
 ## Run from source
 
@@ -94,6 +95,12 @@ npm run smoke
 
 # Self-contained unsigned Windows x64 build -> out\Decksmith\Decksmith.exe
 npm run build
+
+# Build deterministic A/B hot overlay bundle + SHA-256 manifest -> out\
+npm run overlay:pack
+
+# Live dogfooding watcher: hot-reloads UI & catalogs into your running app in ~2s
+npm run dev:live -- --launch
 ```
 
 <details>

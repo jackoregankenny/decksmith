@@ -364,6 +364,290 @@ public sealed class LogitechTests
         Assert.Equal(1, reparsed.DefaultDpiIndex);
     }
 
+    [Theory]
+    // Disabled & mouse clicks
+    [InlineData("Disabled", new byte[] { 0x00, 0x00, 0x00, 0x00 })]
+    [InlineData("Left click", new byte[] { 0x80, 0x01, 0x00, 0x01 })]
+    [InlineData("Right click", new byte[] { 0x80, 0x01, 0x00, 0x02 })]
+    [InlineData("Middle click", new byte[] { 0x80, 0x01, 0x00, 0x04 })]
+    [InlineData("Back", new byte[] { 0x80, 0x01, 0x00, 0x08 })]
+    [InlineData("Forward", new byte[] { 0x80, 0x01, 0x00, 0x10 })]
+    // Logitech Special / DPI / Profile functions
+    [InlineData("DPI Down", new byte[] { 0x90, 0x01, 0x00, 0x00 })]
+    [InlineData("DPI Up", new byte[] { 0x90, 0x02, 0x00, 0x00 })]
+    [InlineData("DPI Cycle", new byte[] { 0x90, 0x03, 0x00, 0x00 })]
+    [InlineData("DPI Shift", new byte[] { 0x90, 0x04, 0x00, 0x00 })]
+    [InlineData("Default DPI", new byte[] { 0x90, 0x05, 0x00, 0x00 })]
+    [InlineData("Profile Up", new byte[] { 0x90, 0x06, 0x00, 0x00 })]
+    [InlineData("Profile Down", new byte[] { 0x90, 0x07, 0x00, 0x00 })]
+    [InlineData("Profile Cycle", new byte[] { 0x90, 0x08, 0x00, 0x00 })]
+    [InlineData("G-Shift", new byte[] { 0x90, 0x0a, 0x00, 0x00 })]
+    [InlineData("Tilt Left", new byte[] { 0x90, 0x10, 0x00, 0x00 })]
+    [InlineData("Tilt Right", new byte[] { 0x90, 0x11, 0x00, 0x00 })]
+    [InlineData("Battery Level", new byte[] { 0x90, 0x12, 0x00, 0x00 })]
+    // Consumer / Media
+    [InlineData("Next track", new byte[] { 0x80, 0x03, 0x00, 0xb5 })]
+    [InlineData("Prev track", new byte[] { 0x80, 0x03, 0x00, 0xb6 })]
+    [InlineData("Stop", new byte[] { 0x80, 0x03, 0x00, 0xb7 })]
+    [InlineData("Play / Pause", new byte[] { 0x80, 0x03, 0x00, 0xcd })]
+    [InlineData("Mute", new byte[] { 0x80, 0x03, 0x00, 0xe2 })]
+    [InlineData("Vol Up", new byte[] { 0x80, 0x03, 0x00, 0xe9 })]
+    [InlineData("Vol Down", new byte[] { 0x80, 0x03, 0x00, 0xea })]
+    // Keyboard combos
+    [InlineData("Ctrl+C", new byte[] { 0x80, 0x02, 0x01, 0x06 })]
+    [InlineData("Ctrl+Shift+S", new byte[] { 0x80, 0x02, 0x03, 0x16 })]
+    [InlineData("Alt+Tab", new byte[] { 0x80, 0x02, 0x04, 0x2b })]
+    [InlineData("Win+D", new byte[] { 0x80, 0x02, 0x08, 0x07 })]
+    [InlineData("F1", new byte[] { 0x80, 0x02, 0x00, 0x3a })]
+    [InlineData("F12", new byte[] { 0x80, 0x02, 0x00, 0x45 })]
+    [InlineData("F13", new byte[] { 0x80, 0x02, 0x00, 0x68 })]
+    [InlineData("F24", new byte[] { 0x80, 0x02, 0x00, 0x73 })]
+    [InlineData("Space", new byte[] { 0x80, 0x02, 0x00, 0x2c })]
+    [InlineData("Esc", new byte[] { 0x80, 0x02, 0x00, 0x29 })]
+    [InlineData("Enter", new byte[] { 0x80, 0x02, 0x00, 0x28 })]
+    [InlineData("Backspace", new byte[] { 0x80, 0x02, 0x00, 0x2a })]
+    [InlineData("0", new byte[] { 0x80, 0x02, 0x00, 0x27 })]
+    [InlineData("1", new byte[] { 0x80, 0x02, 0x00, 0x1e })]
+    [InlineData("9", new byte[] { 0x80, 0x02, 0x00, 0x26 })]
+    [InlineData("A", new byte[] { 0x80, 0x02, 0x00, 0x04 })]
+    [InlineData("Z", new byte[] { 0x80, 0x02, 0x00, 0x1d })]
+    public void EncodeButtonRoundTripsLosslesslyWithDecodeButton(string action, byte[] expected)
+    {
+        byte[] encoded = LogitechProtocol.EncodeButton(action);
+        Assert.Equal(expected, encoded);
+        Assert.Equal(action, LogitechProtocol.DecodeButton(encoded));
+    }
+
+    [Theory]
+    [InlineData("  dpi shift  ", "DPI Shift")]
+    [InlineData("PLAY / PAUSE", "Play / Pause")]
+    [InlineData("ctrl + shift + s", "Ctrl+Shift+S")]
+    [InlineData("  alt+tab ", "Alt+Tab")]
+    [InlineData("f24", "F24")]
+    public void EncodeButtonAcceptsCaseInsensitiveAndTrimmedInputs(string input, string canonical)
+    {
+        byte[] encoded = LogitechProtocol.EncodeButton(input);
+        Assert.Equal(canonical, LogitechProtocol.DecodeButton(encoded));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Unknown Action")]
+    [InlineData("Macro")]
+    [InlineData("Key")]
+    [InlineData("Ctrl+")]
+    [InlineData("+C")]
+    [InlineData("Ctrl++C")]
+    [InlineData("A+B")]
+    [InlineData("C+Ctrl")]
+    [InlineData("Ctrl+Ctrl+C")]
+    [InlineData("F0")]
+    [InlineData("F01")]
+    [InlineData("F25")]
+    public void EncodeButtonRejectsInvalidActions(string invalidAction)
+    {
+        var ex = Assert.Throws<ArgumentException>(() => LogitechProtocol.EncodeButton(invalidAction));
+        Assert.Contains(invalidAction, ex.Message);
+    }
+
+    [Fact]
+    public void PatchFormat5ProfileRemapsButtonsAndDpiShiftWhilePreservingUntouchedBytes()
+    {
+        var sector = new byte[255];
+        Array.Fill(sector, (byte)0xff);
+        sector[0] = 1; // 1000 Hz
+        sector[1] = 1; // default stage #2 (800)
+        sector[2] = 1; // shift stage #2 (800)
+        ushort[] dpis = [400, 800, 1600, 2400, 3200];
+        for (int i = 0; i < dpis.Length; i++)
+        {
+            sector[3 + i * 2] = (byte)dpis[i];
+            sector[4 + i * 2] = (byte)(dpis[i] >> 8);
+        }
+
+        // Populate existing buttons across normal and shift layers
+        LogitechProtocol.EncodeButton("Left click").CopyTo(sector, 0x20 + 0 * 4);  // B1
+        LogitechProtocol.EncodeButton("Right click").CopyTo(sector, 0x20 + 1 * 4); // B2
+        LogitechProtocol.EncodeButton("Back").CopyTo(sector, 0x20 + 5 * 4);        // B6
+        LogitechProtocol.EncodeButton("Forward").CopyTo(sector, 0x20 + 6 * 4);     // B7
+        LogitechProtocol.EncodeButton("Ctrl+T").CopyTo(sector, 0x60 + 0 * 4);      // B1 shift
+
+        // Distinctive lighting / profile metadata tail bytes (0xA0..252)
+        for (int i = 0xa0; i < 253; i++)
+            sector[i] = (byte)((i * 37) & 0xff);
+
+        ushort initialCrc = LogitechProtocol.Crc16Ccitt(sector.AsSpan(0, 253));
+        sector[253] = (byte)(initialCrc >> 8);
+        sector[254] = (byte)initialCrc;
+
+        var update = new OnboardProfileUpdate(
+            Profile: 1,
+            DpiStages: [400, 800, 1600, 2400, 3200],
+            DefaultIndex: 1,
+            ShiftIndex: 0,
+            ReportRateHz: 1000,
+            Buttons:
+            [
+                new OnboardButtonPatch(6, "normal", "DPI Shift"),
+                new OnboardButtonPatch(7, "shift", "Mute")
+            ]);
+
+        byte[] patched = LogitechProtocol.PatchFormat5Profile(sector, update);
+        Assert.True(LogitechProtocol.VerifyCrc16(patched));
+
+        var reparsed = LogitechProtocol.ParseFormat5Profile(1, true, true, patched);
+        Assert.Equal(0, reparsed.ShiftDpiIndex);
+        Assert.Equal(400, reparsed.DpiStages[reparsed.ShiftDpiIndex]);
+        Assert.Contains("B6: DPI Shift", reparsed.Buttons);
+        Assert.Contains("B7: Mute", reparsed.ShiftButtons);
+
+        // Untouched buttons remain intact
+        Assert.Contains("B1: Left click", reparsed.Buttons);
+        Assert.Contains("B2: Right click", reparsed.Buttons);
+        Assert.Contains("B7: Forward", reparsed.Buttons);
+        Assert.Contains("B1: Ctrl+T", reparsed.ShiftButtons);
+        Assert.True(sector.AsSpan(0x20, 20).SequenceEqual(patched.AsSpan(0x20, 20))); // B1..B5 normal
+        Assert.True(sector.AsSpan(0x38, 40).SequenceEqual(patched.AsSpan(0x38, 40))); // B7..B16 normal
+        Assert.True(sector.AsSpan(0x60, 24).SequenceEqual(patched.AsSpan(0x60, 24))); // B1..B6 shift
+        Assert.True(sector.AsSpan(0x7c, 36).SequenceEqual(patched.AsSpan(0x7c, 36))); // B8..B16 shift
+
+        // Untouched lighting and tail bytes (0xA0..252) remain byte-for-byte identical
+        Assert.True(sector.AsSpan(0xa0, 253 - 0xa0).SequenceEqual(patched.AsSpan(0xa0, 253 - 0xa0)));
+    }
+
+    [Fact]
+    public void PatchFormat5ProfileRejectsInvalidButtonIndexLayerAndAction()
+    {
+        var sector = new byte[255];
+        Array.Fill(sector, (byte)0xff);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => LogitechProtocol.PatchFormat5Profile(
+            sector, new(1, [800], 0, 0, 1000, [new(0, "normal", "DPI Shift")])));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LogitechProtocol.PatchFormat5Profile(
+            sector, new(1, [800], 0, 0, 1000, [new(17, "shift", "Mute")])));
+        Assert.Throws<ArgumentException>(() => LogitechProtocol.PatchFormat5Profile(
+            sector, new(1, [800], 0, 0, 1000, [new(6, "gshift", "DPI Shift")])));
+        Assert.Throws<ArgumentException>(() => LogitechProtocol.PatchFormat5Profile(
+            sector, new(1, [800], 0, 0, 1000, [new(6, "normal", "Not A Real Action")])));
+    }
+
+    [Fact]
+    public void UpdateOnboardProfileVerifiesButtonReadbackAndCreatesBackup()
+    {
+        var dir = new byte[255];
+        dir[0] = 0; dir[1] = 1; dir[2] = 1; // Profile 1 enabled in sector 1
+
+        var sector1 = new byte[255];
+        Array.Fill(sector1, (byte)0xff);
+        sector1[0] = 1; // 1000 Hz
+        sector1[1] = 1; // default 800
+        sector1[2] = 1; // shift 800
+        ushort[] dpis = [400, 800, 1600, 2400, 3200];
+        for (int i = 0; i < dpis.Length; i++)
+        {
+            sector1[3 + i * 2] = (byte)dpis[i];
+            sector1[4 + i * 2] = (byte)(dpis[i] >> 8);
+        }
+        LogitechProtocol.EncodeButton("Left click").CopyTo(sector1, 0x20);
+        LogitechProtocol.EncodeButton("Back").CopyTo(sector1, 0x20 + 5 * 4);
+        ushort initCrc = LogitechProtocol.Crc16Ccitt(sector1.AsSpan(0, 253));
+        sector1[253] = (byte)(initCrc >> 8);
+        sector1[254] = (byte)initCrc;
+
+        bool corruptButtonReadback = false;
+        byte[]? writeBuffer = null;
+        int writeOffset = 0;
+        var replies = new Queue<byte[]>();
+
+        void Send(byte[] pkt)
+        {
+            var r = new byte[20];
+            Array.Copy(pkt, r, 4);
+            switch (pkt[2], pkt[3] >> 4)
+            {
+                case (0, 0):
+                    r[4] = ((pkt[4] << 8) | pkt[5]) switch
+                    {
+                        0x0003 => 1,
+                        0x0005 => 2,
+                        0x1004 => 3,
+                        0x2201 => 4,
+                        0x8060 => 5,
+                        0x8100 => 6,
+                        _ => 0
+                    };
+                    break;
+                case (1, 0): r[4] = 1; r[8] = 9; break;
+                case (1, 1): r[4] = 0; r[5] = (byte)'M'; r[6] = (byte)'P'; r[7] = (byte)'M'; r[8] = 1; r[9] = 0; break;
+                case (2, 0): r[4] = 11; break;
+                case (2, 1): Encoding.UTF8.GetBytes("G502 X PLUS").CopyTo(r, 4); break;
+                case (2, 2): r[4] = 3; break;
+                case (3, 1): r[4] = 85; break;
+                case (4, 1): new byte[] { 0, 0, 100, 0xe0, 50, 0x64, 0 }.CopyTo(r, 4); break;
+                case (4, 2): r[5] = 0x03; r[6] = 0x20; break;
+                case (5, 0): r[4] = 0x8b; break; // 125/250/500/1000 Hz
+                case (5, 1): r[4] = 1; break;
+                case (6, 0): r[5] = 5; r[7] = 1; r[9] = 13; r[11] = 0; r[12] = 255; break; // format 5, 1 profile, 13 buttons, 255 bytes
+                case (6, 2): r[4] = 1; break; // Onboard memory mode
+                case (6, 3): break; // Activate profile
+                case (6, 4): r[4] = 0; r[5] = 1; break; // Active profile = 1
+                case (6, 5):
+                    int secId = (pkt[4] << 8) | pkt[5];
+                    int off = (pkt[6] << 8) | pkt[7];
+                    byte[] src = secId == 0 ? dir : sector1;
+                    Array.Copy(src, off, r, 4, Math.Min(16, src.Length - off));
+                    break;
+                case (6, 6):
+                    int len = (pkt[8] << 8) | pkt[9];
+                    writeBuffer = new byte[len];
+                    writeOffset = 0;
+                    break;
+                case (6, 7):
+                    if (writeBuffer != null)
+                    {
+                        int copy = Math.Min(16, writeBuffer.Length - writeOffset);
+                        Array.Copy(pkt, 4, writeBuffer, writeOffset, copy);
+                        writeOffset += copy;
+                    }
+                    break;
+                case (6, 8):
+                    if (writeBuffer != null)
+                    {
+                        sector1 = writeBuffer.ToArray();
+                        if (corruptButtonReadback)
+                        {
+                            // Keep header (0..12) matching and recompute CRC, but corrupt a button byte
+                            sector1[0x20 + 5 * 4] = 0x00;
+                            ushort badCrc = LogitechProtocol.Crc16Ccitt(sector1.AsSpan(0, 253));
+                            sector1[253] = (byte)(badCrc >> 8);
+                            sector1[254] = (byte)badCrc;
+                        }
+                    }
+                    break;
+            }
+            replies.Enqueue(r);
+        }
+
+        var proto = new LogitechProtocol(1, Send, (buf, _) => { var b = replies.Dequeue(); b.CopyTo(buf, 0); return b.Length; });
+        byte[]? backedUp = null;
+        var update = new OnboardProfileUpdate(
+            1, [400, 800, 1600, 2400, 3200], 1, 0, 1000,
+            [new(6, "normal", "DPI Shift"), new(7, "shift", "Mute")]);
+
+        var reading = proto.UpdateOnboardProfile(9, update, "Lightspeed Receiver", (_, raw) => backedUp = raw, CancellationToken.None);
+        Assert.NotNull(backedUp);
+        Assert.Equal(255, backedUp!.Length);
+        var p1 = Assert.Single(reading.Details!.Profiles);
+        Assert.Contains("B6: DPI Shift", p1.Buttons);
+        Assert.Contains("B7: Mute", p1.ShiftButtons);
+        Assert.Equal(0, p1.ShiftDpiIndex);
+
+        corruptButtonReadback = true;
+        Assert.Throws<IOException>(() =>
+            proto.UpdateOnboardProfile(9, update, "Lightspeed Receiver", null, CancellationToken.None));
+    }
+
     [Fact]
     public void CustomArbitraryDpiWorksWhenSensorSupportsStep()
     {

@@ -208,5 +208,118 @@ public sealed class PrimaryTests
         Assert.True(batteryTooltip.Length <= 63, $"Tooltip exceeded 63 chars: {batteryTooltip.Length}");
     }
 
+    [Fact]
+    public void TrayConfigSummaryParsesCustomPagesDeskProfilesAndActiveState()
+    {
+        const string json = """
+        {
+          "version": 1,
+          "active": "studio",
+          "activeDeskProfile": "stream",
+          "pages": [
+            { "id": "everyday", "name": "Everyday" },
+            { "id": "studio", "name": "Studio" },
+            { "id": "studio", "name": "Duplicate Ignored" }
+          ],
+          "deskProfiles": [
+            {
+              "id": "stream",
+              "name": "Live Stream",
+              "pageId": "studio",
+              "mouseProfile": 3,
+              "mouseDpi": 1200,
+              "light": { "on": true, "brightness": 80, "kelvin": 5000 }
+            },
+            {
+              "id": "focus",
+              "name": "Deep Focus",
+              "pageId": "everyday",
+              "mouseDpi": 1600,
+              "lightOn": false
+            }
+          ]
+        }
+        """;
+
+        var summary = TrayConfigSummary.Parse(json);
+
+        Assert.Equal("studio", summary.ActivePageId);
+        Assert.Equal("stream", summary.ActiveDeskProfileId);
+        Assert.Equal(
+            [new TrayPageItem("everyday", "Everyday"), new TrayPageItem("studio", "Studio")],
+            summary.Pages);
+        Assert.Equal(2, summary.DeskProfiles.Length);
+
+        var stream = summary.DeskProfiles[0];
+        Assert.Equal(new TrayDeskProfileItem("stream", "Live Stream", "studio", 3, 1200, true, 80, 5000), stream);
+
+        var focus = summary.DeskProfiles[1];
+        Assert.Equal(new TrayDeskProfileItem("focus", "Deep Focus", "everyday", null, 1600, false, null, null), focus);
+    }
+
+    [Fact]
+    public void TrayConfigSummaryFallsBackToBuiltInDeskProfilesWhenAbsentOrEmpty()
+    {
+        const string absentJson = """
+        {
+          "version": 1,
+          "active": "work",
+          "pages": [
+            { "id": "everyday", "name": "Everyday" },
+            { "id": "work", "name": "Work" },
+            { "id": "media", "name": "Media" }
+          ]
+        }
+        """;
+
+        var fromAbsent = TrayConfigSummary.Parse(absentJson);
+        Assert.Equal("work", fromAbsent.ActivePageId);
+        Assert.Null(fromAbsent.ActiveDeskProfileId);
+        Assert.Equal(3, fromAbsent.Pages.Length);
+        Assert.Equal(3, fromAbsent.DeskProfiles.Length);
+        Assert.Equal(new TrayDeskProfileItem("work", "Daily / Work", "everyday", 1, 1600, true, 55, 4500), fromAbsent.DeskProfiles[0]);
+        Assert.Equal(new TrayDeskProfileItem("gaming", "Gaming", "work", 2, 800, false, null, null), fromAbsent.DeskProfiles[1]);
+        Assert.Equal(new TrayDeskProfileItem("call", "Video Call", "media", 1, null, true, 70, 4200), fromAbsent.DeskProfiles[2]);
+
+        const string emptyJson = """
+        {
+          "version": 1,
+          "active": "everyday",
+          "pages": [{ "id": "everyday", "name": "Everyday" }],
+          "deskProfiles": []
+        }
+        """;
+
+        var fromEmpty = TrayConfigSummary.Parse(emptyJson);
+        Assert.Equal(TrayConfigSummary.DefaultDeskProfiles, fromEmpty.DeskProfiles);
+    }
+
+    [Fact]
+    public void TrayConfigSummaryHandlesNullEmptyAndMalformedJsonGracefully()
+    {
+        foreach (string? input in new[] { null, "", "   ", "{not valid json", "[]", "42", "null" })
+        {
+            var summary = TrayConfigSummary.Parse(input);
+            Assert.Empty(summary.Pages);
+            Assert.Null(summary.ActivePageId);
+            Assert.Null(summary.ActiveDeskProfileId);
+            Assert.Equal(TrayConfigSummary.DefaultDeskProfiles, summary.DeskProfiles);
+        }
+    }
+
+    [Fact]
+    public void TrayFormatterFormatsDeckActionAndMouseProfileLabels()
+    {
+        Assert.Equal("Stream Deck: Connect MK.2", TrayFormatter.FormatDeckActionLabel(false, false));
+        Assert.Equal("Stream Deck: Preview (Go Live)", TrayFormatter.FormatDeckActionLabel(true, false));
+        Assert.Equal("Stream Deck: Live (Pause)", TrayFormatter.FormatDeckActionLabel(true, true));
+
+        var withRate = new MouseProfileInfo(1, true, true, 1000, [800, 1600], 1, 0, [], []);
+        Assert.Equal("P1 · 1000Hz", TrayFormatter.FormatMouseProfileLabel(withRate));
+
+        var withoutRate = new MouseProfileInfo(3, true, false, null, [1200], 0, 0, [], []);
+        Assert.Equal("P3", TrayFormatter.FormatMouseProfileLabel(withoutRate));
+    }
+
     static void Unexpected() => Assert.Fail("Unexpected device operation.");
 }
