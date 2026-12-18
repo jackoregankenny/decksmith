@@ -39,7 +39,7 @@ public sealed class LiveSession : IDisposable
         if (steps.Length is < 1 or > 8 || !steps.All(step => WindowsActions.Valid(step, targets)))
             throw new ArgumentException("Unsupported action. Check the key's settings.");
         foreach (var step in steps)
-            if (step.Kind is "light" or "dpi" && (applyAccessory == null || ready?.Invoke(step) != true))
+            if (step.Kind is "light" or "dpi" or "dpiShift" && (applyAccessory == null || ready?.Invoke(step) != true))
                 throw new InvalidOperationException(step.Kind == "light" ? "Connect a Key Light in Devices first." :
                     "Connect a compatible mouse with DPI control available in Devices first.");
         var token = lifetime.Token;
@@ -47,7 +47,7 @@ public sealed class LiveSession : IDisposable
         {
             token.ThrowIfCancellationRequested();
             if (step.Kind == "wait") await Task.Delay(int.Parse(step.Value), token);
-            else if (step.Kind is "light" or "dpi") await applyAccessory!(step, token);
+            else if (step.Kind is "light" or "dpi" or "dpiShift") await applyAccessory!(step, token);
             else execute(step);
         }
     }
@@ -113,8 +113,10 @@ public static class WindowsActions
                 return Main.ContainsKey(parts[^1]) && parts[..^1].All(Mods.ContainsKey) && parts.Distinct().Count() == parts.Length;
             case "media": return Media.ContainsKey(v);
             case "light": return KeyLights.Valid(v);
-            case "dpi": return v.Length is >= 3 and <= 5 && v[0] != '0' && v.All(char.IsAsciiDigit)
-                && int.TryParse(v, out var dpi) && dpi is >= 100 and <= 35000;
+            case "dpi":
+            case "dpiShift":
+                return v.Length is >= 3 and <= 5 && v[0] != '0' && v.All(char.IsAsciiDigit)
+                    && int.TryParse(v, out var dpi) && dpi is >= 100 and <= 35000;
             case "app": return Apps.ContainsKey(v) || v == "Lock PC";
             case "local": return targets?.Find(v) != null;
             case "volume": return int.TryParse(v, out var level) && level is >= 0 and <= 100;

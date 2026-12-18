@@ -1,6 +1,101 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Decksmith;
+
+public sealed record MouseHostBinding(
+    int Cid,
+    string Name,
+    string Mode,       // "holdDpi" or "steps"
+    int? HoldDpi,      // arbitrary variable DPI (100..35000) when Mode == "holdDpi"
+    Step[]? Steps);    // unified Decksmith Step[] when Mode == "steps"
+
+internal static class MouseBindingsParser
+{
+    public static MouseHostBinding[] Parse(string? pagesJson)
+    {
+        if (string.IsNullOrWhiteSpace(pagesJson)) return [];
+
+        try
+        {
+            using var doc = JsonDocument.Parse(pagesJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return [];
+            if (!root.TryGetProperty("mouseBindings", out var bindingsEl) || bindingsEl.ValueKind != JsonValueKind.Array)
+                return [];
+
+            List<MouseHostBinding> result = [];
+            HashSet<int> seenCids = [];
+
+            foreach (var entry in bindingsEl.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object) continue;
+                if (!entry.TryGetProperty("cid", out var cidEl) ||
+                    cidEl.ValueKind != JsonValueKind.Number ||
+                    !cidEl.TryGetInt32(out int cid))
+                    continue;
+                if (cid is < 1 or > 65535 || cid is 0x0050 or 0x0051) continue;
+
+                string? mode = entry.TryGetProperty("mode", out var modeEl) && modeEl.ValueKind == JsonValueKind.String
+                    ? modeEl.GetString()
+                    : null;
+                string name = entry.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                    ? (nameEl.GetString()?.Trim() ?? "")
+                    : "";
+
+                if (mode == "holdDpi")
+                {
+                    if (!entry.TryGetProperty("holdDpi", out var dpiEl) ||
+                        dpiEl.ValueKind != JsonValueKind.Number ||
+                        !dpiEl.TryGetInt32(out int holdDpi) ||
+                        holdDpi is < 100 or > 35000)
+                        continue;
+
+                    if (!seenCids.Add(cid)) continue;
+                    result.Add(new MouseHostBinding(cid, name, "holdDpi", holdDpi, null));
+                }
+                else if (mode == "steps")
+                {
+                    if (!entry.TryGetProperty("steps", out var stepsEl) || stepsEl.ValueKind != JsonValueKind.Array)
+                        continue;
+                    int stepCount = stepsEl.GetArrayLength();
+                    if (stepCount is < 1 or > 8) continue;
+
+                    List<Step> parsedSteps = new(stepCount);
+                    bool valid = true;
+                    foreach (var stepEl in stepsEl.EnumerateArray())
+                    {
+                        if (stepEl.ValueKind != JsonValueKind.Object ||
+                            !stepEl.TryGetProperty("kind", out var kindEl) || kindEl.ValueKind != JsonValueKind.String ||
+                            !stepEl.TryGetProperty("value", out var valueEl) || valueEl.ValueKind != JsonValueKind.String)
+                        {
+                            valid = false;
+                            break;
+                        }
+                        string? kind = kindEl.GetString();
+                        string? val = valueEl.GetString();
+                        if (string.IsNullOrWhiteSpace(kind) || string.IsNullOrEmpty(val))
+                        {
+                            valid = false;
+                            break;
+                        }
+                        parsedSteps.Add(new Step(kind, val));
+                    }
+
+                    if (!valid || parsedSteps.Count is < 1 or > 8) continue;
+                    if (!seenCids.Add(cid)) continue;
+                    result.Add(new MouseHostBinding(cid, name, "steps", null, parsedSteps.ToArray()));
+                }
+            }
+
+            return result.ToArray();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+}
 
 sealed partial class Editor
 {
@@ -12,6 +107,9 @@ sealed partial class Editor
     BatteryHistorySnapshot? mouseBatteryHistory;
     LogitechReading? reading;
     BluetoothBatteryInfo[] bluetooth = [];
+    MouseHostBinding[] mouseBindings = [];
+    int? dpiBeforeShift;
+    ushort? activeShiftCid;
     int lightVersion, mouseVersion;
     bool refreshingAccessories;
     string? autoConnectTarget;
@@ -19,9 +117,117 @@ sealed partial class Editor
     bool AccessoryReady(Step step) => step.Kind switch
     {
         "light" => lights.State != null,
-        "dpi" => mouse.Connected && reading?.CanSetDpi == true,
+        "dpi" or "dpiShift" => mouse.Connected && reading?.CanSetDpi == true,
         _ => false
     };
+
+    void UpdateMouseBindings(string? pagesJson)
+    {
+        mouseBindings = MouseBindingsParser.Parse(pagesJson);
+        SyncHostMouseButtons();
+    }
+
+    void SyncHostMouseButtons()
+    {
+        if (smoke || IsDisposed || !mouse.Connected || mouseBindings.Length == 0)
+        {
+            mouse.StopHostButtons();
+            return;
+        }
+
+        ushort[] cids = mouseBindings.Select(b => (ushort)b.Cid).Distinct().ToArray();
+        mouse.SyncHostButtons(cids, OnHostMouseButtonEdge);
+    }
+
+    void OnHostMouseButtonEdge(ushort cid, bool down)
+    {
+        if (IsDisposed) return;
+        try { BeginInvoke(() => _ = HandleHostMouseButtonEdgeAsync(cid, down)); }
+        catch (InvalidOperationException) { }
+    }
+
+    async Task HandleHostMouseButtonEdgeAsync(ushort cid, bool down)
+    {
+        if (IsDisposed || smoke) return;
+        Send(new { type = "mouseButtonEdge", cid = (int)cid, down });
+
+        MouseHostBinding? binding = mouseBindings.FirstOrDefault(b => b.Cid == cid);
+        if (binding == null) return;
+
+        if (binding.Mode == "holdDpi" && binding.HoldDpi is int targetDpi)
+        {
+            if (down)
+            {
+                if (activeShiftCid == null && reading?.Dpi is int curDpi)
+                    dpiBeforeShift = curDpi;
+                activeShiftCid = cid;
+                try
+                {
+                    await AccessoryCommand("mouse", "apply", targetDpi.ToString(CultureInfo.InvariantCulture));
+                }
+                catch (Exception) { }
+            }
+            else if (activeShiftCid == cid)
+            {
+                activeShiftCid = null;
+                if (dpiBeforeShift is int restoreDpi)
+                {
+                    dpiBeforeShift = null;
+                    try
+                    {
+                        await AccessoryCommand("mouse", "apply", restoreDpi.ToString(CultureInfo.InvariantCulture));
+                    }
+                    catch (Exception) { }
+                }
+            }
+            return;
+        }
+
+        if (binding.Mode == "steps" && binding.Steps is { Length: > 0 } steps)
+        {
+            if (!down) return;
+            if (steps.Length > 8 || !steps.All(step => WindowsActions.Valid(step, targets))) return;
+
+            try
+            {
+                foreach (var step in steps)
+                {
+                    if (IsDisposed) return;
+                    try
+                    {
+                        switch (step.Kind)
+                        {
+                            case "wait":
+                                await Task.Delay(int.Parse(step.Value, CultureInfo.InvariantCulture));
+                                break;
+                            case "light":
+                                if (lights.State != null)
+                                    await AccessoryCommand("light", "apply", step.Value);
+                                break;
+                            case "dpi":
+                            case "dpiShift":
+                                if (mouse.Connected)
+                                    await AccessoryCommand("mouse", "apply", step.Value);
+                                break;
+                            case "page":
+                                activePageId = step.Value;
+                                RefreshTrayCheckmarks();
+                                Send(new { type = "page", id = step.Value });
+                                break;
+                            case "local":
+                                targets.Open(step.Value);
+                                break;
+                            default:
+                                WindowsActions.Perform(step);
+                                break;
+                        }
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+        }
+    }
 
     void DisconnectAccessory(string device)
     {
@@ -33,6 +239,9 @@ sealed partial class Editor
         else
         {
             mouseVersion++;
+            mouse.StopHostButtons();
+            dpiBeforeShift = null;
+            activeShiftCid = null;
             mouse.Disconnect();
             reading = null;
             mouseBatteryHistory = null;
@@ -222,6 +431,8 @@ sealed partial class Editor
                     completed = operation is "connect" or "apply" or "disconnect" or "profile" or "saveProfile" or "polling" or "smartShift" or "scrollInvert" or "thumbInvert" or "host" or "onboardMode" or "rgb" or "profileEnable"
                         || (operation == "autoConnect" && mouse.Connected), error });
                 UpdateTrayAccessories();
+                if (device == "mouse" && mouse.Connected && operation is "connect" or "autoConnect")
+                    SyncHostMouseButtons();
             }
         }
     }

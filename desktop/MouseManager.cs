@@ -153,6 +153,16 @@ internal sealed class MouseManager : IDisposable
         return result;
     }
 
+    public void SyncHostButtons(ushort[] cids, Action<ushort, bool> onEdge)
+    {
+        if (active == logitech)
+            logitech.SyncHostButtons(cids, onEdge);
+        else
+            logitech.StopHostButtons();
+    }
+
+    public void StopHostButtons() => logitech.StopHostButtons();
+
     public void Disconnect()
     {
         active = null;

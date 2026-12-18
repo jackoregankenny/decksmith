@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  blank,
   configSchema,
   defaultDeskProfiles,
+  describeStep,
   deskProfileSchema,
   importLayout,
+  mouseBindingSchema,
   moveKey,
   plan,
   route,
@@ -209,6 +212,94 @@ test("deskProfiles reject invalid fields and enforce limits while preserving leg
   }));
   assert.equal(
     configSchema.safeParse({ ...legacy, deskProfiles: tooMany }).success,
+    false,
+  );
+});
+test("arbitrary variable DPI accepted for dpi and dpiShift while out-of-range or leading-zero values are rejected", () => {
+  for (const kind of ["dpi", "dpiShift"] as const) {
+    for (const good of ["100", "450", "650", "1150", "35000"]) {
+      assert.equal(
+        validStep({ kind, value: good }, []),
+        true,
+        `${kind} should accept ${good}`,
+      );
+    }
+    for (const bad of ["50", "99", "0800", "40000", "", "abc", "1200.5"]) {
+      assert.equal(
+        validStep({ kind, value: bad }, []),
+        false,
+        `${kind} should reject ${bad}`,
+      );
+    }
+  }
+  const c = starter();
+  assert.equal(
+    describeStep({ kind: "dpiShift", value: "650" }, c.pages),
+    "Hold → 650 DPI",
+  );
+  const shiftKey = {
+    ...blank(),
+    steps: [{ kind: "dpiShift" as const, value: "650" }],
+  };
+  const planned = plan(shiftKey, { type: "key", index: 0 }, c.pages);
+  assert.equal(planned.valid, true);
+  assert.equal(planned.summary, "Hold → 650 DPI");
+});
+test("mouseBindings parse, validate, round-trip, and stay backwards-compatible", () => {
+  const legacy = starter();
+  assert.equal("mouseBindings" in legacy, false);
+  assert.deepEqual(configSchema.parse(legacy), legacy);
+
+  const bindings = [
+    {
+      cid: 0x00c4,
+      name: "DPI Shift / Sniper",
+      mode: "holdDpi" as const,
+      holdDpi: 650,
+    },
+    {
+      cid: 0x0056,
+      name: "Forward",
+      mode: "steps" as const,
+      steps: [
+        { kind: "hotkey" as const, value: "Ctrl+Shift+M" },
+        { kind: "light" as const, value: "toggle" },
+      ],
+    },
+  ];
+  for (const b of bindings) {
+    assert.deepEqual(mouseBindingSchema.parse(b), b);
+  }
+  const withBindings = { ...legacy, mouseBindings: bindings };
+  assert.deepEqual(configSchema.parse(withBindings), withBindings);
+
+  const badBindings = [
+    { cid: 0, name: "Zero CID", mode: "holdDpi", holdDpi: 600 },
+    { cid: 70000, name: "Huge CID", mode: "holdDpi", holdDpi: 600 },
+    { cid: 83, name: "   ", mode: "holdDpi", holdDpi: 600 },
+    { cid: 83, name: "Bad mode", mode: "native" },
+    { cid: 83, name: "Low DPI", mode: "holdDpi", holdDpi: 50 },
+    { cid: 83, name: "High DPI", mode: "holdDpi", holdDpi: 40000 },
+    {
+      cid: 83,
+      name: "Too many steps",
+      mode: "steps",
+      steps: Array.from({ length: 9 }, () => ({ kind: "hotkey", value: "Ctrl+C" })),
+    },
+  ];
+  for (const bad of badBindings) {
+    assert.equal(mouseBindingSchema.safeParse(bad).success, false);
+  }
+
+  const tooManyBindings = Array.from({ length: 33 }, (_, i) => ({
+    cid: i + 1,
+    name: `Button ${i + 1}`,
+    mode: "holdDpi" as const,
+    holdDpi: 650,
+  }));
+  assert.equal(
+    configSchema.safeParse({ ...legacy, mouseBindings: tooManyBindings })
+      .success,
     false,
   );
 });

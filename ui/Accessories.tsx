@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Bluetooth, Lightbulb, Mouse } from "lucide-react";
 import { listen, send, type DeskPresence } from "./bridge";
 import { dpiPresets, fader, lightCommands } from "./model";
@@ -51,21 +57,48 @@ export function LightAction({ value, set }: Picker) {
   );
 }
 export function DpiAction({ value, set }: Picker) {
-  const options = dpiPresets.includes(value)
-    ? dpiPresets
-    : [...dpiPresets, value].sort((a, b) => +a - +b);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isPreset = dpiPresets.includes(value);
   return (
-    <select
-      aria-label="Mouse sensitivity"
-      value={value}
-      onChange={(e) => set(e.target.value)}
-    >
-      {options.map((n) => (
-        <option key={n} value={n}>
-          {n} DPI
+    <div className="row dpiActionRow">
+      <select
+        aria-label="Mouse sensitivity"
+        value={isPreset ? value : "__custom__"}
+        onChange={(e) => {
+          if (e.target.value === "__custom__") {
+            inputRef.current?.focus();
+            inputRef.current?.select();
+            return;
+          }
+          set(e.target.value);
+        }}
+      >
+        {dpiPresets.map((n) => (
+          <option key={n} value={n}>
+            {n} DPI
+          </option>
+        ))}
+        <option value="__custom__">
+          {isPreset ? "Custom…" : `${value || "Custom"} DPI (custom)`}
         </option>
-      ))}
-    </select>
+      </select>
+      <div className="dpiActionCustom">
+        <input
+          ref={inputRef}
+          aria-label="Custom mouse DPI"
+          type="number"
+          min={100}
+          max={35000}
+          step={50}
+          value={value}
+          placeholder="100–35000"
+          onChange={(e) =>
+            set(e.target.value.replace(/[^\d]/g, "").slice(0, 5))
+          }
+        />
+        <span>DPI</span>
+      </div>
+    </div>
   );
 }
 

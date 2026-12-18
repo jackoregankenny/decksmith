@@ -38,6 +38,7 @@ export const types = {
   volume: "Set volume",
   light: "Key Light",
   dpi: "Mouse DPI",
+  dpiShift: "Hold to DPI (variable)",
   app: "Built-in app",
   local: "App, file or folder",
   url: "Open URL",
@@ -54,10 +55,18 @@ export type LocalTarget = {
   icon: string | null;
 };
 export type TargetMap = Record<string, LocalTarget>;
-const stepSchema = z.object({
+export const stepSchema = z.object({
   kind: z.enum(Object.keys(types) as [Kind, ...Kind[]]),
   value: z.string().max(1024),
 });
+export const mouseBindingSchema = z.object({
+  cid: z.int().min(1).max(65535),
+  name: z.string().trim().min(1).max(40),
+  mode: z.enum(["holdDpi", "steps"]),
+  holdDpi: z.int().min(100).max(35000).optional(),
+  steps: z.array(stepSchema).max(8).optional(),
+});
+export type MouseBinding = z.infer<typeof mouseBindingSchema>;
 const midiSchema = z.object({
   type: z.enum(["note", "cc"]),
   channel: z.int().min(1).max(16),
@@ -159,6 +168,7 @@ export const configSchema = z
     followApps: z.boolean().optional(),
     deskProfiles: z.array(deskProfileSchema).max(16).optional(),
     activeDeskProfile: z.string().max(40).optional(),
+    mouseBindings: z.array(mouseBindingSchema).max(32).optional(),
     bindings: z
       .array(
         z.object({
@@ -503,6 +513,7 @@ export function validStep(s: Step, pages: Page[], targets: TargetMap = {}) {
     case "volume":
       return /^\d{1,3}$/.test(v) && +v <= 100;
     case "dpi":
+    case "dpiShift":
       return /^[1-9]\d{2,4}$/.test(v) && +v >= 100 && +v <= 35000;
     case "light":
       return (
@@ -535,6 +546,54 @@ export function validStep(s: Step, pages: Page[], targets: TargetMap = {}) {
       return (apps as readonly string[]).includes(v);
   }
 }
+export function describeStep(
+  { kind, value }: Step,
+  pages: Page[],
+  targets: TargetMap = {},
+): string {
+  switch (kind) {
+    case "page":
+      return (
+        "Switch to " +
+        (pages.find((p) => p.id === value)?.name ?? "missing page")
+      );
+    case "volume":
+      return "Set volume to " + value + "%";
+    case "dpi":
+      return "Set mouse to " + value + " DPI";
+    case "dpiShift":
+      return "Hold → " + value + " DPI";
+    case "light": {
+      const range = fader({ kind, value });
+      if (range)
+        return (
+          "Set " +
+          range.label +
+          " to " +
+          value.slice(range.prefix.length) +
+          range.unit
+        );
+      return (
+        "Key Light · " + lightCommands[value as keyof typeof lightCommands]
+      );
+    }
+    case "local":
+      if (targets[value]?.toggle)
+        return "Show, minimize or launch " + targets[value].name;
+      return (
+        (targets[value]?.kind === "app" ? "Launch " : "Open ") +
+        (targets[value]?.path ?? "missing target")
+      );
+    case "app":
+      return value === "Lock PC" ? value : "Launch " + value;
+    case "url":
+      return "Open " + value;
+    case "wait":
+      return "Wait " + value + " ms";
+    default:
+      return value;
+  }
+}
 export function plan(
   key: Face,
   input: Input,
@@ -553,48 +612,7 @@ export function plan(
   });
   const error = steps.findIndex((s) => !validStep(s, pages, targets));
   const summary = steps
-    .map(({ kind, value }) => {
-      switch (kind) {
-        case "page":
-          return (
-            "Switch to " +
-            (pages.find((p) => p.id === value)?.name ?? "missing page")
-          );
-        case "volume":
-          return "Set volume to " + value + "%";
-        case "dpi":
-          return "Set mouse to " + value + " DPI";
-        case "light": {
-          const range = fader({ kind, value });
-          if (range)
-            return (
-              "Set " +
-              range.label +
-              " to " +
-              value.slice(range.prefix.length) +
-              range.unit
-            );
-          return (
-            "Key Light · " + lightCommands[value as keyof typeof lightCommands]
-          );
-        }
-        case "local":
-          if (targets[value]?.toggle)
-            return "Show, minimize or launch " + targets[value].name;
-          return (
-            (targets[value]?.kind === "app" ? "Launch " : "Open ") +
-            (targets[value]?.path ?? "missing target")
-          );
-        case "app":
-          return value === "Lock PC" ? value : "Launch " + value;
-        case "url":
-          return "Open " + value;
-        case "wait":
-          return "Wait " + value + " ms";
-        default:
-          return value;
-      }
-    })
+    .map((step) => describeStep(step, pages, targets))
     .join(" → ");
   return {
     steps,

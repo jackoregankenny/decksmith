@@ -70,6 +70,7 @@ export type Message =
       completed: boolean;
     } & Accessories)
   | { type: "desk"; desk: DeskPresence }
+  | { type: "mouseButtonEdge"; cid: number; down: boolean }
   | { type: "runtime"; runtime: RuntimeInfo }
   | { type: "devicesChanged" }
   | { type: "snapshot"; data: Snapshot }

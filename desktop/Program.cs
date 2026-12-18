@@ -329,6 +329,7 @@ sealed partial class Editor : Form
                     var savedData = store.Read();
                     Send(new { type = "load", data = savedData, smoke, scenario });
                     UpdateTrayConfig(savedData);
+                    UpdateMouseBindings(savedData);
                     Status();
                     if (!smoke)
                     {
@@ -370,6 +371,7 @@ sealed partial class Editor : Form
                     var configJson = msg.GetProperty("config").GetRawText();
                     store.Save(configJson);
                     UpdateTrayConfig(configJson);
+                    UpdateMouseBindings(configJson);
                     Send(new { type = "saved" }); return;
                 case "done" when smoke:
                     var error = TextOf("error");
@@ -543,6 +545,7 @@ sealed partial class Editor : Form
         ResetAccessories();
         accessoryWatch.Dispose();
         lights.Dispose();
+        mouse.StopHostButtons();
         mouse.Dispose();
         midiWatch.Dispose();
         monitor.Dispose();

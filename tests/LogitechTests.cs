@@ -725,6 +725,7 @@ public sealed class LogitechTests
     public void SetRgbWorksAcrossZonesOn8071AndLegacy8070()
     {
         bool useLegacy = false;
+        int swControlCalls = 0;
         int persistCalls = 0;
         List<byte[]> appliedPayloads = [];
         var replies = new Queue<byte[]>();
@@ -757,9 +758,14 @@ public sealed class LogitechTests
                 case (4, 2): r[5] = 0x03; r[6] = 0x20; break;
                 case (7, 0): r[4] = 3; break; // 3 zones on 0x8071
                 case (7, 1): appliedPayloads.Add(pkt[4..18]); break;
+                case (7, 5): swControlCalls++; break;
                 case (7, 7): persistCalls++; break;
                 case (8, 0): r[4] = 2; break; // 2 zones on legacy 0x8070
-                case (8, 1): appliedPayloads.Add(pkt[4..18]); break;
+                case (8, 1):
+                    // On legacy 0x8070, Function 1 is read-only getZoneInfo and rejects writes with HID++ 05
+                    r[2] = 0xff; r[3] = pkt[2]; r[4] = pkt[3]; r[5] = 0x05;
+                    break;
+                case (8, 3): appliedPayloads.Add(pkt[4..18]); break; // setLedEffect is Function 3 on 0x8070
             }
             replies.Enqueue(r);
         }
@@ -772,6 +778,7 @@ public sealed class LogitechTests
         Assert.Equal(3, initial.Details.Rgb.ZoneCount);
 
         var updated8071 = proto.SetRgb(5, new("Breathing", "#FF5422", 60, 3000), "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal(1, swControlCalls);
         Assert.Equal(1, persistCalls);
         Assert.Equal(3, appliedPayloads.Count);
         for (byte z = 0; z < 3; z++)
@@ -782,11 +789,13 @@ public sealed class LogitechTests
         }
         Assert.Equal(new MouseRgbInfo(true, 3, "Breathing", "#ff5422", 60, 3000), updated8071.Details?.Rgb);
 
-        // Legacy 0x8070 path
+        // Legacy 0x8070 path uses Function 3 (setLedEffect)
         useLegacy = true;
         appliedPayloads.Clear();
+        swControlCalls = 0;
         persistCalls = 0;
         var updated8070 = proto.SetRgb(5, new("Static", "#0080ff", 50, 4000), "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal(0, swControlCalls);
         Assert.Equal(0, persistCalls);
         Assert.Equal(2, appliedPayloads.Count);
         Assert.Equal(new byte[] { 0, 0x01, 0x00, 0x40, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0x01 }, appliedPayloads[0]);
@@ -1008,5 +1017,279 @@ public sealed class LogitechTests
         var afterEnable = proto.SetProfileEnabled(15, 3, enabled: true, "Lightspeed Receiver", null, CancellationToken.None);
         Assert.True(afterEnable.Details!.Profiles.Single(p => p.Index == 3).Enabled);
         Assert.True(LogitechProtocol.VerifyCrc16(dir));
+    }
+
+    [Fact]
+    public void SetRgb8071FallsBackToLiveRamPersistenceZeroAndFunction3OnHidpp05()
+    {
+        bool rejectPersistenceZero = false;
+        bool rejectFunction3 = false;
+        List<(int Function, byte[] Payload)> accepted = [];
+        var replies = new Queue<byte[]>();
+
+        void Send(byte[] pkt)
+        {
+            var r = new byte[20];
+            Array.Copy(pkt, r, 4);
+            switch (pkt[2], pkt[3] >> 4)
+            {
+                case (0, 0):
+                    r[4] = ((pkt[4] << 8) | pkt[5]) switch
+                    {
+                        0x0003 => 1,
+                        0x0005 => 2,
+                        0x1004 => 3,
+                        0x2201 => 4,
+                        0x8071 => 7,
+                        _ => 0
+                    };
+                    break;
+                case (1, 0): r[4] = 1; r[8] = 21; break;
+                case (1, 1): r[4] = 0; r[5] = (byte)'M'; r[6] = (byte)'P'; r[7] = (byte)'M'; r[8] = 1; r[9] = 0; break;
+                case (2, 0): r[4] = 11; break;
+                case (2, 1): Encoding.UTF8.GetBytes("G502 X PLUS").CopyTo(r, 4); break;
+                case (2, 2): r[4] = 3; break;
+                case (3, 1): r[4] = 88; break;
+                case (4, 1): new byte[] { 0, 0, 100, 0xe0, 50, 0x64, 0 }.CopyTo(r, 4); break;
+                case (4, 2): r[5] = 0x03; r[6] = 0x20; break;
+                case (7, 0): r[4] = 2; break; // 2 zones on 0x8071
+                case (7, 5): break; // setSwControl
+                case (7, 7):
+                    // Simulate firmware where Function 7 is unsupported (best-effort)
+                    r[2] = 0xff; r[3] = pkt[2]; r[4] = pkt[3]; r[5] = 0x02;
+                    break;
+                case (7, 1):
+                    // Reject persistence = 0x01 with HID++ 05 (e.g., Onboard Memory Mode)
+                    if (pkt[17] == 0x01 || rejectPersistenceZero)
+                    {
+                        r[2] = 0xff; r[3] = pkt[2]; r[4] = pkt[3]; r[5] = 0x05;
+                    }
+                    else
+                    {
+                        accepted.Add((1, pkt[4..18]));
+                    }
+                    break;
+                case (7, 3):
+                    if (rejectFunction3)
+                    {
+                        r[2] = 0xff; r[3] = pkt[2]; r[4] = pkt[3]; r[5] = 0x05;
+                    }
+                    else
+                    {
+                        accepted.Add((3, pkt[4..18]));
+                    }
+                    break;
+            }
+            replies.Enqueue(r);
+        }
+
+        var proto = new LogitechProtocol(1, Send, (buf, _) => { var b = replies.Dequeue(); b.CopyTo(buf, 0); return b.Length; });
+
+        // Case 1: Function 1 with persistence=0x01 returns HID++ 05 -> retries with persistence=0x00 and succeeds
+        var liveRam = proto.SetRgb(21, new("Fixed", "#ff0080", 100, 4000), "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal(2, accepted.Count);
+        Assert.All(accepted, entry =>
+        {
+            Assert.Equal(1, entry.Function);
+            Assert.Equal((byte)0x00, entry.Payload[^1]);
+        });
+        Assert.Equal(new MouseRgbInfo(true, 2, "Fixed", "#ff0080", 100, 4000), liveRam.Details?.Rgb);
+
+        // Case 2: Both persistence=0x01 and 0x00 reject with HID++ 05 -> falls back to Function 3
+        accepted.Clear();
+        rejectPersistenceZero = true;
+        var fn3Fallback = proto.SetRgb(21, new("Breathing", "#112233", 80, 2000), "Lightspeed Receiver", CancellationToken.None);
+        Assert.Equal(2, accepted.Count);
+        Assert.All(accepted, entry =>
+        {
+            Assert.Equal(3, entry.Function);
+            Assert.Equal((byte)0x02, entry.Payload[1]); // 0x8070-style Breathing effect ID
+        });
+        Assert.Equal(new MouseRgbInfo(true, 2, "Breathing", "#112233", 80, 2000), fn3Fallback.Details?.Rgb);
+
+        // Case 3: All fallbacks fail -> throws clear human-readable message
+        accepted.Clear();
+        rejectFunction3 = true;
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            proto.SetRgb(21, new("Cycle", "#112233", 80, 2000), "Lightspeed Receiver", CancellationToken.None));
+        Assert.Equal(
+            "This lighting effect wasn't accepted in the current mouse mode. Try switching to Host Mode or Static/Off.",
+            ex.Message);
+    }
+
+    [Fact]
+    public void InspectAlwaysReadsFull0x1b04HostControlsEvenWithOnboardProfiles()
+    {
+        var dir = new byte[255];
+        Array.Fill(dir, (byte)0xff);
+        dir[0] = 0; dir[1] = 1; dir[2] = 1; dir[3] = 0;
+
+        var sector1 = new byte[255];
+        Array.Fill(sector1, (byte)0xff);
+        sector1[0] = 1; sector1[1] = 0; sector1[2] = 0;
+        sector1[3] = 0x20; sector1[4] = 0x03;
+        ushort crc = LogitechProtocol.Crc16Ccitt(sector1.AsSpan(0, 253));
+        sector1[253] = (byte)(crc >> 8);
+        sector1[254] = (byte)crc;
+
+        (ushort Cid, byte Flags)[] cids =
+        [
+            (0x0050, 0x01), // Left Click (primary, not divertable)
+            (0x0051, 0x01), // Right Click (primary, not divertable)
+            (0x0053, 0x31), // Back (divertable)
+            (0x0112, 0x20), // DPI Shift / Sniper (divertable)
+            (0x0112, 0x20), // Duplicate CID (must be deduplicated)
+            (0x00fe, 0x20), // DPI Down (divertable)
+            (0x0199, 0x20), // Unknown CID -> Button 0x0199
+        ];
+
+        var replies = new Queue<byte[]>();
+        void Send(byte[] pkt)
+        {
+            var r = new byte[20];
+            Array.Copy(pkt, r, 4);
+            switch (pkt[2], pkt[3] >> 4)
+            {
+                case (0, 0):
+                    r[4] = ((pkt[4] << 8) | pkt[5]) switch
+                    {
+                        0x0003 => 1,
+                        0x0005 => 2,
+                        0x1004 => 3,
+                        0x2201 => 4,
+                        0x8100 => 6,
+                        0x1b04 => 10,
+                        _ => 0
+                    };
+                    break;
+                case (1, 0): r[4] = 1; r[8] = 33; break;
+                case (1, 1): r[4] = 0; r[5] = (byte)'M'; r[6] = (byte)'P'; r[7] = (byte)'M'; r[8] = 1; r[9] = 0; break;
+                case (2, 0): r[4] = 11; break;
+                case (2, 1): Encoding.UTF8.GetBytes("G502 X PLUS").CopyTo(r, 4); break;
+                case (2, 2): r[4] = 3; break;
+                case (3, 1): r[4] = 80; break;
+                case (4, 1): new byte[] { 0, 0, 100, 0xe0, 50, 0x64, 0 }.CopyTo(r, 4); break;
+                case (4, 2): r[5] = 0x03; r[6] = 0x20; break;
+                case (6, 0): r[5] = 5; r[7] = 1; r[9] = 13; r[11] = 0; r[12] = 255; break;
+                case (6, 2): r[4] = 1; break;
+                case (6, 4): r[4] = 0; r[5] = 1; break;
+                case (6, 5):
+                    int secId = (pkt[4] << 8) | pkt[5];
+                    int off = (pkt[6] << 8) | pkt[7];
+                    byte[] src = secId == 0 ? dir : sector1;
+                    Array.Copy(src, off, r, 4, Math.Min(16, src.Length - off));
+                    break;
+                case (10, 0): r[4] = (byte)cids.Length; break;
+                case (10, 1):
+                    var (cid, flags) = cids[pkt[4]];
+                    r[4] = (byte)(cid >> 8);
+                    r[5] = (byte)(cid & 0xff);
+                    r[8] = flags; // info[4]
+                    break;
+            }
+            replies.Enqueue(r);
+        }
+
+        var proto = new LogitechProtocol(1, Send, (buf, _) => { var b = replies.Dequeue(); b.CopyTo(buf, 0); return b.Length; });
+        var reading = proto.Inspect(0, "Lightspeed Receiver", CancellationToken.None);
+
+        Assert.Single(reading.Details!.Profiles);
+        Assert.NotNull(reading.Details.Controls);
+        var controls = reading.Details.Controls!;
+        Assert.Equal(6, controls.Length); // 7 entries minus 1 duplicate
+        Assert.Equal(new MouseControlInfo(0x0050, "Left Click", false, true), controls[0]);
+        Assert.Equal(new MouseControlInfo(0x0051, "Right Click", false, true), controls[1]);
+        Assert.Equal(new MouseControlInfo(0x0053, "Back", true, false), controls[2]);
+        Assert.Equal(new MouseControlInfo(0x0112, "DPI Shift / Sniper", true, false), controls[3]);
+        Assert.Equal(new MouseControlInfo(0x00fe, "DPI Down", true, false), controls[4]);
+        Assert.Equal(new MouseControlInfo(0x0199, "Button 0x0199", true, false), controls[5]);
+    }
+
+    [Theory]
+    [InlineData(0x0050, true)]
+    [InlineData(0x0051, true)]
+    [InlineData(0x0052, false)]
+    [InlineData(0x0053, false)]
+    [InlineData(0x0056, false)]
+    [InlineData(0x00fd, false)]
+    [InlineData(0x0112, false)]
+    public void HostListenerProtectsPrimaryClicksOnly(ushort cid, bool expectedProtected)
+    {
+        Assert.Equal(expectedProtected, LogitechHostListener.IsProtectedCid(cid));
+    }
+
+    [Fact]
+    public void HostListenerBuildSetCidReportingArgsEncodesDivertAndUndivertWithPersistZero()
+    {
+        byte[] divertArgs = LogitechHostListener.BuildSetCidReportingArgs(0x0112, divert: true);
+        Assert.Equal(new byte[] { 0x01, 0x12, 0x03, 0x00, 0x00 }, divertArgs);
+        Assert.Equal(0, divertArgs[2] & 0x0c); // persist=0, pvalid=0
+
+        byte[] undivertArgs = LogitechHostListener.BuildSetCidReportingArgs(0x0053, divert: false);
+        Assert.Equal(new byte[] { 0x00, 0x53, 0x02, 0x00, 0x00 }, undivertArgs);
+        Assert.Equal(0, undivertArgs[2] & 0x0c); // persist=0, pvalid=0
+    }
+
+    [Fact]
+    public void HostListenerParseDivertedButtonsEventParsesPressChordReleaseAndFiltersMismatches()
+    {
+        // Single CID press (0x0053)
+        byte[] single = new byte[20];
+        single[0] = 0x11; single[1] = 0x01; single[2] = 0x0a; single[3] = 0x00;
+        single[4] = 0x00; single[5] = 0x53;
+        Assert.Equal(new ushort[] { 0x0053 }, LogitechHostListener.ParseDivertedButtonsEvent(single, 0x01, 0x0a));
+
+        // Chord of 2 CIDs (0x0053 + 0x0112)
+        byte[] chord = new byte[20];
+        chord[0] = 0x11; chord[1] = 0x01; chord[2] = 0x0a; chord[3] = 0x00;
+        chord[4] = 0x00; chord[5] = 0x53;
+        chord[6] = 0x01; chord[7] = 0x12;
+        Assert.Equal(new ushort[] { 0x0053, 0x0112 }, LogitechHostListener.ParseDivertedButtonsEvent(chord, 0x01, 0x0a));
+
+        // All released -> empty array (not null)
+        byte[] released = new byte[20];
+        released[0] = 0x11; released[1] = 0x01; released[2] = 0x0a; released[3] = 0x00;
+        var empty = LogitechHostListener.ParseDivertedButtonsEvent(released, 0x01, 0x0a);
+        Assert.NotNull(empty);
+        Assert.Empty(empty!);
+
+        // Ignores non-matching report ID, slot, feature index, function nibble, and short reports
+        Assert.Null(LogitechHostListener.ParseDivertedButtonsEvent(single, expectedSlot: 0x02, rcFeatureIndex: 0x0a));
+        Assert.Null(LogitechHostListener.ParseDivertedButtonsEvent(single, expectedSlot: 0x01, rcFeatureIndex: 0x0b));
+        Assert.Null(LogitechHostListener.ParseDivertedButtonsEvent(single.AsSpan(0, 11), expectedSlot: 0x01, rcFeatureIndex: 0x0a));
+
+        byte[] wrongFunc = single.ToArray();
+        wrongFunc[3] = 0x10;
+        Assert.Null(LogitechHostListener.ParseDivertedButtonsEvent(wrongFunc, 0x01, 0x0a));
+
+        byte[] wrongReportId = single.ToArray();
+        wrongReportId[0] = 0x10;
+        Assert.Null(LogitechHostListener.ParseDivertedButtonsEvent(wrongReportId, 0x01, 0x0a));
+    }
+
+    [Fact]
+    public void HostListenerDiffPressedCidsTracksPressChordPartialReleaseAndFullRelease()
+    {
+        var previous = new HashSet<ushort>();
+
+        // 1. Press 0x0053
+        var e1 = LogitechHostListener.DiffPressedCids(previous, [0x0053]);
+        Assert.Equal([(Cid: (ushort)0x0053, Down: true)], e1);
+        Assert.Equal(new HashSet<ushort> { 0x0053 }, previous);
+
+        // 2. Chord 0x0053 + 0x0112
+        var e2 = LogitechHostListener.DiffPressedCids(previous, [0x0053, 0x0112]);
+        Assert.Equal([(Cid: (ushort)0x0112, Down: true)], e2);
+        Assert.Equal(new HashSet<ushort> { 0x0053, 0x0112 }, previous);
+
+        // 3. Partial release (0x0053 released, 0x0112 still held)
+        var e3 = LogitechHostListener.DiffPressedCids(previous, [0x0112]);
+        Assert.Equal([(Cid: (ushort)0x0053, Down: false)], e3);
+        Assert.Equal(new HashSet<ushort> { 0x0112 }, previous);
+
+        // 4. Full release
+        var e4 = LogitechHostListener.DiffPressedCids(previous, []);
+        Assert.Equal([(Cid: (ushort)0x0112, Down: false)], e4);
+        Assert.Empty(previous);
     }
 }

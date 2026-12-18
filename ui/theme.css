@@ -1197,3 +1197,83 @@ html[data-theme="dark"] .dhProfileForm {
 html[data-theme="dark"] .dhFormGrid label {
   color: #a6aab6;
 }
+
+/* Unified Mouse Buttons (Host Mode) & Variable DPI Action (Dark) */
+html[data-theme="dark"] .dpiActionCustom span {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .msLivePressPill {
+  background: #ff622b24;
+  border-color: #ff622b58;
+  color: #ff9c75;
+}
+
+html[data-theme="dark"] .msUnifiedItem {
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .msUnifiedItem:last-child:not(.editing) {
+  border-bottom-color: transparent;
+}
+
+html[data-theme="dark"] .msUnifiedItem.livePressed {
+  background: #ff622b1a;
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+html[data-theme="dark"] .msUnifiedItem.editing {
+  background: #23252d;
+  border-color: #363946;
+}
+
+html[data-theme="dark"] .msUnifiedItem.editing.livePressed {
+  border-color: var(--accent);
+}
+
+html[data-theme="dark"] .msUnifiedRowBtn {
+  color: #e4e6ee;
+}
+
+html[data-theme="dark"] .msUnifiedRowBtn:hover:not(:disabled) {
+  background: #252730;
+}
+
+html[data-theme="dark"] .msUnifiedItem.editing .msUnifiedRowBtn:hover:not(:disabled) {
+  background: transparent;
+}
+
+html[data-theme="dark"] .msCidChip.livePressed {
+  background: var(--accent);
+  color: #17181c;
+  box-shadow:
+    0 0 0 2px #ff622b3d,
+    0 2px 10px #ff622b55;
+}
+
+html[data-theme="dark"] .msUnifiedName {
+  color: #f0f2f6;
+}
+
+html[data-theme="dark"] .msUnifiedSummary.native {
+  color: #747885;
+}
+
+html[data-theme="dark"] .msUnifiedSummary.active {
+  background: #2c2f3a;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .msUnifiedSummary.active.holdDpi {
+  background: #ff622b26;
+  color: #ff9c75;
+}
+
+html[data-theme="dark"] .msUnifiedEditor {
+  border-top-color: #333642;
+}
+
+html[data-theme="dark"] .msUnifiedSteps .step {
+  background: #1a1c22;
+  border-color: #2e313c;
+}

@@ -36,6 +36,12 @@ export type MouseRgbInfo = {
   brightness: number;
   speedMs: number;
 };
+export type MouseControlInfo = {
+  cid: number;
+  name: string;
+  divertable: boolean;
+  isPrimaryClick: boolean;
+};
 export type MouseDetails = {
   transport: string;
   firmware: string | null;
@@ -58,6 +64,7 @@ export type MouseDetails = {
   wheel?: WheelSettingsInfo | null;
   easySwitch?: EasySwitchInfo | null;
   extraControls?: string[] | null;
+  controls?: MouseControlInfo[] | null;
   rgb?: MouseRgbInfo | null;
 };
 export type BluetoothBatteryInfo = {

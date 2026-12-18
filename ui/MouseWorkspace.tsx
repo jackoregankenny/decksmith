@@ -15,11 +15,23 @@ import {
   Save,
   Sparkles,
   X,
+  Zap,
 } from "lucide-react";
 import { InputLedger, deskInputs } from "./DeskHome";
+import { StepListEditor } from "./ActionEditor";
+import {
+  describeStep,
+  validStep,
+  type Config,
+  type MouseBinding,
+  type Page,
+  type Step,
+  type TargetMap,
+} from "./model";
 import type { useAccessories } from "./Accessories";
 import type {
   BatteryHistorySnapshot,
+  MouseControlInfo,
   MouseProfileInfo,
   MouseRgbInfo,
 } from "./Widgets";
@@ -183,77 +195,400 @@ function parseButtonEntry(
   };
 }
 
-function buildQuickShiftPlan(
-  profile: MouseProfileInfo,
-  dpiMin: number,
-  dpiMax: number,
-  dpiStep: number,
-) {
-  const stages = profile.dpiStages.slice();
-  const defaultIndex = profile.defaultDpiIndex;
-  const target400 = Math.max(
-    dpiMin,
-    Math.min(
-      dpiMax,
-      Math.round((400 - dpiMin) / dpiStep) * dpiStep + dpiMin,
-    ),
+const GENERIC_DIVERTABLE_CONTROLS: MouseControlInfo[] = [
+  { cid: 0x0052, name: "Middle Click", divertable: true, isPrimaryClick: false },
+  { cid: 0x0053, name: "Back", divertable: true, isPrimaryClick: false },
+  { cid: 0x0056, name: "Forward", divertable: true, isPrimaryClick: false },
+  {
+    cid: 0x00c4,
+    name: "DPI Shift / Sniper",
+    divertable: true,
+    isPrimaryClick: false,
+  },
+  { cid: 0x00fc, name: "DPI Down", divertable: true, isPrimaryClick: false },
+  { cid: 0x00fd, name: "DPI Up", divertable: true, isPrimaryClick: false },
+  {
+    cid: 0x005b,
+    name: "Wheel Tilt Left",
+    divertable: true,
+    isPrimaryClick: false,
+  },
+  {
+    cid: 0x005d,
+    name: "Wheel Tilt Right",
+    divertable: true,
+    isPrimaryClick: false,
+  },
+];
+
+function formatCid(cid: number): string {
+  return "0x" + cid.toString(16).toUpperCase().padStart(4, "0");
+}
+
+function summarizeMouseBinding(
+  binding: MouseBinding | undefined,
+  pages: Page[],
+  targets: TargetMap,
+): { label: string; bound: boolean; mode?: MouseBinding["mode"] } {
+  if (!binding) return { label: "Native (unbound)", bound: false };
+  if (binding.mode === "holdDpi") {
+    return {
+      label: `Hold → ${binding.holdDpi ?? 800} DPI`,
+      bound: true,
+      mode: "holdDpi",
+    };
+  }
+  const steps = binding.steps ?? [];
+  const label = steps.length
+    ? steps.map((s) => describeStep(s, pages, targets)).join(" → ")
+    : "No actions assigned";
+  return { label, bound: true, mode: "steps" };
+}
+
+function UnifiedMouseBindingsCard({
+  controls,
+  mouseBindings,
+  onSaveMouseBindings,
+  activeMouseCid,
+  pages,
+  targets,
+  currentDpi,
+  dpiMin,
+  dpiMax,
+  dpiStep,
+}: {
+  controls: MouseControlInfo[];
+  mouseBindings: MouseBinding[];
+  onSaveMouseBindings: (next: MouseBinding[]) => void;
+  activeMouseCid?: number | null;
+  pages: Page[];
+  targets: TargetMap;
+  currentDpi: number | null;
+  dpiMin: number;
+  dpiMax: number;
+  dpiStep: number;
+}) {
+  const [editingCid, setEditingCid] = useState<number | null>(null);
+  const [mode, setMode] = useState<"native" | "holdDpi" | "steps">("native");
+  const [holdDpiText, setHoldDpiText] = useState<string>("800");
+  const [draftSteps, setDraftSteps] = useState<Step[]>([]);
+
+  const bindingMap = new Map<number, MouseBinding>();
+  for (const b of mouseBindings) bindingMap.set(b.cid, b);
+
+  const visibleControls: MouseControlInfo[] = (() => {
+    const base =
+      controls.length > 0
+        ? controls.filter((c) => c.divertable && !c.isPrimaryClick)
+        : GENERIC_DIVERTABLE_CONTROLS;
+    const seen = new Set(base.map((c) => c.cid));
+    const extras: MouseControlInfo[] = mouseBindings
+      .filter((b) => !seen.has(b.cid))
+      .map((b) => ({
+        cid: b.cid,
+        name: b.name,
+        divertable: true,
+        isPrimaryClick: false,
+      }));
+    return [...base, ...extras];
+  })();
+
+  const holdMin = Math.max(100, dpiMin);
+  const holdMax = Math.min(35000, dpiMax);
+  const holdSliderMax = Math.min(holdMax, 6400);
+  const holdStep = Math.max(1, dpiStep);
+
+  function suggestedHoldDpi(): number {
+    const base = currentDpi ?? 1200;
+    const half = Math.round(base / 2 / holdStep) * holdStep;
+    return Math.max(holdMin, Math.min(holdMax, half || holdMin));
+  }
+
+  function openEditor(ctrl: MouseControlInfo) {
+    if (editingCid === ctrl.cid) {
+      setEditingCid(null);
+      return;
+    }
+    const existing = bindingMap.get(ctrl.cid);
+    setEditingCid(ctrl.cid);
+    if (!existing) {
+      setMode("native");
+      setHoldDpiText(String(suggestedHoldDpi()));
+      setDraftSteps([]);
+    } else if (existing.mode === "holdDpi") {
+      setMode("holdDpi");
+      setHoldDpiText(String(existing.holdDpi ?? suggestedHoldDpi()));
+      setDraftSteps([]);
+    } else {
+      setMode("steps");
+      setHoldDpiText(String(suggestedHoldDpi()));
+      setDraftSteps(existing.steps ? existing.steps.map((s) => ({ ...s })) : []);
+    }
+  }
+
+  const parsedHoldDpi = Number(holdDpiText);
+  const holdDpiValid =
+    /^[1-9]\d{2,4}$/.test(holdDpiText) &&
+    parsedHoldDpi >= holdMin &&
+    parsedHoldDpi <= holdMax;
+  const holdSliderVal = Math.min(
+    holdSliderMax,
+    Math.max(holdMin, Number.isFinite(parsedHoldDpi) ? parsedHoldDpi : holdMin),
   );
+  const holdSliderFraction =
+    (holdSliderVal - holdMin) / Math.max(1, holdSliderMax - holdMin);
 
-  // 1. If 400 DPI already exists on a non-default stage, pick it.
-  const exactIdx = stages.findIndex(
-    (v, i) => i !== defaultIndex && v === target400,
+  const stepsValid =
+    draftSteps.length > 0 &&
+    draftSteps.every((s) => validStep(s, pages, targets));
+
+  const canSave =
+    mode === "native" ||
+    (mode === "holdDpi" && holdDpiValid) ||
+    (mode === "steps" && stepsValid);
+
+  function commitBinding(ctrl: MouseControlInfo) {
+    if (!canSave) return;
+    const without = mouseBindings.filter((b) => b.cid !== ctrl.cid);
+    if (mode === "native") {
+      onSaveMouseBindings(without);
+    } else if (mode === "holdDpi") {
+      onSaveMouseBindings([
+        ...without,
+        {
+          cid: ctrl.cid,
+          name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
+          mode: "holdDpi",
+          holdDpi: parsedHoldDpi,
+        },
+      ]);
+    } else {
+      onSaveMouseBindings([
+        ...without,
+        {
+          cid: ctrl.cid,
+          name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
+          mode: "steps",
+          steps: draftSteps,
+        },
+      ]);
+    }
+    setEditingCid(null);
+  }
+
+  const activeCtrl =
+    activeMouseCid != null
+      ? visibleControls.find((c) => c.cid === activeMouseCid)
+      : null;
+
+  return (
+    <section
+      className="msSurface msUnifiedCard"
+      aria-label="Unified button bindings"
+    >
+      <div className="msSectionBar">
+        <span className="msMicroLabel">
+          <Zap size={12} aria-hidden />
+          UNIFIED BUTTON BINDINGS
+        </span>
+        <div className="msSectionRight">
+          {activeMouseCid != null && (
+            <span className="msLivePressPill" role="status">
+              <i className="msLiveDot" />
+              Held · {activeCtrl?.name ?? formatCid(activeMouseCid)}
+            </span>
+          )}
+          <span className="msMicroRight">
+            Host Mode · Same engine as Control Pad
+          </span>
+        </div>
+      </div>
+
+      <div className="msUnifiedList">
+        {visibleControls.map((ctrl) => {
+          const existing = bindingMap.get(ctrl.cid);
+          const summary = summarizeMouseBinding(existing, pages, targets);
+          const isEditing = editingCid === ctrl.cid;
+          const isPressed = activeMouseCid === ctrl.cid;
+          return (
+            <div
+              key={ctrl.cid}
+              className={
+                "msUnifiedItem" +
+                (isEditing ? " editing" : "") +
+                (isPressed ? " livePressed" : "") +
+                (summary.bound ? " bound" : "")
+              }
+            >
+              <button
+                type="button"
+                className="msUnifiedRowBtn"
+                aria-expanded={isEditing}
+                data-unified-cid={ctrl.cid}
+                onClick={() => openEditor(ctrl)}
+              >
+                <kbd
+                  className={
+                    "msKeycap msCidChip" + (isPressed ? " livePressed" : "")
+                  }
+                >
+                  {formatCid(ctrl.cid)}
+                </kbd>
+                <span className="msUnifiedName">{ctrl.name}</span>
+                <span
+                  className={
+                    "msUnifiedSummary" +
+                    (summary.bound ? " active" : " native") +
+                    (summary.mode === "holdDpi" ? " holdDpi" : "")
+                  }
+                  title={summary.label}
+                >
+                  {summary.label}
+                </span>
+                <Pencil size={12} className="msEditHint" aria-hidden />
+              </button>
+
+              {isEditing && (
+                <div className="msUnifiedEditor">
+                  <div className="msUnifiedModeBar">
+                    <div
+                      className="msSegmentGroup"
+                      role="group"
+                      aria-label={`Binding mode for ${ctrl.name}`}
+                    >
+                      <button
+                        type="button"
+                        className={
+                          "msSegBtn" + (mode === "native" ? " active" : "")
+                        }
+                        aria-pressed={mode === "native"}
+                        onClick={() => setMode("native")}
+                      >
+                        Native
+                      </button>
+                      <button
+                        type="button"
+                        className={
+                          "msSegBtn" + (mode === "holdDpi" ? " active" : "")
+                        }
+                        aria-pressed={mode === "holdDpi"}
+                        onClick={() => setMode("holdDpi")}
+                      >
+                        Hold to DPI (Variable)
+                      </button>
+                      <button
+                        type="button"
+                        className={
+                          "msSegBtn" + (mode === "steps" ? " active" : "")
+                        }
+                        aria-pressed={mode === "steps"}
+                        onClick={() => setMode("steps")}
+                      >
+                        Decksmith Actions
+                      </button>
+                    </div>
+                  </div>
+
+                  {mode === "native" && (
+                    <p className="msCaption">
+                      Unbound — button stays undiverted and runs its standard
+                      hardware behavior.
+                    </p>
+                  )}
+
+                  {mode === "holdDpi" && (
+                    <div className="msHoldDpiBox">
+                      <div className="msSliderLine">
+                        <input
+                          aria-label="Hold to DPI slider"
+                          className="msRange"
+                          type="range"
+                          min={holdMin}
+                          max={holdSliderMax}
+                          step={holdStep}
+                          value={holdSliderVal}
+                          style={
+                            {
+                              "--progress": `${holdSliderFraction * 100}%`,
+                            } as CSSProperties
+                          }
+                          onChange={(e) => setHoldDpiText(e.target.value)}
+                        />
+                        <div className="msHoldDpiField">
+                          <input
+                            aria-label="Hold to DPI value"
+                            className="dpiInput msDpiBox"
+                            type="number"
+                            min={holdMin}
+                            max={holdMax}
+                            step={holdStep}
+                            value={holdDpiText}
+                            onChange={(e) =>
+                              setHoldDpiText(
+                                e.target.value.replace(/[^\d]/g, "").slice(0, 5),
+                              )
+                            }
+                          />
+                          <span className="msUnit">DPI</span>
+                        </div>
+                      </div>
+                      {!holdDpiValid && (
+                        <small className="error">
+                          Enter a whole DPI between {holdMin} and{" "}
+                          {holdMax.toLocaleString()}.
+                        </small>
+                      )}
+                      <p className="msCaption">
+                        While held, drops/switches live sensitivity to your
+                        chosen DPI and snaps back on release.
+                      </p>
+                    </div>
+                  )}
+
+                  {mode === "steps" && (
+                    <div className="msUnifiedSteps">
+                      <StepListEditor
+                        targets={targets}
+                        list={draftSteps}
+                        pages={pages}
+                        set={setDraftSteps}
+                      />
+                      {draftSteps.length === 0 && (
+                        <p className="msCaption">
+                          Add any Decksmith action — Hotkey, Key Light, Switch
+                          Control Pad Page, Launch App, Open URL, Media, Volume,
+                          or a multi-step macro.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="msUnifiedFooter">
+                    <button
+                      type="button"
+                      className="primary msBtnSave"
+                      disabled={!canSave}
+                      onClick={() => commitBinding(ctrl)}
+                    >
+                      <Check size={13} />
+                      Save binding
+                    </button>
+                    <button
+                      type="button"
+                      className="soft msBtnSave"
+                      onClick={() => setEditingCid(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
-  if (exactIdx >= 0) {
-    return {
-      dpiStages: stages,
-      defaultIndex,
-      shiftIndex: exactIdx,
-      shiftDpi: stages[exactIdx],
-    };
-  }
-
-  // 2. Otherwise pick the lowest non-default stage if <= 600 DPI.
-  let lowestIdx = -1;
-  for (let i = 0; i < stages.length; i++) {
-    if (i === defaultIndex) continue;
-    if (lowestIdx < 0 || stages[i] < stages[lowestIdx]) lowestIdx = i;
-  }
-  if (lowestIdx >= 0 && stages[lowestIdx] <= 600) {
-    return {
-      dpiStages: stages,
-      defaultIndex,
-      shiftIndex: lowestIdx,
-      shiftDpi: stages[lowestIdx],
-    };
-  }
-
-  // 3. Otherwise put 400 DPI into the lowest non-default stage (or append if only 1 stage).
-  if (lowestIdx >= 0) {
-    stages[lowestIdx] = target400;
-    return {
-      dpiStages: stages,
-      defaultIndex,
-      shiftIndex: lowestIdx,
-      shiftDpi: target400,
-    };
-  }
-
-  if (stages.length < 5) {
-    stages.push(target400);
-    return {
-      dpiStages: stages,
-      defaultIndex,
-      shiftIndex: stages.length - 1,
-      shiftDpi: target400,
-    };
-  }
-
-  return {
-    dpiStages: stages,
-    defaultIndex,
-    shiftIndex: 0,
-    shiftDpi: stages[0] ?? target400,
-  };
 }
 
 export function shortMouseName(name: string) {
@@ -1226,9 +1561,20 @@ function LightsyncRgbCard({
 
 export function MouseWorkspace({
   state,
+  pages,
+  targets,
+  mouseBindings,
+  onSaveMouseBindings,
+  activeMouseCid,
   openControllers,
 }: {
   state: ReturnType<typeof useAccessories>;
+  config?: Config;
+  pages: Page[];
+  targets: TargetMap;
+  mouseBindings: MouseBinding[];
+  onSaveMouseBindings: (next: MouseBinding[]) => void;
+  activeMouseCid?: number | null;
   openControllers: () => void;
 }) {
   const {
@@ -1332,18 +1678,6 @@ export function MouseWorkspace({
   );
   const shiftDpi =
     activeProfile?.dpiStages[activeProfile.shiftDpiIndex] ?? null;
-  const defaultDpi =
-    activeProfile?.dpiStages[activeProfile.defaultDpiIndex] ?? null;
-  const needsQuickShiftWire = Boolean(
-    canRemapButtons &&
-      activeProfile &&
-      (!dpiShiftRow ||
-        (shiftDpi != null && defaultDpi != null && shiftDpi === defaultDpi)),
-  );
-  const quickShiftPlan =
-    canRemapButtons && activeProfile
-      ? buildQuickShiftPlan(activeProfile, dpiMin, dpiMax, dpiStep)
-      : null;
 
   function openButtonEditor(row: ParsedButtonRow) {
     if (!canRemapButtons || row.btnIndex == null) return;
@@ -1385,22 +1719,6 @@ export function MouseWorkspace({
         defaultIndex: activeProfile.defaultDpiIndex,
         shiftIndex: nextShiftIndex,
         reportRateHz: activeProfile.reportRateHz ?? 1000,
-      }),
-    );
-  }
-
-  function wireThumbSniper() {
-    if (!activeProfile || !quickShiftPlan) return;
-    request(
-      "mouse",
-      "saveProfile",
-      JSON.stringify({
-        profile: activeProfile.index,
-        dpiStages: quickShiftPlan.dpiStages,
-        defaultIndex: quickShiftPlan.defaultIndex,
-        shiftIndex: quickShiftPlan.shiftIndex,
-        reportRateHz: activeProfile.reportRateHz ?? 1000,
-        buttons: [{ index: 6, layer: "normal", action: "DPI Shift" }],
       }),
     );
   }
@@ -1613,11 +1931,11 @@ export function MouseWorkspace({
                       <Cpu size={16} />
                     </span>
                     <div className="msModeBannerCopy">
-                      <strong>G HUB Host Mode active</strong>
+                      <strong>Host Mode active</strong>
                       <small>
-                        Switch to Onboard Memory so your DPI stages, Sniper
-                        button, and profiles run natively without Logitech
-                        software.
+                        Unified Button Bindings below run live in Host Mode.
+                        Switch to Onboard Memory only if you want profiles stored
+                        directly in mouse flash.
                       </small>
                     </div>
                   </div>
@@ -1939,6 +2257,21 @@ export function MouseWorkspace({
                 </section>
               )}
 
+              {/* Unified Host Button Bindings — shares Decksmith's Control Pad action engine */}
+              <UnifiedMouseBindingsCard
+                key={activeMouseId ?? mouse.name ?? "mouse"}
+                controls={details?.controls ?? []}
+                mouseBindings={mouseBindings}
+                onSaveMouseBindings={onSaveMouseBindings}
+                activeMouseCid={activeMouseCid}
+                pages={pages}
+                targets={targets}
+                currentDpi={mouse.dpi}
+                dpiMin={dpiMin}
+                dpiMax={dpiMax}
+                dpiStep={dpiStep}
+              />
+
               {/* LIGHTSYNC RGB Lighting Studio (only when mouse reports RGB support) */}
               {details?.rgb?.supported && (
                 <LightsyncRgbCard
@@ -2095,44 +2428,43 @@ export function MouseWorkspace({
                     </div>
                   )}
 
-                  {/* Dead-simple DPI-Shift ("Hold to slow") Helper Bar */}
-                  {canRemapButtons && activeProfile && (
-                    <div
-                      className={
-                        "msShiftBar" + (needsQuickShiftWire ? " needsWire" : "")
-                      }
-                      role="region"
-                      aria-label="DPI Shift Hold to slow"
-                    >
-                      <div className="msShiftInfo">
-                        <span className="msShiftIcon" aria-hidden>
-                          <Crosshair size={15} />
-                        </span>
-                        <div className="msShiftCopy">
-                          <div className="msShiftTitle">
-                            <strong>DPI-Shift</strong>
-                            <span className="msShiftTag">Hold to slow</span>
+                  {/* Onboard Flash DPI-Shift Stage Selector (variable — no hardcoded presets) */}
+                  {canRemapButtons &&
+                    activeProfile &&
+                    activeProfile.dpiStages.length > 0 && (
+                      <div
+                        className="msShiftBar"
+                        role="region"
+                        aria-label="Onboard DPI Shift stage"
+                      >
+                        <div className="msShiftInfo">
+                          <span className="msShiftIcon" aria-hidden>
+                            <Crosshair size={15} />
+                          </span>
+                          <div className="msShiftCopy">
+                            <div className="msShiftTitle">
+                              <strong>Onboard DPI-Shift</strong>
+                              <span className="msShiftTag">Stored stage</span>
+                            </div>
+                            <small>
+                              Trigger:{" "}
+                              <b>
+                                {dpiShiftRow
+                                  ? `${dpiShiftRow.physicalName ?? dpiShiftRow.keycap} (${dpiShiftRow.keycap})`
+                                  : "Assign DPI Shift to any button below"}
+                              </b>
+                              {" · "}
+                              Shifts to{" "}
+                              <b>
+                                {shiftDpi != null ? `${shiftDpi} DPI` : "—"}
+                              </b>{" "}
+                              while held
+                            </small>
                           </div>
-                          <small>
-                            Trigger:{" "}
-                            <b>
-                              {dpiShiftRow
-                                ? `${dpiShiftRow.physicalName ?? dpiShiftRow.keycap} (${dpiShiftRow.keycap})`
-                                : "Not assigned"}
-                            </b>
-                            {" · "}
-                            Drops to{" "}
-                            <b>
-                              {shiftDpi != null ? `${shiftDpi} DPI` : "—"}
-                            </b>{" "}
-                            while held
-                          </small>
                         </div>
-                      </div>
-                      <div className="msShiftActions">
-                        {activeProfile.dpiStages.length > 0 && (
+                        <div className="msShiftActions">
                           <label className="msShiftSelect">
-                            <span>Hold-to-slow DPI</span>
+                            <span>DPI-Shift stage</span>
                             <select
                               aria-label="Hold-to-slow DPI stage"
                               value={activeProfile.shiftDpiIndex}
@@ -2148,21 +2480,9 @@ export function MouseWorkspace({
                               ))}
                             </select>
                           </label>
-                        )}
-                        {needsQuickShiftWire && quickShiftPlan && (
-                          <button
-                            type="button"
-                            className="primary msShiftWireBtn"
-                            disabled={feedback.mouse.pending}
-                            onClick={wireThumbSniper}
-                          >
-                            <Crosshair size={13} />
-                            Wire Thumb Sniper → {quickShiftPlan.shiftDpi} DPI
-                          </button>
-                        )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
                   {buttonRows.length > 0 && (
                     <div className="msKeyLedger">

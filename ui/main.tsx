@@ -183,6 +183,7 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
     () => initialDaemonRuntime,
   );
   const [dialReadout, setDialReadout] = useState<string>("");
+  const [activeMouseCid, setActiveMouseCid] = useState<number | null>(null);
   const autoMouseTried = useRef(false);
   const adaptedDesk = useRef(false);
   const lastAutoDeskApp = useRef<string | null>(null);
@@ -455,6 +456,11 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
         break;
       case "runtime":
         setRuntime(m.runtime);
+        break;
+      case "mouseButtonEdge":
+        setActiveMouseCid((cur) =>
+          m.down ? m.cid : cur === m.cid ? null : cur,
+        );
         break;
     }
   }
@@ -1257,6 +1263,14 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
       {view === "mouse" && (
         <MouseWorkspace
           state={accessories}
+          config={config}
+          pages={pages}
+          targets={targets}
+          mouseBindings={config.mouseBindings ?? []}
+          onSaveMouseBindings={(next) =>
+            change({ ...config, mouseBindings: next })
+          }
+          activeMouseCid={activeMouseCid}
           openControllers={() => controls(true)}
         />
       )}

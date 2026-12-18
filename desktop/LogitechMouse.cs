@@ -46,6 +46,12 @@ internal sealed record MouseRgbUpdate(
     int Brightness,     // 0..100
     int SpeedMs = 4000);
 
+internal sealed record MouseControlInfo(
+    int Cid,
+    string Name,
+    bool Divertable,
+    bool IsPrimaryClick);
+
 internal sealed record MouseDetails(
     string Transport,
     string? Firmware,
@@ -68,7 +74,8 @@ internal sealed record MouseDetails(
     WheelSettingsInfo? Wheel = null,
     EasySwitchInfo? EasySwitch = null,
     string[]? ExtraControls = null,
-    MouseRgbInfo? Rgb = null);
+    MouseRgbInfo? Rgb = null,
+    MouseControlInfo[]? Controls = null);
 
 internal sealed record LogitechReading(
     int? Battery,
@@ -113,6 +120,7 @@ internal sealed class LogitechMouse : IMouseAdapter
 
     private readonly object sync = new();
     private readonly SemaphoreSlim serial = new(1, 1);
+    private readonly LogitechHostListener hostListener = new();
     private Connection? current;
     private bool disposed;
 
@@ -479,6 +487,35 @@ internal sealed class LogitechMouse : IMouseAdapter
         return list;
     }
 
+    public void SyncHostButtons(ushort[] cids, Action<ushort, bool> onEdge)
+    {
+        HidDevice? device;
+        byte slot;
+        lock (sync)
+        {
+            if (disposed || current?.Device == null)
+            {
+                device = null;
+                slot = 0;
+            }
+            else
+            {
+                device = current.Device;
+                slot = current.Slot;
+            }
+        }
+
+        if (device == null)
+        {
+            hostListener.Stop();
+            return;
+        }
+
+        hostListener.SyncDivertedCids(device, slot, cids, onEdge);
+    }
+
+    public void StopHostButtons() => hostListener.Stop();
+
     public void Disconnect()
     {
         lock (sync)
@@ -488,6 +525,7 @@ internal sealed class LogitechMouse : IMouseAdapter
             previous?.Stop.Cancel();
             previous?.Stop.Dispose();
         }
+        hostListener.Stop();
     }
 
     public void Dispose()
@@ -495,8 +533,12 @@ internal sealed class LogitechMouse : IMouseAdapter
         lock (sync)
         {
             disposed = true;
-            Disconnect();
+            var previous = current;
+            current = null;
+            previous?.Stop.Cancel();
+            previous?.Stop.Dispose();
         }
+        hostListener.Dispose();
     }
 }
 
@@ -586,6 +628,7 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
         var wheel = ReadWheelSettings(token);
         var easySwitch = ReadEasySwitch(token);
         string[]? extraControls = onboard.Profiles.Length == 0 ? ReadReprogControls(token) : null;
+        var hostControls = ReadHostControls(token);
         var rgb = ReadRgbInfo(token, lastKnownRgb);
 
         // Live polling rate changes work on extended-rate mice or when not locked by onboard mode.
@@ -613,7 +656,8 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             Wheel: wheel,
             EasySwitch: easySwitch,
             ExtraControls: extraControls,
-            Rgb: rgb);
+            Rgb: rgb,
+            Controls: hostControls);
 
         return new(battery, dpi, canSet, name, charging, details);
     }
@@ -649,17 +693,69 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             throw new InvalidOperationException("This mouse does not support LIGHTSYNC RGB lighting.");
 
         int zoneCount = ReadRgbZoneCount(rgbIndex, token);
-        if (!isLegacy)
+        const string rejectedMessage = "This lighting effect wasn't accepted in the current mouse mode. Try switching to Host Mode or Static/Off.";
+
+        if (isLegacy)
         {
-            try { Request(rgbIndex, 7, token, 0, 1); }
+            for (int z = 0; z < zoneCount; z++)
+            {
+                byte[] payload = BuildRgbEffectPayload((byte)z, update, true);
+                try
+                {
+                    Request(rgbIndex, 3, token, payload);
+                }
+                catch (IOException ex) when (ex.Message.Contains("HID++ 05", StringComparison.Ordinal))
+                {
+                    payload[^1] = 0x00;
+                    try
+                    {
+                        Request(rgbIndex, 3, token, payload);
+                    }
+                    catch (IOException retryEx) when (retryEx.Message.Contains("HID++ 05", StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException(rejectedMessage, retryEx);
+                    }
+                }
+            }
+        }
+        else
+        {
+            try { Request(rgbIndex, 5, token, 0x01); }
             catch (IOException) { }
             catch (TimeoutException) { }
-        }
 
-        for (int z = 0; z < zoneCount; z++)
-        {
-            byte[] payload = BuildRgbEffectPayload((byte)z, update, isLegacy);
-            Request(rgbIndex, 1, token, payload);
+            try { Request(rgbIndex, 7, token, 0x00, 0x01); }
+            catch (IOException) { }
+            catch (TimeoutException) { }
+
+            for (int z = 0; z < zoneCount; z++)
+            {
+                byte[] payload = BuildRgbEffectPayload((byte)z, update, false);
+                try
+                {
+                    Request(rgbIndex, 1, token, payload);
+                }
+                catch (IOException ex) when (ex.Message.Contains("HID++ 05", StringComparison.Ordinal))
+                {
+                    payload[^1] = 0x00;
+                    try
+                    {
+                        Request(rgbIndex, 1, token, payload);
+                    }
+                    catch (IOException ex2) when (ex2.Message.Contains("HID++ 05", StringComparison.Ordinal))
+                    {
+                        byte[] legacyPayload = BuildRgbEffectPayload((byte)z, update, true);
+                        try
+                        {
+                            Request(rgbIndex, 3, token, legacyPayload);
+                        }
+                        catch (IOException ex3)
+                        {
+                            throw new InvalidOperationException(rejectedMessage, ex3);
+                        }
+                    }
+                }
+            }
         }
 
         var applied = new MouseRgbInfo(true, zoneCount, effect, color, brightness, speedMs);
@@ -1170,6 +1266,71 @@ internal sealed class LogitechProtocol(byte slot, Action<byte[]> send, Func<byte
             };
             controls.Add($"B{i + 1}: {name}");
         }
+        return controls.Count > 0 ? controls.ToArray() : null;
+    }
+
+    private MouseControlInfo[]? ReadHostControls(CancellationToken token)
+    {
+        var rcIndex = Feature(0x1b04, token);
+        if (rcIndex == 0) return null;
+
+        int count;
+        try
+        {
+            count = Math.Min(24, (int)Request(rcIndex, 0, token)[0]);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException)
+        {
+            return null;
+        }
+        if (count == 0) return null;
+
+        List<MouseControlInfo> controls = [];
+        HashSet<ushort> seen = [];
+        for (int i = 0; i < count; i++)
+        {
+            byte[] info;
+            try
+            {
+                info = Request(rcIndex, 1, token, (byte)i);
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException)
+            {
+                break;
+            }
+
+            ushort cid = (ushort)Word(info, 0);
+            if (cid == 0 || !seen.Add(cid)) continue;
+
+            bool divertable = (info[4] & 0x20) != 0;
+            bool isPrimary = cid is 0x0050 or 0x0051;
+            string name = cid switch
+            {
+                0x0050 => "Left Click",
+                0x0051 => "Right Click",
+                0x0052 => "Middle Click",
+                0x0053 => "Back",
+                0x0056 => "Forward",
+                0x005b => "Wheel Tilt Left",
+                0x005d => "Wheel Tilt Right",
+                0x00c3 => "Thumb / Gesture",
+                0x00c4 => "SmartShift Toggle",
+                0x00d7 => "Easy-Switch",
+                0x00fd => "DPI Cycle",
+                0x00fe => "DPI Down",
+                0x00ff => "DPI Up",
+                0x0100 => "DPI Down",
+                0x0101 => "DPI Up",
+                0x0104 => "Profile Cycle",
+                0x010e => "G-Shift",
+                0x0112 => "DPI Shift / Sniper",
+                0x0113 => "DPI Shift / Sniper",
+                _ => $"Button 0x{cid:X4}"
+            };
+
+            controls.Add(new MouseControlInfo(cid, name, divertable, isPrimary));
+        }
+
         return controls.Count > 0 ? controls.ToArray() : null;
     }
 
