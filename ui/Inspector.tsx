@@ -1,5 +1,6 @@
 import { WidgetPicker } from "./Widgets";
 import { StepListEditor } from "./ActionEditor";
+import { QuickActionGrid } from "./QuickActionPalette";
 import { useState } from "react";
 import {
   Check,
@@ -168,13 +169,20 @@ export function Inspector(p: Props) {
         </section>
         <section>
           <h3>On press</h3>
-          <StepListEditor
-            targets={p.targets}
-            pick={p.pick}
-            list={f.steps}
+          <QuickActionGrid
+            currentSteps={f.steps}
             pages={p.pages}
-            set={(steps) => update({ steps })}
+            onPickStep={(step) => update({ steps: [step] })}
           />
+          <div style={{ marginTop: 10 }}>
+            <StepListEditor
+              targets={p.targets}
+              pick={p.pick}
+              list={f.steps}
+              pages={p.pages}
+              set={(steps) => update({ steps })}
+            />
+          </div>
         </section>
         <section className="midi">
           <button

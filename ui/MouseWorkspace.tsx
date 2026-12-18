@@ -5,7 +5,6 @@ import {
   BatteryWarning,
   Check,
   ChevronDown,
-  Cpu,
   Crosshair,
   Grid2X2,
   Mouse,
@@ -18,15 +17,12 @@ import {
   Zap,
 } from "lucide-react";
 import { InputLedger, deskInputs } from "./DeskHome";
-import { StepListEditor } from "./ActionEditor";
 import { defaultMouseControls, MousePinMap } from "./MousePinMap";
+import { InstantMouseButtonEditor } from "./QuickActionPalette";
 import {
-  describeStep,
-  validStep,
   type Config,
   type MouseBinding,
   type Page,
-  type Step,
   type TargetMap,
 } from "./model";
 import type { useAccessories } from "./Accessories";
@@ -200,26 +196,6 @@ function formatCid(cid: number): string {
   return "0x" + cid.toString(16).toUpperCase().padStart(4, "0");
 }
 
-function summarizeMouseBinding(
-  binding: MouseBinding | undefined,
-  pages: Page[],
-  targets: TargetMap,
-): { label: string; bound: boolean; mode?: MouseBinding["mode"] } {
-  if (!binding) return { label: "Native (unbound)", bound: false };
-  if (binding.mode === "holdDpi") {
-    return {
-      label: `Hold → ${binding.holdDpi ?? 800} DPI`,
-      bound: true,
-      mode: "holdDpi",
-    };
-  }
-  const steps = binding.steps ?? [];
-  const label = steps.length
-    ? steps.map((s) => describeStep(s, pages, targets)).join(" → ")
-    : "No actions assigned";
-  return { label, bound: true, mode: "steps" };
-}
-
 function UnifiedMouseBindingsCard({
   model,
   vendor,
@@ -227,6 +203,9 @@ function UnifiedMouseBindingsCard({
   charging,
   controls,
   onboardProfile,
+  isOnboardLocked,
+  onEnableHostMode,
+  hasLight,
   mouseBindings,
   onSaveMouseBindings,
   activeMouseCid,
@@ -243,6 +222,9 @@ function UnifiedMouseBindingsCard({
   charging?: boolean;
   controls: MouseControlInfo[];
   onboardProfile?: MouseProfileInfo | null;
+  isOnboardLocked?: boolean;
+  onEnableHostMode?: () => void;
+  hasLight?: boolean;
   mouseBindings: MouseBinding[];
   onSaveMouseBindings: (next: MouseBinding[]) => void;
   activeMouseCid?: number | null;
@@ -253,10 +235,7 @@ function UnifiedMouseBindingsCard({
   dpiMax: number;
   dpiStep: number;
 }) {
-  const [editingCid, setEditingCid] = useState<number | null>(null);
-  const [mode, setMode] = useState<"native" | "holdDpi" | "steps">("native");
-  const [holdDpiText, setHoldDpiText] = useState<string>("800");
-  const [draftSteps, setDraftSteps] = useState<Step[]>([]);
+  const [selectedCid, setSelectedCid] = useState<number | null>(null);
 
   const bindingMap = new Map<number, MouseBinding>();
   for (const b of mouseBindings) bindingMap.set(b.cid, b);
@@ -278,92 +257,22 @@ function UnifiedMouseBindingsCard({
     return [...base, ...extras];
   })();
 
-  const holdMin = Math.max(100, dpiMin);
-  const holdMax = Math.min(35000, dpiMax);
-  const holdSliderMax = Math.min(holdMax, 6400);
-  const holdStep = Math.max(1, dpiStep);
-
-  function suggestedHoldDpi(): number {
-    const base = currentDpi ?? 1200;
-    const half = Math.round(base / 2 / holdStep) * holdStep;
-    return Math.max(holdMin, Math.min(holdMax, half || holdMin));
-  }
-
-  function openEditor(ctrl: MouseControlInfo) {
-    if (editingCid === ctrl.cid) {
-      setEditingCid(null);
-      return;
+  // Press-to-select: pressing any physical diverted button on the mouse selects it immediately.
+  useEffect(() => {
+    if (activeMouseCid == null) return;
+    if (visibleControls.some((c) => c.cid === activeMouseCid)) {
+      setSelectedCid(activeMouseCid);
     }
-    const existing = bindingMap.get(ctrl.cid);
-    setEditingCid(ctrl.cid);
-    if (!existing) {
-      setMode("native");
-      setHoldDpiText(String(suggestedHoldDpi()));
-      setDraftSteps([]);
-    } else if (existing.mode === "holdDpi") {
-      setMode("holdDpi");
-      setHoldDpiText(String(existing.holdDpi ?? suggestedHoldDpi()));
-      setDraftSteps([]);
-    } else {
-      setMode("steps");
-      setHoldDpiText(String(suggestedHoldDpi()));
-      setDraftSteps(existing.steps ? existing.steps.map((s) => ({ ...s })) : []);
-    }
-  }
-
-  const parsedHoldDpi = Number(holdDpiText);
-  const holdDpiValid =
-    /^[1-9]\d{2,4}$/.test(holdDpiText) &&
-    parsedHoldDpi >= holdMin &&
-    parsedHoldDpi <= holdMax;
-  const holdSliderVal = Math.min(
-    holdSliderMax,
-    Math.max(holdMin, Number.isFinite(parsedHoldDpi) ? parsedHoldDpi : holdMin),
-  );
-  const holdSliderFraction =
-    (holdSliderVal - holdMin) / Math.max(1, holdSliderMax - holdMin);
-
-  const stepsValid =
-    draftSteps.length > 0 &&
-    draftSteps.every((s) => validStep(s, pages, targets));
-
-  const canSave =
-    mode === "native" ||
-    (mode === "holdDpi" && holdDpiValid) ||
-    (mode === "steps" && stepsValid);
-
-  function commitBinding(ctrl: MouseControlInfo) {
-    if (!canSave) return;
-    const without = mouseBindings.filter((b) => b.cid !== ctrl.cid);
-    if (mode === "native") {
-      onSaveMouseBindings(without);
-    } else if (mode === "holdDpi") {
-      onSaveMouseBindings([
-        ...without,
-        {
-          cid: ctrl.cid,
-          name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
-          mode: "holdDpi",
-          holdDpi: parsedHoldDpi,
-        },
-      ]);
-    } else {
-      onSaveMouseBindings([
-        ...without,
-        {
-          cid: ctrl.cid,
-          name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
-          mode: "steps",
-          steps: draftSteps,
-        },
-      ]);
-    }
-    setEditingCid(null);
-  }
+  }, [activeMouseCid]);
 
   const activeCtrl =
     activeMouseCid != null
       ? visibleControls.find((c) => c.cid === activeMouseCid)
+      : null;
+
+  const selectedCtrl =
+    selectedCid != null
+      ? (visibleControls.find((c) => c.cid === selectedCid) ?? null)
       : null;
 
   const divertableControls = visibleControls.filter(
@@ -378,18 +287,21 @@ function UnifiedMouseBindingsCard({
       <div className="msSectionBar">
         <span className="msMicroLabel">
           <Zap size={12} aria-hidden />
-          UNIFIED BUTTON BINDINGS
+          BUTTONS &amp; INSTANT BINDINGS
         </span>
         <div className="msSectionRight">
-          {activeMouseCid != null && (
+          {activeMouseCid != null ? (
             <span className="msLivePressPill" role="status">
               <i className="msLiveDot" />
               Held · {activeCtrl?.name ?? formatCid(activeMouseCid)}
             </span>
+          ) : (
+            <span className="msMicroRight">
+              {isOnboardLocked
+                ? "Click any button to remap"
+                : "Click or press a mouse button to remap"}
+            </span>
           )}
-          <span className="msMicroRight">
-            Host Mode · Same engine as Control Pad
-          </span>
         </div>
       </div>
 
@@ -403,197 +315,52 @@ function UnifiedMouseBindingsCard({
           controls={divertableControls}
           bindings={mouseBindings}
           onboardProfile={onboardProfile}
-          selectedCid={editingCid}
+          selectedCid={selectedCid}
           pressedCid={activeMouseCid ?? null}
-          onSelectCid={openEditor}
+          onSelectCid={(ctrl) =>
+            setSelectedCid((cur) => (cur === ctrl.cid ? null : ctrl.cid))
+          }
           pages={pages}
           targets={targets}
         />
       )}
 
-      <div className="msUnifiedList">
-        {visibleControls.map((ctrl) => {
-          const existing = bindingMap.get(ctrl.cid);
-          const summary = summarizeMouseBinding(existing, pages, targets);
-          const isEditing = editingCid === ctrl.cid;
-          const isPressed = activeMouseCid === ctrl.cid;
-          return (
-            <div
-              key={ctrl.cid}
-              className={
-                "msUnifiedItem" +
-                (isEditing ? " editing" : "") +
-                (isPressed ? " livePressed" : "") +
-                (summary.bound ? " bound" : "")
-              }
-            >
-              <button
-                type="button"
-                className="msUnifiedRowBtn"
-                aria-expanded={isEditing}
-                data-unified-cid={ctrl.cid}
-                onClick={() => openEditor(ctrl)}
-              >
-                <kbd
-                  className={
-                    "msKeycap msCidChip" + (isPressed ? " livePressed" : "")
-                  }
-                >
-                  {formatCid(ctrl.cid)}
-                </kbd>
-                <span className="msUnifiedName">{ctrl.name}</span>
-                <span
-                  className={
-                    "msUnifiedSummary" +
-                    (summary.bound ? " active" : " native") +
-                    (summary.mode === "holdDpi" ? " holdDpi" : "")
-                  }
-                  title={summary.label}
-                >
-                  {summary.label}
-                </span>
-                <Pencil size={12} className="msEditHint" aria-hidden />
-              </button>
-
-              {isEditing && (
-                <div className="msUnifiedEditor">
-                  <div className="msUnifiedModeBar">
-                    <div
-                      className="msSegmentGroup"
-                      role="group"
-                      aria-label={`Binding mode for ${ctrl.name}`}
-                    >
-                      <button
-                        type="button"
-                        className={
-                          "msSegBtn" + (mode === "native" ? " active" : "")
-                        }
-                        aria-pressed={mode === "native"}
-                        onClick={() => setMode("native")}
-                      >
-                        Native
-                      </button>
-                      <button
-                        type="button"
-                        className={
-                          "msSegBtn" + (mode === "holdDpi" ? " active" : "")
-                        }
-                        aria-pressed={mode === "holdDpi"}
-                        onClick={() => setMode("holdDpi")}
-                      >
-                        Hold to DPI (Variable)
-                      </button>
-                      <button
-                        type="button"
-                        className={
-                          "msSegBtn" + (mode === "steps" ? " active" : "")
-                        }
-                        aria-pressed={mode === "steps"}
-                        onClick={() => setMode("steps")}
-                      >
-                        Decksmith Actions
-                      </button>
-                    </div>
-                  </div>
-
-                  {mode === "native" && (
-                    <p className="msCaption">
-                      Unbound — button stays undiverted and runs its standard
-                      hardware behavior.
-                    </p>
-                  )}
-
-                  {mode === "holdDpi" && (
-                    <div className="msHoldDpiBox">
-                      <div className="msSliderLine">
-                        <input
-                          aria-label="Hold to DPI slider"
-                          className="msRange"
-                          type="range"
-                          min={holdMin}
-                          max={holdSliderMax}
-                          step={holdStep}
-                          value={holdSliderVal}
-                          style={
-                            {
-                              "--progress": `${holdSliderFraction * 100}%`,
-                            } as CSSProperties
-                          }
-                          onChange={(e) => setHoldDpiText(e.target.value)}
-                        />
-                        <div className="msHoldDpiField">
-                          <input
-                            aria-label="Hold to DPI value"
-                            className="dpiInput msDpiBox"
-                            type="number"
-                            min={holdMin}
-                            max={holdMax}
-                            step={holdStep}
-                            value={holdDpiText}
-                            onChange={(e) =>
-                              setHoldDpiText(
-                                e.target.value.replace(/[^\d]/g, "").slice(0, 5),
-                              )
-                            }
-                          />
-                          <span className="msUnit">DPI</span>
-                        </div>
-                      </div>
-                      {!holdDpiValid && (
-                        <small className="error">
-                          Enter a whole DPI between {holdMin} and{" "}
-                          {holdMax.toLocaleString()}.
-                        </small>
-                      )}
-                      <p className="msCaption">
-                        While held, drops/switches live sensitivity to your
-                        chosen DPI and snaps back on release.
-                      </p>
-                    </div>
-                  )}
-
-                  {mode === "steps" && (
-                    <div className="msUnifiedSteps">
-                      <StepListEditor
-                        targets={targets}
-                        list={draftSteps}
-                        pages={pages}
-                        set={setDraftSteps}
-                      />
-                      {draftSteps.length === 0 && (
-                        <p className="msCaption">
-                          Add any Decksmith action — Hotkey, Key Light, Switch
-                          Control Pad Page, Launch App, Open URL, Media, Volume,
-                          or a multi-step macro.
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="msUnifiedFooter">
-                    <button
-                      type="button"
-                      className="primary msBtnSave"
-                      disabled={!canSave}
-                      onClick={() => commitBinding(ctrl)}
-                    >
-                      <Check size={13} />
-                      Save binding
-                    </button>
-                    <button
-                      type="button"
-                      className="soft msBtnSave"
-                      onClick={() => setEditingCid(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
+      {selectedCtrl && (
+        <div className="msInstantPanel" data-unified-cid={selectedCtrl.cid}>
+          <div className="msInstantHead">
+            <div className="msInstantTitle">
+              <strong>{selectedCtrl.name}</strong>
+              <small>Instant apply · Same actions as Control Pad</small>
             </div>
-          );
-        })}
-      </div>
+            <button
+              type="button"
+              className="dhAlertClose"
+              aria-label="Close button editor"
+              onClick={() => setSelectedCid(null)}
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <InstantMouseButtonEditor
+            control={selectedCtrl}
+            binding={bindingMap.get(selectedCtrl.cid)}
+            allBindings={mouseBindings}
+            onSaveBindings={onSaveMouseBindings}
+            onboardProfile={onboardProfile}
+            model={model}
+            vendor={vendor}
+            isOnboardLocked={isOnboardLocked}
+            onEnableHostMode={onEnableHostMode}
+            pages={pages}
+            targets={targets}
+            hasLight={hasLight}
+            currentDpi={currentDpi}
+            dpiMin={dpiMin}
+            dpiMax={dpiMax}
+            dpiStep={dpiStep}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -1620,11 +1387,12 @@ export function MouseWorkspace({
   openControllers: () => void;
 }) {
   const {
-    data: { mouse, batteryHistory, bluetooth },
+    data: { mouse, light, batteryHistory, bluetooth },
     desk,
     activeMouseId,
     feedback,
     request,
+    clearError,
   } = state;
   const [dpi, setDpi] = useState(String(mouse?.dpi ?? 1600));
   const [layer, setLayer] = useState<"normal" | "shift">("normal");
@@ -1774,6 +1542,46 @@ export function MouseWorkspace({
             {details && <span className="msSubPill">{details.transport}</span>}
           </div>
           <div className="spacer" />
+          {mouse &&
+            (details?.mode === "Onboard memory" ||
+              details?.mode === "Host software") && (
+              <div
+                className="msSegmentGroup msCompactSeg"
+                role="group"
+                aria-label="Hardware mode"
+              >
+                <button
+                  type="button"
+                  className={
+                    "msSegBtn" +
+                    (details.mode === "Onboard memory" ? " active" : "")
+                  }
+                  aria-pressed={details.mode === "Onboard memory"}
+                  disabled={
+                    feedback.mouse.pending || details.mode === "Onboard memory"
+                  }
+                  title="Store DPI and profiles directly in mouse flash memory"
+                  onClick={() => request("mouse", "onboardMode", "true")}
+                >
+                  Onboard Flash
+                </button>
+                <button
+                  type="button"
+                  className={
+                    "msSegBtn" +
+                    (details.mode === "Host software" ? " active" : "")
+                  }
+                  aria-pressed={details.mode === "Host software"}
+                  disabled={
+                    feedback.mouse.pending || details.mode === "Host software"
+                  }
+                  title="Run live Hold-to-Slow DPI and custom Decksmith actions"
+                  onClick={() => request("mouse", "onboardMode", "false")}
+                >
+                  Live Host Mode
+                </button>
+              </div>
+            )}
           {mouse ? (
             <div className="row" style={{ gap: 6 }}>
               <button
@@ -1838,8 +1646,16 @@ export function MouseWorkspace({
           )}
 
           {feedback.mouse.error && (
-            <div role="alert" className="wsAlert">
-              {feedback.mouse.error}
+            <div role="alert" className="wsAlert dhAlertDismiss">
+              <span>{feedback.mouse.error}</span>
+              <button
+                type="button"
+                className="dhAlertClose"
+                aria-label="Dismiss alert"
+                onClick={() => clearError("mouse")}
+              >
+                <X size={13} />
+              </button>
             </div>
           )}
 
@@ -1961,36 +1777,37 @@ export function MouseWorkspace({
                 </div>
               </section>
 
-              {/* G HUB Host Mode Helper Banner */}
-              {details?.mode === "Host software" && (
-                <div
-                  className="msModeBanner"
-                  role="region"
-                  aria-label="G HUB Host Mode active"
-                >
-                  <div className="msModeBannerInfo">
-                    <span className="msModeBannerIcon" aria-hidden>
-                      <Cpu size={16} />
-                    </span>
-                    <div className="msModeBannerCopy">
-                      <strong>Host Mode active</strong>
-                      <small>
-                        Unified Button Bindings below run live in Host Mode.
-                        Switch to Onboard Memory only if you want profiles stored
-                        directly in mouse flash.
-                      </small>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="primary msModeBannerBtn"
-                    disabled={feedback.mouse.pending}
-                    onClick={() => request("mouse", "onboardMode", "true")}
-                  >
-                    Switch to Onboard Memory
-                  </button>
-                </div>
-              )}
+              {/* Buttons & Instant Bindings — front-and-center Wootility/VIA mapper */}
+              <UnifiedMouseBindingsCard
+                key={activeMouseId ?? mouse.name ?? "mouse"}
+                model={mouse.name}
+                vendor={details?.vendor}
+                connected
+                charging={!!mouse.charging}
+                controls={details?.controls ?? []}
+                onboardProfile={
+                  details?.profiles?.find((p) => p.active) ??
+                  details?.profiles?.find(
+                    (p) => p.index === details.activeProfile,
+                  ) ??
+                  details?.profiles?.[0] ??
+                  null
+                }
+                isOnboardLocked={details?.mode === "Onboard memory"}
+                onEnableHostMode={() =>
+                  request("mouse", "onboardMode", "false")
+                }
+                hasLight={Boolean(light)}
+                mouseBindings={mouseBindings}
+                onSaveMouseBindings={onSaveMouseBindings}
+                activeMouseCid={activeMouseCid}
+                pages={pages}
+                targets={targets}
+                currentDpi={mouse.dpi}
+                dpiMin={dpiMin}
+                dpiMax={dpiMax}
+                dpiStep={dpiStep}
+              />
 
               {/* Precision Sensitivity & Polling Console */}
               <section className="msSurface">
@@ -2070,6 +1887,14 @@ export function MouseWorkspace({
                           } as CSSProperties
                         }
                         onChange={(e) => setDpi(e.target.value)}
+                        onPointerUp={(e) => {
+                          if (!feedback.mouse.pending)
+                            request("mouse", "apply", e.currentTarget.value);
+                        }}
+                        onKeyUp={(e) => {
+                          if (!feedback.mouse.pending)
+                            request("mouse", "apply", e.currentTarget.value);
+                        }}
                       />
                       <input
                         aria-label="Live custom DPI"
@@ -2080,6 +1905,12 @@ export function MouseWorkspace({
                         step={dpiStep}
                         value={dpi}
                         onChange={(e) => setDpi(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && dpiValid && !feedback.mouse.pending) {
+                            e.preventDefault();
+                            request("mouse", "apply", dpi);
+                          }
+                        }}
                       />
                       <button
                         className="soft"
@@ -2298,33 +2129,6 @@ export function MouseWorkspace({
                   </div>
                 </section>
               )}
-
-              {/* Unified Host Button Bindings — shares Decksmith's Control Pad action engine */}
-              <UnifiedMouseBindingsCard
-                key={activeMouseId ?? mouse.name ?? "mouse"}
-                model={mouse.name}
-                vendor={details?.vendor}
-                connected
-                charging={!!mouse.charging}
-                controls={details?.controls ?? []}
-                onboardProfile={
-                  details?.profiles?.find((p) => p.active) ??
-                  details?.profiles?.find(
-                    (p) => p.index === details.activeProfile,
-                  ) ??
-                  details?.profiles?.[0] ??
-                  null
-                }
-                mouseBindings={mouseBindings}
-                onSaveMouseBindings={onSaveMouseBindings}
-                activeMouseCid={activeMouseCid}
-                pages={pages}
-                targets={targets}
-                currentDpi={mouse.dpi}
-                dpiMin={dpiMin}
-                dpiMax={dpiMax}
-                dpiStep={dpiStep}
-              />
 
               {/* LIGHTSYNC RGB Lighting Studio (only when mouse reports RGB support) */}
               {details?.rgb?.supported && (

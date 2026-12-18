@@ -806,6 +806,24 @@ function App({ initial, smoke }: { initial: Config; smoke: boolean }) {
           {deckTab}
         </div>
         <div className="spacer" />
+        {view !== "desk" && deskProfiles.length > 0 && (
+          <select
+            className="wsProfileSelect"
+            aria-label="Active Desk Profile"
+            title="Switch Desk Profile"
+            value={config.activeDeskProfile ?? deskProfiles[0]?.id ?? ""}
+            onChange={(e) => {
+              const target = deskProfiles.find((p) => p.id === e.target.value);
+              if (target) applyDeskProfile(target);
+            }}
+          >
+            {deskProfiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
         <span className={"saved " + (saved === "Save failed" ? "error" : "")}>
           {saved === "Save failed" ? <CircleAlert /> : <Check />}
           {saved}

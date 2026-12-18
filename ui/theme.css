@@ -1557,3 +1557,68 @@ html[data-theme="dark"] .mpRow.selected .mpRowAction {
 html[data-theme="dark"] .dhAlertClose:hover:not(:disabled) {
   background: #ffffff14;
 }
+
+html[data-theme="dark"] .qaFlash {
+  background: #ff622b26;
+  border-color: #ff622b55;
+  color: #ff9c75;
+}
+
+html[data-theme="dark"] .qaGroupLabel {
+  color: #7d8291;
+}
+
+html[data-theme="dark"] .qaChip {
+  background: #1e2027;
+  border-color: #30333f;
+  color: #e4e7ee;
+}
+
+html[data-theme="dark"] .qaChip:hover:not(:disabled) {
+  background: #272a34;
+  border-color: #464b5c;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .qaChip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .qaCustomDisclosure {
+  border-top-color: #2b2e38;
+}
+
+html[data-theme="dark"] .qaCustomToggle {
+  color: #b4b9c6;
+}
+
+html[data-theme="dark"] .qaCustomToggle:hover:not(:disabled) {
+  background: #ffffff0c;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .qaStepBadge {
+  background: #ff622b26;
+  color: #ff9c75;
+}
+
+html[data-theme="dark"] .msInstantPanel {
+  background: #191b21;
+  border-color: #2c2f3a;
+}
+
+html[data-theme="dark"] .msInstantTitle strong {
+  color: #f2f4f8;
+}
+
+html[data-theme="dark"] .wsProfileSelect {
+  background: #1f2128;
+  border-color: #313440;
+  color: #eceef2;
+}
+
+html[data-theme="dark"] .wsProfileSelect:hover {
+  border-color: #464b5c;
+}

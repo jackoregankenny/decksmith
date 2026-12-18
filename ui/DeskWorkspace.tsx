@@ -48,21 +48,22 @@ import {
   empty,
   ink,
   profileAppSchema,
-  validStep,
   type DeskProfile,
   type Face,
   type MouseBinding,
   type Page,
-  type Step,
   type TargetMap,
 } from "./model";
 import {
   defaultMouseControls,
   MousePinMap,
-  resolveHardwareAction,
   type MousePinControl,
 } from "./MousePinMap";
 import { MouseSilhouette, shortMouseName } from "./MouseWorkspace";
+import {
+  InstantMouseButtonEditor,
+  QuickActionGrid,
+} from "./QuickActionPalette";
 import { WidgetPicker } from "./Widgets";
 import "./desk-workspace.css";
 
@@ -76,8 +77,6 @@ const RGB_EFFECT_OPTIONS = [
 type DeskSelection =
   | { kind: "deckKey"; index: number }
   | { kind: "mousePin"; control: MousePinControl };
-
-type PinMode = "native" | "holdDpi" | "steps";
 
 type ProfileDraft = {
   id: string | null;
@@ -334,101 +333,11 @@ export function DeskWorkspace({
     request("mouse", "apply", String(parsedLiveDpi));
   }
 
-  // Mouse Pin Inspector draft state
-  const [pinMode, setPinMode] = useState<PinMode>("native");
-  const [pinHoldDpiText, setPinHoldDpiText] = useState<string>("600");
-  const [pinSteps, setPinSteps] = useState<Step[]>([]);
-  const [pinSavedFlash, setPinSavedFlash] = useState(false);
-
   const bindingByCid = new Map<number, MouseBinding>();
   for (const b of mouseBindings) bindingByCid.set(b.cid, b);
 
   const selectedPinCid =
     selection.kind === "mousePin" ? selection.control.cid : null;
-  const selectedPinExisting =
-    selectedPinCid != null ? bindingByCid.get(selectedPinCid) : undefined;
-
-  useEffect(() => {
-    if (selection.kind !== "mousePin") return;
-    const existing = mouseBindings.find((b) => b.cid === selection.control.cid);
-    const suggestedHold = clamp(
-      Math.round(((mouse?.dpi ?? 1200) / 2) / dpiStep) * dpiStep || dpiMin,
-      dpiMin,
-      dpiMax,
-    );
-    if (!existing) {
-      setPinMode("native");
-      setPinHoldDpiText(String(suggestedHold));
-      setPinSteps([]);
-    } else if (existing.mode === "holdDpi") {
-      setPinMode("holdDpi");
-      setPinHoldDpiText(String(existing.holdDpi ?? suggestedHold));
-      setPinSteps([]);
-    } else {
-      setPinMode("steps");
-      setPinHoldDpiText(String(suggestedHold));
-      setPinSteps(existing.steps ? existing.steps.map((s) => ({ ...s })) : []);
-    }
-    setPinSavedFlash(false);
-  }, [selectedPinCid, mouseBindings]);
-
-  const parsedPinHoldDpi = Number(pinHoldDpiText);
-  const pinHoldDpiValid =
-    /^[1-9]\d{2,4}$/.test(pinHoldDpiText.trim()) &&
-    parsedPinHoldDpi >= dpiMin &&
-    parsedPinHoldDpi <= dpiMax;
-  const pinHoldSliderVal = clamp(
-    Number.isFinite(parsedPinHoldDpi) && parsedPinHoldDpi > 0
-      ? parsedPinHoldDpi
-      : dpiMin,
-    dpiMin,
-    dpiMax,
-  );
-  const pinHoldProgress =
-    ((pinHoldSliderVal - dpiMin) / Math.max(1, dpiMax - dpiMin)) * 100;
-
-  const pinStepsValid =
-    pinSteps.length > 0 && pinSteps.every((s) => validStep(s, pages, targets));
-
-  const canSavePin =
-    pinMode === "native" ||
-    (pinMode === "holdDpi" && pinHoldDpiValid) ||
-    (pinMode === "steps" && pinStepsValid);
-
-  function savePinBinding(ctrl: MousePinControl) {
-    if (!canSavePin) return;
-    const without = mouseBindings.filter((b) => b.cid !== ctrl.cid);
-    if (pinMode === "native") {
-      onSaveMouseBindings(without);
-    } else {
-      if (isOnboardLocked) {
-        request("mouse", "onboardMode", "false");
-      }
-      if (pinMode === "holdDpi") {
-        onSaveMouseBindings([
-          ...without,
-          {
-            cid: ctrl.cid,
-            name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
-            mode: "holdDpi",
-            holdDpi: parsedPinHoldDpi,
-          },
-        ]);
-      } else {
-        onSaveMouseBindings([
-          ...without,
-          {
-            cid: ctrl.cid,
-            name: ctrl.name.trim().slice(0, 40) || formatCid(ctrl.cid),
-            mode: "steps",
-            steps: pinSteps,
-          },
-        ]);
-      }
-    }
-    setPinSavedFlash(true);
-    window.setTimeout(() => setPinSavedFlash(false), 1600);
-  }
 
   // Desk Profile CRUD helpers
   function startNewProfile() {
@@ -573,6 +482,13 @@ export function DeskWorkspace({
       }));
     return [...base, ...extras];
   })();
+
+  // Press-to-select: pressing a diverted mouse button immediately selects it in the Inspector.
+  useEffect(() => {
+    if (activeMouseCid == null) return;
+    const match = pinControls.find((c) => c.cid === activeMouseCid);
+    if (match) setSelection({ kind: "mousePin", control: match });
+  }, [activeMouseCid]);
 
   const deckKeyIndices = Array.from(
     { length: deckModel.keyCount },
@@ -1394,6 +1310,17 @@ export function DeskWorkspace({
                               } as CSSProperties
                             }
                             onChange={(e) => setLiveDpiText(e.target.value)}
+                            onPointerUp={(e) => {
+                              const val = Number(e.currentTarget.value);
+                              if (
+                                mouse.canSetDpi &&
+                                !feedback.mouse.pending &&
+                                val >= dpiMin &&
+                                val <= dpiMax
+                              ) {
+                                request("mouse", "apply", String(val));
+                              }
+                            }}
                           />
                           <input
                             aria-label="Live mouse DPI"
@@ -1592,157 +1519,26 @@ export function DeskWorkspace({
                   )}
                 </div>
 
-                <div
-                  className="dhInspectorMode"
-                  role="group"
-                  aria-label="Mouse button action mode"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={pinMode === "native"}
-                    className={
-                      "dhInspectorModeBtn" +
-                      (pinMode === "native" ? " active" : "")
-                    }
-                    onClick={() => setPinMode("native")}
-                  >
-                    Default
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={pinMode === "holdDpi"}
-                    className={
-                      "dhInspectorModeBtn" +
-                      (pinMode === "holdDpi" ? " active" : "")
-                    }
-                    onClick={() => setPinMode("holdDpi")}
-                  >
-                    Hold to Slow
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={pinMode === "steps"}
-                    className={
-                      "dhInspectorModeBtn" +
-                      (pinMode === "steps" ? " active" : "")
-                    }
-                    onClick={() => setPinMode("steps")}
-                  >
-                    Custom Action
-                  </button>
-                </div>
-
-                {pinMode === "native" && (
-                  <p className="msCaption">
-                    Hardware default:{" "}
-                    <strong>
-                      {resolveHardwareAction(
-                        selection.control,
-                        activeOnboardProfile,
-                        mouse?.name ?? detectedMice[0]?.name,
-                        details?.vendor ?? detectedMice[0]?.vendor,
-                      )}
-                    </strong>
-                    . Runs directly on the mouse.
-                  </p>
-                )}
-
-                {pinMode !== "native" && isOnboardLocked && (
-                  <p className="msCaption">
-                    Saving switches your mouse to Host Mode so this button
-                    triggers live.
-                  </p>
-                )}
-
-                {pinMode === "holdDpi" && (
-                  <div className="dhHoldDpiPanel">
-                    <div className="msAsideHead">
-                      <span className="msMicroLabel">
-                        VARIABLE DPI WHILE HELD
-                      </span>
-                      <span className="msMicroRight">
-                        {dpiMin}–{dpiMax.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="msSliderLine">
-                      <input
-                        aria-label="Hold-to-DPI slider"
-                        className="msRange"
-                        type="range"
-                        min={dpiMin}
-                        max={dpiMax}
-                        step={dpiStep}
-                        value={pinHoldSliderVal}
-                        style={
-                          {
-                            "--progress": `${clamp(pinHoldProgress, 0, 100)}%`,
-                          } as CSSProperties
-                        }
-                        onChange={(e) => setPinHoldDpiText(e.target.value)}
-                      />
-                      <div className="msHoldDpiField">
-                        <input
-                          aria-label="Hold-to-DPI value"
-                          className="msDpiBox"
-                          type="number"
-                          min={dpiMin}
-                          max={dpiMax}
-                          step={dpiStep}
-                          value={pinHoldDpiText}
-                          onChange={(e) => setPinHoldDpiText(e.target.value)}
-                        />
-                        <span className="msUnit">DPI</span>
-                      </div>
-                    </div>
-                    {!pinHoldDpiValid && (
-                      <small className="error" role="alert">
-                        Enter a DPI between {dpiMin} and{" "}
-                        {dpiMax.toLocaleString()}.
-                      </small>
-                    )}
-                    <p className="msCaption">
-                      Temporarily drops or raises sensor sensitivity while held,
-                      then restores your active DPI on release.
-                    </p>
-                  </div>
-                )}
-
-                {pinMode === "steps" && (
-                  <div className="dhInspectorSteps">
-                    <StepListEditor
-                      targets={targets}
-                      list={pinSteps}
-                      pages={pages}
-                      set={setPinSteps}
-                    />
-                  </div>
-                )}
-
-                <div className="dhSaveRow">
-                  <button
-                    type="button"
-                    className="primary fullBtn"
-                    disabled={
-                      !canSavePin ||
-                      (pinMode === "native" && !selectedPinExisting)
-                    }
-                    onClick={() => savePinBinding(selection.control)}
-                  >
-                    <Check size={14} />
-                    {pinMode === "native"
-                      ? selectedPinExisting
-                        ? "Restore default"
-                        : "Hardware default active"
-                      : isOnboardLocked
-                        ? "Enable Host Mode & Save"
-                        : "Save binding"}
-                  </button>
-                  {pinSavedFlash && (
-                    <span className="dhSavedTag" role="status">
-                      Saved
-                    </span>
-                  )}
-                </div>
+                <InstantMouseButtonEditor
+                  control={selection.control}
+                  binding={bindingByCid.get(selection.control.cid)}
+                  allBindings={mouseBindings}
+                  onSaveBindings={onSaveMouseBindings}
+                  onboardProfile={activeOnboardProfile}
+                  model={mouse?.name ?? detectedMice[0]?.name}
+                  vendor={details?.vendor ?? detectedMice[0]?.vendor}
+                  isOnboardLocked={isOnboardLocked}
+                  onEnableHostMode={() =>
+                    request("mouse", "onboardMode", "false")
+                  }
+                  pages={pages}
+                  targets={targets}
+                  hasLight={Boolean(light)}
+                  currentDpi={mouse?.dpi ?? null}
+                  dpiMin={dpiMin}
+                  dpiMax={dpiMax}
+                  dpiStep={dpiStep}
+                />
               </section>
 
               {advanced && (
@@ -1839,6 +1635,14 @@ export function DeskWorkspace({
                       : `${selectedKeyFace.steps.length} ${selectedKeyFace.steps.length === 1 ? "step" : "steps"}`}
                   </span>
                 </div>
+                <QuickActionGrid
+                  currentSteps={selectedKeyFace.steps}
+                  pages={pages}
+                  hasLight={Boolean(light)}
+                  onPickStep={(step) =>
+                    onUpdateKey(safeSelectedKeyIndex, { steps: [step] })
+                  }
+                />
                 <div className="dhInspectorSteps">
                   <StepListEditor
                     targets={targets}

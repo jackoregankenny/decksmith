@@ -2062,3 +2062,195 @@ html[data-theme="dark"] .runtimeRollbackBtn:hover:not(:disabled) {
     margin-inline: auto;
   }
 }
+
+/* Shared Instant-Apply Action Palette & Mouse Button Editor (.qa* classes) */
+.qaEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qaModeHead {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qaFlash {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ff542218;
+  border: 1px solid #ff542240;
+  color: #b8370e;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.qaActionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qaPalette {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qaGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qaGroupLabel {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #7b7d85;
+}
+
+.qaChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.qaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--card);
+  border: 1px solid #dfded9;
+  color: #25272b;
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 1.2;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.qaChip:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #c2c1ba;
+  color: #141518;
+}
+
+.qaChip.active {
+  background: #ff5422;
+  border-color: #ff5422;
+  color: #ffffff;
+}
+
+.qaCustomDisclosure {
+  border-top: 1px solid #e6e5e0;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qaCustomToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #4b4d54;
+  font-size: 11.5px;
+  font-weight: 580;
+  text-align: left;
+}
+
+.qaCustomToggle:hover:not(:disabled) {
+  background: #00000008;
+  color: #1c1d20;
+}
+
+.qaStepBadge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ff542218;
+  color: #b8370e;
+  font:
+    620 10px Consolas,
+    monospace;
+}
+
+.qaCustomBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.msInstantPanel {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8f7f3;
+  border: 1px solid #dfded9;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.msInstantHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.msInstantTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.msInstantTitle strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: #1c1d20;
+}
+
+.msInstantTitle small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wsProfileSelect {
+  width: auto;
+  min-width: 108px;
+  max-width: 152px;
+  flex: 0 0 auto;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 24px 0 10px;
+  border-radius: 8px;
+  background: #f0efe9;
+  border: 1px solid #dfded8;
+  color: #1f2024;
+  font-size: 12px;
+  font-weight: 580;
+  cursor: pointer;
+}
+
+.wsProfileSelect:hover {
+  border-color: #c7c6be;
+}
